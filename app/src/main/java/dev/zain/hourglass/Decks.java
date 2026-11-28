@@ -294,7 +294,7 @@ final class Decks {
         return rows;
     }
 
-    private static final Pattern CLOZE = Pattern.compile("\\{\\{c\\d+::(.+?)(?:::[^}]*)?\\}\\}");
+    private static final Pattern CLOZE = Pattern.compile("\\{\\{c\\d+::(.+?)(?:::[^\\}]*)?\\}\\}"); // braces escaped: android's icu regex is strict
 
     /**
      * Anki .apkg: a zip holding a SQLite collection. Each note's first field is the front and its
