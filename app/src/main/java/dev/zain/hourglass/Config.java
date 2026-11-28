@@ -28,7 +28,11 @@ final class Config {
 
     static void seedDefaults(Context c) {
         SharedPreferences p = p(c);
-        if (p.getBoolean("seeded", false)) return;
+        if (p.getBoolean("seeded", false)) {
+            // v2: downtime off by default (nights are YouTube on the iPad, not this phone)
+            if (!p.getBoolean("seeded_v2", false)) p.edit().putBoolean("downtime_on", false).putBoolean("seeded_v2", true).apply();
+            return;
+        }
         Set<String> distracting = new HashSet<>(GateService.TIKTOK);
         distracting.add(IG);
         distracting.add(YT);
@@ -36,7 +40,8 @@ final class Config {
                 .putInt("limit_" + IG, 30)
                 .putInt("limit_" + YT, 15)
                 .putStringSet("distracting", distracting)
-                .putBoolean("downtime_on", true)
+                .putBoolean("downtime_on", false)
+                .putBoolean("seeded_v2", true)
                 .putInt("downtime_start", 60)
                 .putInt("downtime_end", 600)
                 .putBoolean("block_reels", true)
@@ -229,26 +234,41 @@ final class Config {
         return Ui.hhmm(window() * WINDOW_HOURS * 60);
     }
 
-    static boolean windowPaid(Context c) {
-        return window() == 0 || p(c).getBoolean("paid_" + windowKey(), false);
+    /** Each limited app earns each window separately; the midnight window is free. */
+    static boolean windowPaid(Context c, String pkg) {
+        return window() == 0 || p(c).getBoolean("paid_" + pkg + "_" + windowKey(), false);
     }
 
-    static void payWindow(Context c, String how) {
-        if (windowPaid(c)) return;
-        p(c).edit().putBoolean("paid_" + windowKey(), true).apply();
-        History.add(c, "refresh", windowLabel() + " refresh earned · " + how);
-        GateService.pill(Ui.UNLOCK, windowLabel() + " refresh earned", Ui.BLUE_BRIGHT);
+    static void payWindow(Context c, String pkg, String how) {
+        if (windowPaid(c, pkg)) return;
+        p(c).edit().putBoolean("paid_" + pkg + "_" + windowKey(), true).apply();
+        String label = Usage.label(c, pkg);
+        History.add(c, "refresh", label + " · " + windowLabel() + " refresh earned · " + how);
+        GateService.pill(Ui.UNLOCK, label + " · " + windowLabel() + " refresh earned", Ui.BLUE_BRIGHT);
     }
 
-    static long readThisWindow(Context c) {
-        return p(c).getLong("read_" + windowKey(), 0);
+    static long readThisWindow(Context c, String pkg) {
+        return p(c).getLong("read_" + pkg + "_" + windowKey(), 0);
     }
 
-    /** Adds reading time; reading long enough earns the window. */
-    static void addRead(Context c, long ms) {
-        long total = readThisWindow(c) + ms;
-        p(c).edit().putLong("read_" + windowKey(), total).apply();
-        if (total >= READ_TO_EARN_MS) payWindow(c, "read " + Ui.mins(total));
+    /** Reading opened from a blocked app's screen counts towards that app's window. */
+    static void addRead(Context c, String pkg, long ms) {
+        if (pkg == null) return;
+        long total = readThisWindow(c, pkg) + ms;
+        p(c).edit().putLong("read_" + pkg + "_" + windowKey(), total).apply();
+        if (total >= READ_TO_EARN_MS) payWindow(c, pkg, "read " + Ui.mins(total));
+    }
+
+    // ── TikTok's steep way in: TIKTOK_CARDS right, each miss adds TIKTOK_MISS_COST more,
+    // for one 10-minute session, once per window
+    static final int TIKTOK_CARDS = 10, TIKTOK_MISS_COST = 2;
+
+    static boolean tiktokBought(Context c) {
+        return p(c).getBoolean("tiktok_" + windowKey(), false);
+    }
+
+    static void buyTiktok(Context c) {
+        p(c).edit().putBoolean("tiktok_" + windowKey(), true).apply();
     }
 
     private Config() {}

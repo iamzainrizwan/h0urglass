@@ -198,7 +198,7 @@ public class GateService extends AccessibilityService {
         String cat = Usage.category(this, pkg);
         int catLim = Config.categoryLimit(this, cat);
         if (lim == 0 && catLim == 0) return null;
-        if (!Config.windowPaid(this)) {
+        if (!Config.windowPaid(this, pkg)) {
             return new Verdict("refresh", "the " + Ui.hhmm(Config.window() * Config.WINDOW_HOURS * 60) + " refresh isn't earned yet", 0, 1);
         }
         long now = System.currentTimeMillis();

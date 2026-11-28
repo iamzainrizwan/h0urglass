@@ -216,9 +216,7 @@ public class MainActivity extends Activity {
 
     private void limits(Usage.Day dayUsage) {
         TextView right = ui.section(col, "limits · this window");
-        boolean paid = Config.windowPaid(this);
-        right.setText(paid ? "refreshes " + Ui.hhmm((Config.window() + 1) * Config.WINDOW_HOURS * 60) : Config.windowLabel() + " locked");
-        right.setTextColor(paid ? Ui.FG_DIM : Ui.RED_BRIGHT);
+        right.setText("refreshes " + Ui.hhmm((Config.window() + 1) * Config.WINDOW_HOURS * 60));
         long now = System.currentTimeMillis();
         Usage.Day today = Usage.compute(this, Config.windowStart(now), now);
         Set<String> apps = Config.limitedApps(this);
@@ -231,7 +229,7 @@ public class MainActivity extends Activity {
             long used = today.of(p);
             long lim = Config.limit(this, p) * 60_000L;
             LinearLayout r = ui.barRow(Usage.label(this, p), 120, (float) used / lim, used >= lim ? Ui.RED_BRIGHT : Ui.RED,
-                    Ui.mins(used), Ui.mins(lim), true);
+                    Ui.mins(used), Config.windowPaid(this, p) ? Ui.mins(lim) : "locked", true);
             r.setOnClickListener(v -> appDialog(p));
             col.addView(r);
         }

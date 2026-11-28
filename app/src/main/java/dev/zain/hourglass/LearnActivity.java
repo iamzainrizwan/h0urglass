@@ -51,7 +51,7 @@ public class LearnActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // a block that's since been paid for (quiz, reading, override) no longer applies
-        if (pkg != null && "refresh".equals(kind) && Config.windowPaid(this)) { pkg = null; kind = null; }
+        if (pkg != null && "refresh".equals(kind) && Config.windowPaid(this, pkg)) { pkg = null; kind = null; }
         render(Helm.cached(), null, -1);
         String p = pkg;
         Executors.newSingleThreadExecutor().execute(() -> {
@@ -84,10 +84,12 @@ public class LearnActivity extends Activity {
         col.addView(deck);
 
         TextView right = ui.section(col, "read");
-        if (!Config.windowPaid(this)) {
-            right.setText(Ui.mins(Config.readThisWindow(this)) + " / " + Ui.mins(Config.READ_TO_EARN_MS) + " to earn");
+        boolean earning = pkg != null && "refresh".equals(kind);
+        if (earning) {
+            right.setText(Ui.mins(Config.readThisWindow(this, pkg)) + " / " + Ui.mins(Config.READ_TO_EARN_MS) + " to earn");
             right.setTextColor(Ui.BLUE_BRIGHT);
         }
+        String readFor = earning ? pkg : null;
         if (notes == null) {
             col.addView(ui.text("loading…", 12, Ui.FG_DIM, false));
         } else {
@@ -98,7 +100,7 @@ public class LearnActivity extends Activity {
                 TextView arrow = ui.text("›", 14, Ui.FG_DIM, false);
                 arrow.setGravity(Gravity.END);
                 r.addView(arrow);
-                r.setOnClickListener(v -> startActivity(new Intent(this, ReaderActivity.class).putExtra("path", n.path())));
+                r.setOnClickListener(v -> startActivity(new Intent(this, ReaderActivity.class).putExtra("path", n.path()).putExtra("pkg", readFor)));
                 col.addView(r);
             }
         }
@@ -115,9 +117,7 @@ public class LearnActivity extends Activity {
         dash.setOnClickListener(v -> startActivity(new Intent(this, MainActivity.class)));
         head.addView(dash);
         col.addView(head);
-        String sub = Config.windowPaid(this) ? "a few cards beats a few reels"
-                : "the " + Config.windowLabel() + " refresh is locked: 5 cards or 5 min reading earns it";
-        TextView s = ui.text(sub, 11, Config.windowPaid(this) ? Ui.FG_DIM : Ui.BLUE_BRIGHT, false);
+        TextView s = ui.text("a few cards beats a few reels", 11, Ui.FG_DIM, false);
         s.setPadding(0, ui.dp(6), 0, 0);
         s.setLineSpacing(0, 1.2f);
         col.addView(s);
@@ -142,14 +142,24 @@ public class LearnActivity extends Activity {
             u.setPadding(0, ui.dp(6), 0, 0);
             col.addView(u);
         }
-        if ("links".equals(kind)) return; // tiktok: no buying your way in
-
         ui.section(col, "earn time");
+        if ("links".equals(kind)) {
+            // tiktok: a steep way in, once per window
+            if (Config.tiktokBought(this)) {
+                hint("this window's 10 minutes are used · next chance at " + Ui.hhmm((Config.window() + 1) * Config.WINDOW_HOURS * 60));
+            } else {
+                TextView buy = ui.button("10 min · get " + Config.TIKTOK_CARDS + " cards right", Ui.BLUE_BRIGHT);
+                buy.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("pkg", pkg)));
+                ui.addButton(col, buy);
+                hint("each miss adds " + Config.TIKTOK_MISS_COST + " more cards · once per 6h window");
+            }
+            return;
+        }
         if ("refresh".equals(kind)) {
-            TextView quiz = ui.button("earn the " + Config.windowLabel() + " refresh · " + Config.QUIZ_CARDS + " cards", Ui.BLUE_BRIGHT);
+            TextView quiz = ui.button("earn " + label + "'s " + Config.windowLabel() + " refresh · " + Config.QUIZ_CARDS + " cards", Ui.BLUE_BRIGHT);
             quiz.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("pkg", pkg).putExtra("refresh", true)));
             ui.addButton(col, quiz);
-            hint("or read any note below for " + Ui.mins(Config.READ_TO_EARN_MS) + " (" + Ui.mins(Config.readThisWindow(this)) + " so far)");
+            hint("or read any note below for " + Ui.mins(Config.READ_TO_EARN_MS) + " (" + Ui.mins(Config.readThisWindow(this, pkg)) + " so far)");
             return;
         }
         int left = Config.QUIZ_PER_APP_PER_DAY - Config.quizzesToday(this, pkg);

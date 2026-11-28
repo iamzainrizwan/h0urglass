@@ -43,7 +43,7 @@ public class ReaderActivity extends Activity {
     protected void onPause() {
         long ms = System.currentTimeMillis() - resumedAt;
         readMs += ms;
-        Config.addRead(this, ms);
+        Config.addRead(this, getIntent().getStringExtra("pkg"), ms);
         super.onPause();
     }
 

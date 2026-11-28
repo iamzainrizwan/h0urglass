@@ -28,7 +28,13 @@ public class QuizActivity extends Activity {
     private LinearLayout col;
     private String pkg;
     private int right, asked, streak;
-    private boolean answered, justScored, refresh;
+    private boolean answered, justScored, refresh, tiktok;
+    private int misses;
+
+    /** Cards needed: 5 normally; TikTok's is 10, plus 2 per miss. */
+    private int target() {
+        return tiktok ? Config.TIKTOK_CARDS + misses * Config.TIKTOK_MISS_COST : Config.QUIZ_CARDS;
+    }
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     @Override
@@ -38,6 +44,7 @@ public class QuizActivity extends Activity {
         getWindow().setWindowAnimations(android.R.style.Animation_Toast);
         pkg = getIntent().getStringExtra("pkg");
         refresh = getIntent().getBooleanExtra("refresh", false);
+        tiktok = pkg != null && GateService.TIKTOK.contains(pkg) && !refresh;
         col = ui.column();
         setContentView(ui.page(col));
         next();
@@ -54,10 +61,11 @@ public class QuizActivity extends Activity {
         boolean practice = pkg == null;
         LinearLayout head = ui.row();
         String title = practice ? "practice · " + Config.practiceToday(this)[0] + " cards today"
+                : tiktok ? "10 min of tiktok · misses add " + Config.TIKTOK_MISS_COST
                 : refresh ? "earn the " + Config.windowLabel() + " refresh"
                 : "earn " + Ui.mins(Config.GRANT_MS) + " of " + Usage.label(this, pkg);
         head.addView(ui.text(title, 12, Ui.FG_DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView score = ui.text(practice ? (streak > 0 ? streak + " in a row" : "") : right + " / " + Config.QUIZ_CARDS,
+        TextView score = ui.text(practice ? (streak > 0 ? streak + " in a row" : "") : right + " / " + target(),
                 14, Ui.BLUE_BRIGHT, true);
         head.addView(score);
         col.addView(head);
@@ -96,7 +104,7 @@ public class QuizActivity extends Activity {
     private LinearLayout segments() {
         LinearLayout dots = ui.row();
         dots.setPadding(0, ui.dp(12), 0, 0);
-        for (int i = 0; i < Config.QUIZ_CARDS; i++) {
+        for (int i = 0; i < target(); i++) {
             FrameLayout track = new FrameLayout(this);
             track.setBackgroundColor(Ui.SELECTION);
             View fill = new View(this);
@@ -145,15 +153,20 @@ public class QuizActivity extends Activity {
             right++;
         } else {
             Ui.shake(chosen, ui.dp(8));
+            misses++;
         }
         justScored = ok;
         if (pkg == null) {
             streak = ok ? streak + 1 : 0;
             Config.countPractice(this, ok);
         }
-        if (pkg != null && right >= Config.QUIZ_CARDS) {
-            if (refresh) {
-                Config.payWindow(this, right + "/" + asked + " cards");
+        if (pkg != null && right >= target()) {
+            if (tiktok) {
+                Config.buyTiktok(this);
+                History.add(this, "quiz", "tiktok · " + right + "/" + asked + " right, 10m session");
+                GateService.startSession("bought with " + right + " cards");
+            } else if (refresh) {
+                Config.payWindow(this, pkg, right + "/" + asked + " cards");
             } else {
                 Config.countQuiz(this, pkg);
                 Config.grant(this, pkg);
@@ -207,13 +220,13 @@ public class QuizActivity extends Activity {
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-2, -2);
         ip.topMargin = ui.dp(160);
         col.addView(icon, ip);
-        TextView plus = ui.text(refresh ? Config.windowLabel() : "+" + Ui.mins(Config.GRANT_MS), 56, Ui.FG_BRIGHT, true);
+        TextView plus = ui.text(tiktok ? "10m" : refresh ? Config.windowLabel() : "+" + Ui.mins(Config.GRANT_MS), 56, Ui.FG_BRIGHT, true);
         plus.setPadding(0, ui.dp(24), 0, ui.dp(8));
         col.addView(plus);
         col.addView(ui.text((refresh ? "refresh earned" : Usage.label(this, pkg) + " unlocked") + " · " + right + "/" + asked + " right", 12, Ui.FG_MID, false));
         Ui.flip(icon, 0);
         handler.postDelayed(() -> {
-            if (!refresh) GateService.pill(Ui.UNLOCK, Usage.label(this, pkg) + " · +" + Ui.mins(Config.GRANT_MS), Ui.BLUE_BRIGHT);
+            if (!refresh && !tiktok) GateService.pill(Ui.UNLOCK, Usage.label(this, pkg) + " · +" + Ui.mins(Config.GRANT_MS), Ui.BLUE_BRIGHT);
             Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
             if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             finish();

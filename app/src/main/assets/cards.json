@@ -305,7 +305,7 @@
    "O(E)",
    "O(V log V)"
   ],
-  "x": "An n x n boolean grid needs V^2 cells regardless of how many edges exist. O(V + E) is the adjacency list."
+  "x": "A V x V boolean grid needs V^2 cells regardless of how many edges exist. O(V + E) is the adjacency list."
  },
  {
   "t": "data structures",
@@ -701,7 +701,7 @@
    "O(log n)",
    "O(n^2)"
   ],
-  "x": "Merging needs a temporary buffer holding up to n elements. (Linked lists can merge in place, but the arrays question gives O(n).)"
+  "x": "Merging needs a temporary buffer holding up to n elements. (On linked lists the merge can relink nodes instead, needing no buffer.)"
  },
  {
   "t": "algorithms",
@@ -1966,7 +1966,7 @@
    "Sorted list",
    "Balanced BST"
   ],
-  "x": "Python's heapq only provides a min-heap: heappop returns the smallest item. There is no max-heap version (and no maxify)."
+  "x": "heapq's core functions (heappush, heappop, heapify) keep a min-heap, so heappop returns the smallest. Python 3.14 added `heapify_max` and friends; before that you negated values."
  },
  {
   "t": "python",
@@ -2032,7 +2032,7 @@
    "asyncio",
    "A bigger thread pool"
   ],
-  "x": "Separate processes each get their own interpreter and GIL, so they run in parallel. Threads and asyncio share one GIL (asyncio is single-threaded). Free-threaded builds (3.13+) are experimental."
+  "x": "Separate processes each get their own interpreter and GIL, so they run in parallel. Threads share one GIL and asyncio is single-threaded. Free-threaded builds (supported since 3.14, not the default) also lift this."
  },
  {
   "t": "python",
@@ -2329,7 +2329,7 @@
    "Hold and wait",
    "Circular wait"
   ],
-  "x": "The four conditions are mutual exclusion, hold and wait, no preemption and circular wait. Preemption would break the cycle, so it is the absence of 'no preemption'."
+  "x": "The four conditions are mutual exclusion, hold and wait, no preemption and circular wait. Allowing preemption is the opposite of 'no preemption', so it breaks deadlock rather than causing it."
  },
  {
   "t": "systems",
@@ -3242,7 +3242,7 @@
    "O(n^2) time",
    "O(1) time"
   ],
-  "x": "One pass with O(1) average set lookups gives O(n) time, and the set may hold n items, so O(n) space. A sort would give O(n log n) with O(1) extra space, but not both."
+  "x": "One pass with O(1) average set lookups gives O(n) time, and the set may hold n items, so O(n) space. Sorting first instead costs O(n log n) time but only O(1) extra space with an in-place sort."
  },
  {
   "t": "complexity",
