@@ -35,6 +35,7 @@ public class LinkActivity extends Activity {
         if (first != 0 && now - first <= LINK_COOLDOWN_MS) {
             ed.apply();
             GateService.log("link reused, blocked: " + key);
+            History.add(this, "reused", uri.toString());
             Toast.makeText(this, "already watched this link today", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -45,6 +46,7 @@ public class LinkActivity extends Activity {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (view.resolveActivity(getPackageManager()) != null) {
                 GateService.startSession("link " + key);
+                History.add(this, "link", uri.toString());
                 startActivity(view);
                 return;
             }
