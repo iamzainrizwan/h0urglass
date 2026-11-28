@@ -17,12 +17,15 @@ import android.widget.TextView;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Get QUIZ_CARDS trivia cards right (wrong ones don't count) to earn time on one app. */
+/**
+ * Get QUIZ_CARDS trivia cards right (wrong ones don't count) to earn time on one app,
+ * or, started without a package, endless practice from the learn screen.
+ */
 public class QuizActivity extends Activity {
     private Ui ui;
     private LinearLayout col;
     private String pkg;
-    private int right, asked;
+    private int right, asked, streak;
     private boolean answered, justScored;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -39,21 +42,24 @@ public class QuizActivity extends Activity {
 
     private void next() {
         Cards.Card card = Cards.next(this);
-        if (card == null || pkg == null) { finish(); return; }
+        if (card == null) { finish(); return; }
         answered = false;
         asked++;
         col.removeAllViews();
 
+        boolean practice = pkg == null;
         LinearLayout head = ui.row();
-        head.addView(ui.text("earn " + Ui.mins(Config.GRANT_MS) + " of " + Usage.label(this, pkg), 12, Ui.FG_DIM, false),
-                new LinearLayout.LayoutParams(0, -2, 1));
-        TextView score = ui.text(right + " / " + Config.QUIZ_CARDS, 14, Ui.BLUE_BRIGHT, true);
+        String title = practice ? "practice · " + Config.practiceToday(this)[0] + " cards today"
+                : "earn " + Ui.mins(Config.GRANT_MS) + " of " + Usage.label(this, pkg);
+        head.addView(ui.text(title, 12, Ui.FG_DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView score = ui.text(practice ? (streak > 0 ? streak + " in a row" : "") : right + " / " + Config.QUIZ_CARDS,
+                14, Ui.BLUE_BRIGHT, true);
         head.addView(score);
         col.addView(head);
-        col.addView(segments());
+        if (!practice) col.addView(segments());
 
         LinearLayout body = ui.column();
-        TextView topic = ui.text(card.topic(), 11, Ui.RED, false);
+        TextView topic = ui.text(card.topic(), 11, Ui.RED_BRIGHT, false);
         topic.setPadding(0, ui.dp(36), 0, ui.dp(10));
         body.addView(topic);
         TextView q = ui.text(card.question(), 19, Ui.FG_BRIGHT, false);
@@ -137,6 +143,12 @@ public class QuizActivity extends Activity {
             Ui.shake(chosen, ui.dp(8));
         }
         justScored = ok;
+        if (pkg == null) {
+            streak = ok ? streak + 1 : 0;
+            Config.countPractice(this, ok);
+            handler.postDelayed(this::next, ok ? 750 : 2200);
+            return;
+        }
         if (right >= Config.QUIZ_CARDS) {
             Config.countQuiz(this, pkg);
             Config.grant(this, pkg);

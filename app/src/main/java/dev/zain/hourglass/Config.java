@@ -190,5 +190,17 @@ final class Config {
         p(c).edit().putInt(k, p(c).getInt(k, 0) + 1).apply();
     }
 
+    /** {answered, right} on the learn screen today. */
+    static int[] practiceToday(Context c) {
+        String d = Usage.iso(System.currentTimeMillis());
+        return new int[]{p(c).getInt("practice_n_" + d, 0), p(c).getInt("practice_ok_" + d, 0)};
+    }
+
+    static void countPractice(Context c, boolean ok) {
+        String d = Usage.iso(System.currentTimeMillis());
+        p(c).edit().putInt("practice_n_" + d, p(c).getInt("practice_n_" + d, 0) + 1)
+                .putInt("practice_ok_" + d, p(c).getInt("practice_ok_" + d, 0) + (ok ? 1 : 0)).apply();
+    }
+
     private Config() {}
 }

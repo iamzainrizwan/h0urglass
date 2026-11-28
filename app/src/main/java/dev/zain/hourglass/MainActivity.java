@@ -114,6 +114,9 @@ public class MainActivity extends Activity {
         TextView tag = ui.text("screen time · limits · downtime", 11, Ui.FG_DIM, false);
         tag.setPadding(0, ui.dp(6), 0, 0);
         col.addView(tag);
+        TextView learn = ui.button("learn instead  ›", Ui.BLUE_BRIGHT);
+        learn.setOnClickListener(v -> startActivity(new Intent(this, LearnActivity.class)));
+        ui.addButton(col, learn);
 
         if (!on) {
             TextView b = ui.button("enable in accessibility settings  ›", Ui.RED_BRIGHT);
@@ -170,7 +173,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < 7; i++) {
             Usage.Day d = days.get(i);
             String label = i == 0 ? "today" : fmt.format(new Date(Usage.dayStart(i))).toLowerCase(Locale.UK);
-            col.addView(ui.barRow(label, 64, (float) d.total() / max, i == 0 ? Ui.RED : Ui.CRIMSON_DARK,
+            col.addView(ui.barRow(label, 64, (float) d.total() / max, i == 0 ? Ui.RED_BRIGHT : Ui.RED,
                     d.known() ? Ui.mins(d.total()) : "–", null, i == 0));
         }
     }
@@ -192,7 +195,7 @@ public class MainActivity extends Activity {
             LinearLayout slot = new LinearLayout(this);
             slot.setGravity(Gravity.BOTTOM);
             View bar = new View(this);
-            bar.setBackgroundColor(!d.known() ? Ui.SELECTION : i == 0 ? Ui.RED : Ui.CRIMSON_DARK);
+            bar.setBackgroundColor(!d.known() ? Ui.SELECTION : i == 0 ? Ui.RED_BRIGHT : Ui.RED);
             int bh = d.known() ? Math.max(ui.dp(2), (int) (h * (float) d.total() / max)) : ui.dp(2);
             slot.addView(bar, new LinearLayout.LayoutParams(-1, bh));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, h, 1);
@@ -203,10 +206,10 @@ public class MainActivity extends Activity {
         col.addView(chart);
         LinearLayout axis = ui.row();
         axis.setPadding(0, ui.dp(6), 0, 0);
-        axis.addView(ui.text("30d ago", 10, Ui.COMMENT, false), new LinearLayout.LayoutParams(0, -2, 1));
-        axis.addView(ui.text("today", 10, Ui.COMMENT, false));
+        axis.addView(ui.text("30d ago", 10, Ui.FG_DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
+        axis.addView(ui.text("today", 10, Ui.FG_DIM, false));
         col.addView(axis);
-        TextView note = ui.text("saved on this phone from the day you installed it; android only keeps ~a week", 10, Ui.COMMENT, false);
+        TextView note = ui.text("saved on this phone from the day you installed it; android only keeps ~a week", 10, Ui.FG_DIM, false);
         note.setPadding(0, ui.dp(8), 0, 0);
         col.addView(note);
     }
@@ -255,13 +258,13 @@ public class MainActivity extends Activity {
             String p = e.getKey();
             int lim = Config.limit(this, p);
             String tag = lim > 0 ? lim + "m" : distracting.contains(p) ? "dt" : null;
-            LinearLayout r = ui.barRow(Usage.label(this, p), 120, (float) e.getValue() / max, Ui.CRIMSON_DARK,
+            LinearLayout r = ui.barRow(Usage.label(this, p), 120, (float) e.getValue() / max, Ui.RED,
                     Ui.mins(e.getValue()), tag == null ? "" : tag, true);
             r.setOnClickListener(v -> appDialog(p));
             col.addView(r);
         }
         if (n == 0) col.addView(ui.text(Usage.hasAccess(this) ? "nothing over a minute yet" : "needs usage access", 12, Ui.FG_DIM, false));
-        TextView hint = ui.text("tap an app to set a limit or block it in downtime · dt = downtime", 10, Ui.COMMENT, false);
+        TextView hint = ui.text("tap an app to set a limit or block it in downtime · dt = downtime", 10, Ui.FG_DIM, false);
         hint.setPadding(0, ui.dp(8), 0, 0);
         col.addView(hint);
     }
@@ -281,7 +284,7 @@ public class MainActivity extends Activity {
             if (e.getValue() < 60_000) continue;
             String c = e.getKey();
             int lim = Config.categoryLimit(this, c);
-            LinearLayout r = ui.barRow(c, 120, (float) e.getValue() / max, Ui.CRIMSON_DARK, Ui.mins(e.getValue()),
+            LinearLayout r = ui.barRow(c, 120, (float) e.getValue() / max, Ui.RED, Ui.mins(e.getValue()),
                     lim > 0 ? lim + "m" : "", true);
             r.setOnClickListener(v -> categoryDialog(c));
             col.addView(r);
@@ -292,7 +295,7 @@ public class MainActivity extends Activity {
         TextView right = ui.section(col, "downtime");
         boolean on = Config.downtimeOn(this);
         right.setText(on ? "on" : "off");
-        right.setTextColor(on ? Ui.RED : Ui.FG_DIM);
+        right.setTextColor(on ? Ui.RED_BRIGHT : Ui.FG_DIM);
         TextView t = ui.text(Ui.hhmm(Config.downtimeStart(this)) + " – " + Ui.hhmm(Config.downtimeEnd(this)), 20, on ? Ui.FG_BRIGHT : Ui.FG_DIM, true);
         col.addView(t);
         List<String> names = new ArrayList<>();
@@ -387,7 +390,7 @@ public class MainActivity extends Activity {
         check("block instagram reels tab", "dms, stories and the feed still work",
                 Config.blockReels(this), on -> Config.setBlockReels(this, on));
         TextView deck = ui.text(Cards.size(this) + " trivia cards · " + Config.QUIZ_CARDS + " right = "
-                + Ui.mins(Config.GRANT_MS) + " · override unlocks after 6h", 10, Ui.COMMENT, false);
+                + Ui.mins(Config.GRANT_MS) + " · override unlocks after 6h", 10, Ui.FG_DIM, false);
         deck.setPadding(0, ui.dp(16), 0, 0);
         col.addView(deck);
     }
@@ -410,7 +413,7 @@ public class MainActivity extends Activity {
     }
 
     private void debug() {
-        TextView toggle = ui.text((showDebug ? "⌄" : "›") + " debug log", 12, Ui.COMMENT, false);
+        TextView toggle = ui.text((showDebug ? "⌄" : "›") + " debug log", 12, Ui.FG_DIM, false);
         toggle.setPadding(0, ui.dp(28), 0, ui.dp(8));
         toggle.setOnClickListener(v -> { showDebug = !showDebug; render(last); });
         col.addView(toggle);

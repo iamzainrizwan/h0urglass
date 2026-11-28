@@ -42,6 +42,20 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity="dev.zain.hourglass.block" />
+        <!-- its own home-screen icon, to put where tiktok used to be -->
+        <activity
+            android:name=".LearnActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_learn"
+            android:label="learn"
+            android:roundIcon="@mipmap/ic_learn"
+            android:taskAffinity="dev.zain.hourglass.learn">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".ReaderActivity" android:exported="false" />
         <service
             android:name=".GateService"
             android:exported="false"

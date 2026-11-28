@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- open book: grey pages, red spine, inside the 66dp safe zone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#E0E0E0" android:strokeWidth="2.5" android:strokeLineJoin="round"
+        android:pathData="M54,40C47,35 38,34 31,36L31,72C38,70 47,71 54,76C61,71 70,70 77,72L77,36C70,34 61,35 54,40Z" />
+    <path android:strokeColor="#CC2222" android:strokeWidth="2.5" android:pathData="M54,40L54,76" />
+    <path android:strokeColor="#777777" android:strokeWidth="1.6"
+        android:pathData="M37,46C41,45 45,45.5 48,47 M37,53C41,52 45,52.5 48,54 M37,60C41,59 45,59.5 48,61 M60,47C63,45.5 67,45 71,46 M60,54C63,52.5 67,52 71,53 M60,61C63,59.5 67,59 71,60" />
+</vector>
