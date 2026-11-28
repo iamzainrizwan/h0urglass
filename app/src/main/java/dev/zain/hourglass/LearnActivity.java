@@ -53,6 +53,7 @@ public class LearnActivity extends Activity {
         // a block that's since been paid for (quiz, reading, override) no longer applies
         if (pkg != null && "refresh".equals(kind) && Config.windowPaid(this, pkg)) { pkg = null; kind = null; }
         if ("morning".equals(kind) && !Config.morningActive(this)) { pkg = null; kind = null; }
+        if (pkg != null && Config.granted(this, pkg)) { pkg = null; kind = null; } // quiz or override bought time since
         if ("focus".equals(kind) && (Helm.cached() == null || Helm.cached().focus() == null)) { pkg = null; kind = null; }
         render(Helm.cached(), null, -1);
         String p = pkg;

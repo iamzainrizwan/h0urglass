@@ -226,6 +226,7 @@ public class MainActivity extends Activity {
             return;
         }
         for (String p : apps) {
+            if (getPackageManager().getLaunchIntentForPackage(p) == null) continue; // e.g. the regional tiktok build
             long used = today.of(p);
             long lim = Config.limit(this, p) * 60_000L;
             LinearLayout r = ui.barRow(Usage.label(this, p), 120, (float) used / lim, used >= lim ? Ui.RED_BRIGHT : Ui.RED,

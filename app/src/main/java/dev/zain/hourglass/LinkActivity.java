@@ -32,23 +32,23 @@ public class LinkActivity extends Activity {
             if (now - (Long) entry.getValue() > LINK_COOLDOWN_MS) ed.remove(entry.getKey());
         }
         long first = seen.getLong(key, 0);
-        if (first != 0 && now - first <= LINK_COOLDOWN_MS) {
-            ed.apply();
-            GateService.log("link reused, blocked: " + key);
-            History.add(this, "reused", uri.toString());
-            startActivity(new Intent(this, LearnActivity.class).putExtra("pkg", "com.zhiliaoapp.musically")
-                    .putExtra("kind", "links").putExtra("reason", "already watched this link today")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            return;
-        }
-        ed.putLong(key, now).apply();
+        // a link already watched today gets no free session: it opens on tiktok's own
+        // allowance, and the service blocks it if that's used up
+        boolean reused = first != 0 && now - first <= LINK_COOLDOWN_MS;
+        if (!reused) ed.putLong(key, now);
+        ed.apply();
 
         for (String pkg : GateService.TIKTOK) {
             Intent view = new Intent(Intent.ACTION_VIEW, uri).setPackage(pkg)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (view.resolveActivity(getPackageManager()) != null) {
-                GateService.startSession("link " + key);
-                History.add(this, "link", uri.toString());
+                if (reused) {
+                    GateService.log("link reused, no free session: " + key);
+                    History.add(this, "reused", uri.toString());
+                } else {
+                    GateService.startSession("link " + key);
+                    History.add(this, "link", uri.toString());
+                }
                 startActivity(view);
                 return;
             }

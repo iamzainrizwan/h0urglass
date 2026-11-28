@@ -95,8 +95,8 @@ final class PageQuiz {
             options.add(answer.raw());
             for (int i = 0; i < 3; i++) options.add(others.get(i).raw());
             Collections.shuffle(options, rng);
-            int at = u.text().indexOf(answer.raw());
-            String q = u.text().substring(0, at) + "_____" + u.text().substring(at + answer.raw().length());
+            // blank every occurrence, or a repeat later in the sentence gives the answer away
+            String q = u.text().replace(answer.raw(), "_____");
             String topic = u.heading().isEmpty() ? "this page" : u.heading();
             return new Cards.Card(topic, q, answer.raw(), options, "");
         }

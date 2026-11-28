@@ -47,7 +47,7 @@ final class History {
         return switch (type) {
             case "link", "quiz", "read", "refresh" -> Ui.BLUE_BRIGHT;
             case "morning", "focus" -> Ui.PURPLE_BRIGHT;
-            case "blocked", "reused", "limit", "downtime", "reels" -> Ui.RED_BRIGHT;
+            case "blocked", "limit", "downtime", "reels" -> Ui.RED_BRIGHT;
             case "kicked" -> Ui.RED;
             case "override", "request" -> Ui.PURPLE_BRIGHT;
             default -> Ui.FG_MID;
