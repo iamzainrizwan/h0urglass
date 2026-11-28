@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * The CS trivia deck in assets/cards.json ({t topic, q question, a answer, w [3 wrong], x why}),
+ * The cards of every switched-on deck ({t topic, q question, a answer, w [3 wrong], x why}),
  * dealt by spaced repetition (Leitner boxes): a miss sends a card back to box 0 to return in
  * minutes; each hit moves it up a box and pushes it further out. Due cards come first, lowest
  * box first; then cards never seen; then whatever is closest to due.
@@ -41,6 +41,20 @@ final class Cards {
 
     static Card next(Context c) {
         return next(c, null);
+    }
+
+    /** A photo card (front "img:path", back "img:path" or "img:" for none): shown as photos, self-marked. */
+    static boolean isPhoto(Card k) {
+        return k.question().startsWith("img:");
+    }
+
+    /** A card the home-screen widget can show (it has no room for photos). */
+    static Card nextText(Context c) {
+        for (int i = 0; i < 25; i++) {
+            Card k = next(c);
+            if (k == null || !isPhoto(k)) return k;
+        }
+        return null;
     }
 
     /** All topics in deck order, for the practice filter. */
@@ -92,7 +106,8 @@ final class Cards {
             lastQuestion = o.getString("q");
             List<String> opts = new ArrayList<>();
             opts.add(o.getString("a"));
-            JSONArray w = o.getJSONArray("w");
+            JSONArray w = o.optJSONArray("w");
+            if (w == null) w = new JSONArray();
             for (int i = 0; i < w.length(); i++) opts.add(w.getString(i));
             Collections.shuffle(opts, RNG);
             return new Card(o.optString("t"), o.getString("q"), o.getString("a"), opts, o.optString("x", ""));
@@ -135,16 +150,21 @@ final class Cards {
         return new int[]{seen, mastered};
     }
 
+    /** Every switched-on deck, merged (see {@link Decks}). Reloaded when decks change. */
     private static void load(Context c) {
         if (deck != null) return;
         deck = new ArrayList<>();
-        try (InputStream in = c.getAssets().open("cards.json")) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            in.transferTo(out);
-            JSONArray a = new JSONArray(out.toString("UTF-8"));
-            for (int i = 0; i < a.length(); i++) deck.add(a.getJSONObject(i));
-        } catch (Exception ignored) {
+        for (String id : Decks.enabled(c)) {
+            JSONArray a = Decks.read(c, id);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o != null) deck.add(o);
+            }
         }
+    }
+
+    static synchronized void invalidate() {
+        deck = null;
     }
 
     private Cards() {}

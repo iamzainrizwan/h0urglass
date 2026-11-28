@@ -130,7 +130,7 @@ final class Widgets {
     static RemoteViews hero(Context c) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_hero);
         v.setImageViewBitmap(R.id.date, big(c, new SimpleDateFormat("EEE d MMM", Locale.UK).format(new Date()).toLowerCase(Locale.UK), 24));
-        Helm.Status h = Helm.recent(4 * 60_000L);
+        Helm.Status h = Helm.recent(c, 4 * 60_000L);
         int nowMin = Config.minutesOfDay(System.currentTimeMillis());
         if (h != null && h.nowLabel() != null && h.nowTo() > nowMin) {
             v.setTextViewText(R.id.now, h.nowLabel() + " · " + Ui.mins((h.nowTo() - nowMin) * 60_000L) + " left");
@@ -142,10 +142,17 @@ final class Widgets {
             v.setTextColor(R.id.now, Ui.FG_DIM);
             v.setViewVisibility(R.id.bar, View.INVISIBLE);
         }
+        if (Config.helmBases(c).length == 0) { // no helm: just the date
+            v.setViewVisibility(R.id.now, View.GONE);
+            v.setViewVisibility(R.id.bar, View.GONE);
+            v.setViewVisibility(R.id.next, View.GONE);
+            v.setOnClickPendingIntent(R.id.root, open(c, new Intent(c, LearnActivity.class), 1));
+            return v;
+        }
         v.setTextViewText(R.id.next, h == null ? "helm offline"
                 : h.nextLabel() == null ? "nothing else today"
                 : "next  " + h.nextLabel() + " · " + Ui.hhmm(h.nextFrom()));
-        v.setOnClickPendingIntent(R.id.root, open(c, new Intent(Intent.ACTION_VIEW, Uri.parse("http://alexandria/helm/")), 1));
+        v.setOnClickPendingIntent(R.id.root, open(c, new Intent(Intent.ACTION_VIEW, Uri.parse(Config.helmBases(c)[0].replaceAll("/api/?$", "/"))), 1));
         return v;
     }
 
@@ -176,7 +183,7 @@ final class Widgets {
             String p = pkgs.get(i);
             long lim = Config.limit(c, p) * 60_000L;
             long used = win.of(p);
-            if (GateService.TIKTOK.contains(p)) used = Math.max(0, used - Config.linkMsThisWindow(c));
+            used = Math.max(0, used - Config.linkMs(c, p)); // link time is free
             boolean locked = !Config.windowPaid(c, p), out = !locked && used >= lim;
             sand = Math.min(sand, locked || out ? 0f : 1f - (float) used / Math.max(1, lim));
             v.setViewVisibility(r[0], View.VISIBLE);
@@ -205,7 +212,7 @@ final class Widgets {
         SharedPreferences s = state(c);
         String q = s.getString("q" + id, null);
         if (q == null) {
-            Cards.Card k = Cards.next(c);
+            Cards.Card k = Cards.nextText(c);
             if (k == null) return null;
             s.edit().putString("q" + id, k.question()).putString("a" + id, k.answer()).putString("t" + id, k.topic())
                     .putString("x" + id, k.why()).putString("o" + id, String.join(String.valueOf(SEP), k.options()))

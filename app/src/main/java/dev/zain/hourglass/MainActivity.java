@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         ui = new Ui(this);
         Config.seedDefaults(this);
+        if (!Config.setupDone(this)) { startActivity(new Intent(this, SetupActivity.class)); finish(); return; }
         col = ui.column();
         setContentView(ui.page(col));
     }
@@ -68,7 +69,7 @@ public class MainActivity extends Activity {
 
     private void load() {
         bg.execute(() -> {
-            Snapshot s = new Snapshot(Usage.history(this, 84), Helm.fetch(), History.all(this));
+            Snapshot s = new Snapshot(Usage.history(this, 84), Helm.fetch(this), History.all(this));
             runOnUiThread(() -> render(s));
         });
     }
@@ -158,8 +159,8 @@ public class MainActivity extends Activity {
         bits.add(d.pickups() + " pickups");
         String first = d.topFirst();
         if (first != null) bits.add("first: " + Usage.label(this, first));
-        long left = GateService.sessionRemainingMs();
-        if (left > 0) bits.add("tiktok " + Ui.mins(left) + " left");
+        String sess = GateService.activeSession();
+        if (sess != null) bits.add(Usage.label(this, sess) + " link " + Ui.mins(GateService.sessionRemainingMs(sess)) + " left");
         TextView sub = ui.text(String.join("  ·  ", bits), 12, Ui.FG_MID, false);
         sub.setPadding(0, ui.dp(8), 0, 0);
         col.addView(sub);
@@ -276,7 +277,7 @@ public class MainActivity extends Activity {
             return;
         }
         for (String p : apps) {
-            if (getPackageManager().getLaunchIntentForPackage(p) == null) continue; // e.g. the regional tiktok build
+            if (getPackageManager().getLaunchIntentForPackage(p) == null) continue; // e.g. a regional build that isn't installed
             long used = today.of(p);
             long lim = Config.limit(this, p) * 60_000L;
             LinearLayout r = ui.barRow(Usage.label(this, p), 120, (float) used / lim, used >= lim ? Ui.RED_BRIGHT : Ui.RED,
@@ -423,9 +424,10 @@ public class MainActivity extends Activity {
 
     /** URLs as host/path, package names as app labels. */
     private String pretty(String d) {
-        if (d.startsWith("http")) {
-            Uri u = Uri.parse(d);
-            return u.getHost() + u.getPath();
+        int http = d.indexOf("http");
+        if (http >= 0) { // "tiktok · https://..." or a bare url
+            Uri u = Uri.parse(d.substring(http));
+            return d.substring(0, http) + u.getHost() + u.getPath();
         }
         int i = d.indexOf("opened from ");
         if (i >= 0) {
@@ -437,10 +439,18 @@ public class MainActivity extends Activity {
 
     private void settings() {
         ui.section(col, "settings");
-        check("tiktok notifications can open it", "turn on if she sends them in tiktok dms",
+        TextView setup = ui.button("apps, decks and helm · run setup  ›", Ui.BLUE_BRIGHT);
+        setup.setOnClickListener(v -> startActivity(new Intent(this, SetupActivity.class)));
+        ui.addButton(col, setup);
+        View gap = new View(this);
+        col.addView(gap, new LinearLayout.LayoutParams(1, ui.dp(12)));
+        check("notifications from links-only apps open them", "a tap on their notification counts as a link (10 minutes)",
                 Config.allowNotifications(this), on -> Config.setAllowNotifications(this, on));
-        check("block instagram reels tab", "dms, stories and the feed still work",
-                Config.blockReels(this), on -> Config.setBlockReels(this, on));
+        for (Sections.Section s : Sections.ALL) {
+            if (getPackageManager().getLaunchIntentForPackage(s.pkg()) == null) continue;
+            check("block " + Usage.label(this, s.pkg()) + " " + s.label(), "the rest of the app still works",
+                    Config.sectionOn(this, s.id()), on -> Config.setSection(this, s.id(), on));
+        }
         TextView deck = ui.text("limits reset every 6h: midnight free, 06:00 / 12:00 / 18:00 earned with "
                 + Config.QUIZ_CARDS + " cards or " + Ui.mins(Config.READ_TO_EARN_MS) + " reading · when out, "
                 + Config.QUIZ_CARDS + " cards = +" + Ui.mins(Config.GRANT_MS) + " · overrides unlock after 6h", 10, Ui.FG_DIM, false);

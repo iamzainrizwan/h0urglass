@@ -186,9 +186,9 @@ final class Ui {
         }
         scroll.addView(col);
         scroll.setOnApplyWindowInsetsListener((v, in) -> {
-            var bars = in.getInsets(WindowInsets.Type.systemBars());
-            v.setPadding(dp(20) + bars.left, dp(24) + bars.top, dp(20) + bars.right, dp(32) + bars.bottom);
-            return WindowInsets.CONSUMED;
+            int[] bars = Ui.bars(in, false);
+            v.setPadding(dp(20) + bars[0], dp(24) + bars[1], dp(20) + bars[2], dp(32) + bars[3]);
+            return Ui.consumed(in);
         });
         return scroll;
     }
@@ -274,6 +274,31 @@ final class Ui {
         f.addView(ghost);
         f.addView(text(word, sp, FG_BRIGHT, true));
         return f;
+    }
+
+    /** InputStream.transferTo needs Android 13; this works everywhere. */
+    static long copy(java.io.InputStream in, java.io.OutputStream out) throws java.io.IOException {
+        byte[] buf = new byte[16384];
+        long n = 0;
+        for (int r; (r = in.read(buf)) != -1; n += r) out.write(buf, 0, r);
+        return n;
+    }
+
+    /** System-bar insets as {left, top, right, bottom}; the Insets API is Android 11+, so older phones use the legacy getters. */
+    @SuppressWarnings("deprecation")
+    static int[] bars(WindowInsets in, boolean withIme) {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            int types = WindowInsets.Type.systemBars() | (withIme ? WindowInsets.Type.ime() : 0);
+            android.graphics.Insets i = in.getInsets(types);
+            return new int[]{i.left, i.top, i.right, i.bottom};
+        }
+        return new int[]{in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom()};
+    }
+
+    /** What an insets listener returns once it has used the insets (CONSUMED is Android 11+). */
+    @SuppressWarnings("deprecation")
+    static WindowInsets consumed(WindowInsets in) {
+        return android.os.Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : in.consumeSystemWindowInsets();
     }
 
     /** A duration as its biggest unit: 2m, 5h, 3d. */

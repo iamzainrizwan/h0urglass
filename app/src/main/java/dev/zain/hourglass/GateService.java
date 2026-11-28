@@ -24,18 +24,19 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Watches which app is in front and enforces everything: TikTok link sessions (which override its limit),
- * per-window app and category limits (four 6-hour windows; all but midnight's must be
- * earned), downtime, and the Instagram Reels tab. Anything blocked lands on the learn screen.
+ * Watches which app is in front and enforces the rules set in setup: link sessions for
+ * links-only apps (which override their limit), per-window limits (four 6-hour windows, all
+ * but midnight's earned per app), the morning gate, helm focus, downtime, and blocked sections
+ * (Reels, Shorts). Anything blocked lands on the learn screen.
  */
 public class GateService extends AccessibilityService {
-    static final Set<String> TIKTOK = Set.of("com.zhiliaoapp.musically", "com.ss.android.ugc.trill");
     static final long SESSION_MS = 10 * 60_000L;
-    /** A TikTok launch this soon after a System UI window counts as a notification tap. */
+    /** A launch this soon after a System UI window counts as a notification tap. */
     static final long NOTIF_WINDOW_MS = 2_000L;
     /** How often the app in front is re-checked against its limits. */
     static final long WATCH_MS = 20_000L;
@@ -45,7 +46,8 @@ public class GateService extends AccessibilityService {
 
     static final ArrayDeque<String> LOG = new ArrayDeque<>();
     static volatile GateService instance;
-    private static volatile long sessionEnd;
+    /** Link sessions: package -> elapsedRealtime when its session ends. */
+    private static final Map<String, Long> sessions = new ConcurrentHashMap<>();
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
@@ -56,27 +58,35 @@ public class GateService extends AccessibilityService {
     private int ticks;
     private long lastSystemUiAt = -NOTIF_WINDOW_MS;
     private String lastProbe = "";
-    private long lastReelsAction = -10_000;
+    private long lastSectionAction = -10_000;
 
     /** kind != null means blocked; otherwise remainingMs/used describe what's left in the window. */
     private record Verdict(String kind, String reason, long remainingMs, float used) {}
 
-    /** Wall-clock start of TikTok being on screen during a link session (that time is free). */
+    /** Wall-clock start of the app in front being on screen during its link session (that time is free). */
     private long linkFgStart;
+    private String linkFgPkg;
 
     private void flushLinkTime() {
-        if (linkFgStart == 0) return;
-        Config.addLinkMs(this, System.currentTimeMillis() - linkFgStart);
+        if (linkFgStart == 0 || linkFgPkg == null) return;
+        Config.addLinkMs(this, linkFgPkg, System.currentTimeMillis() - linkFgStart);
         linkFgStart = 0;
+        linkFgPkg = null;
     }
 
+    /** Ends any link sessions that have run out; if you're in that app, back to its allowance. */
     private final Runnable kick = () -> {
-        sessionEnd = 0;
-        flushLinkTime();
-        if (current != null && TIKTOK.contains(current)) {
-            History.add(this, "kicked", "tiktok · link's 10 minutes up");
-            Pill.show(this, Ui.HOURGLASS_END, "tiktok · link time over", Ui.RED_BRIGHT, 0, -1, false);
-            enforce(current, false); // back on the normal allowance
+        long now = SystemClock.elapsedRealtime();
+        for (var e : new HashMap<>(sessions).entrySet()) {
+            if (e.getValue() > now) continue;
+            sessions.remove(e.getKey());
+            if (e.getKey().equals(current)) {
+                flushLinkTime();
+                String label = Usage.label(this, e.getKey());
+                History.add(this, "kicked", label + " · link's 10 minutes up");
+                Pill.show(this, Ui.HOURGLASS_END, label + " · link time over", Ui.RED_BRIGHT, 0, -1, false);
+                enforce(e.getKey(), false);
+            }
         }
     };
 
@@ -98,6 +108,7 @@ public class GateService extends AccessibilityService {
             long now = System.currentTimeMillis();
             if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) { Config.setScreenOff(c, now); return; }
             Widgets.updateAll(c);
+            if (!Config.morningOn(c)) return;
             long off = Config.screenOff(c);
             int m = Config.minutesOfDay(now);
             boolean morningish = m >= 4 * 60 && m < 14 * 60; // a long gap in the afternoon isn't waking up
@@ -110,13 +121,13 @@ public class GateService extends AccessibilityService {
         }
     };
 
-    /** Every 5 minutes: refresh helm (focus blocks) and pay the window when a block gets ticked. */
+    /** Every 5 minutes: back up once a day, refresh helm (focus blocks), and pay the window on a tick. */
     private final Runnable helmPoll = new Runnable() {
         @Override
         public void run() {
             bg.execute(() -> {
                 Backup.daily(GateService.this);
-                Helm.Status s = Helm.fetch();
+                Helm.Status s = Helm.fetch(GateService.this);
                 if (s == null) return;
                 Set<Integer> fresh = Config.newTicks(GateService.this, s.done());
                 if (!fresh.isEmpty()) {
@@ -129,20 +140,28 @@ public class GateService extends AccessibilityService {
     };
 
     /** Re-check shortly after the last event of a burst, so the final state is always seen. */
-    private final Runnable reelsCheck = this::checkReels;
+    private final Runnable sectionCheck = this::checkSections;
 
-    /** A playing reel sends no events, so also look every 1.5s while Instagram is in front. */
-    private final Runnable reelsTick = new Runnable() {
+    /** A playing reel/short sends no events, so also look every 1.5s while such an app is in front. */
+    private final Runnable sectionTick = new Runnable() {
         @Override
         public void run() {
-            if (!Config.IG.equals(current)) return;
-            checkReels();
+            String p = current;
+            if (p == null || !Sections.anyOn(GateService.this, p)) return;
+            checkSections();
             handler.postDelayed(this, 1500);
         }
     };
 
-    static long sessionRemainingMs() {
-        return Math.max(0, sessionEnd - SystemClock.elapsedRealtime());
+    static long sessionRemainingMs(String pkg) {
+        Long end = sessions.get(pkg);
+        return end == null ? 0 : Math.max(0, end - SystemClock.elapsedRealtime());
+    }
+
+    /** The app with a running link session, if any (for the main screen). */
+    static String activeSession() {
+        for (String p : sessions.keySet()) if (sessionRemainingMs(p) > 0) return p;
+        return null;
     }
 
     /** Banner from anywhere in the app (no-op if the service is off). */
@@ -151,15 +170,14 @@ public class GateService extends AccessibilityService {
         if (s != null) Pill.show(s, glyph, text, accent, 0, -1, false);
     }
 
-    /** Called by LinkActivity just before it opens TikTok. */
-    static void startSession(String why) {
-        sessionEnd = SystemClock.elapsedRealtime() + SESSION_MS;
-        log("session started: " + why);
+    /** Called by LinkActivity just before it opens a links-only app. */
+    static void startSession(Context c, String pkg, String why) {
+        sessions.put(pkg, SystemClock.elapsedRealtime() + SESSION_MS);
+        log("session started for " + pkg + ": " + why);
         GateService s = instance;
         if (s != null) {
-            s.handler.removeCallbacks(s.kick);
-            s.handler.postDelayed(s.kick, SESSION_MS);
-            Pill.show(s, Ui.HOURGLASS_START, "tiktok · 10m from a link", Ui.BLUE_BRIGHT, 0, -1, true);
+            s.handler.postDelayed(s.kick, SESSION_MS + 500);
+            Pill.show(s, Ui.HOURGLASS_START, Usage.label(c, pkg) + " · 10m from a link", Ui.BLUE_BRIGHT, 0, -1, true);
         }
     }
 
@@ -184,7 +202,7 @@ public class GateService extends AccessibilityService {
         int type = e.getEventType();
 
         if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            if (pkg.equals(Config.IG) && pkg.equals(current)) scheduleReelsCheck();
+            if (pkg.equals(current) && Sections.anyOn(this, pkg)) scheduleSectionCheck();
             return;
         }
 
@@ -201,16 +219,20 @@ public class GateService extends AccessibilityService {
         String prev = current;
         current = pkg;
         log(prev + " -> " + pkg);
-        if (prev != null && TIKTOK.contains(prev)) flushLinkTime();
+        if (prev != null && prev.equals(linkFgPkg)) flushLinkTime();
         if (pkg.equals(getPackageName())) return;
-        if (pkg.equals(Config.IG)) { lastProbe = ""; handler.removeCallbacks(reelsTick); handler.post(reelsTick); }
+        if (Sections.anyOn(this, pkg)) { lastProbe = ""; handler.removeCallbacks(sectionTick); handler.post(sectionTick); }
 
-        if (TIKTOK.contains(pkg)) {
-            if (now >= sessionEnd && now - lastSystemUiAt < NOTIF_WINDOW_MS && Config.allowNotifications(this)) {
-                History.add(this, "session", "tiktok · from notification");
-                startSession("notification");
+        if (Config.linksOnly(this, pkg)) {
+            if (sessionRemainingMs(pkg) == 0 && now - lastSystemUiAt < NOTIF_WINDOW_MS && Config.allowNotifications(this)) {
+                History.add(this, "session", Usage.label(this, pkg) + " · from notification");
+                startSession(this, pkg, "notification");
             }
-            if (now < sessionEnd) { linkFgStart = System.currentTimeMillis(); return; } // a link: limit doesn't apply
+            if (sessionRemainingMs(pkg) > 0) { // a link: the limit doesn't apply, and the time is free
+                linkFgStart = System.currentTimeMillis();
+                linkFgPkg = pkg;
+                return;
+            }
         }
         enforce(pkg, true);
     }
@@ -247,18 +269,17 @@ public class GateService extends AccessibilityService {
     /** null when pkg has no restrictions, or is allowed with no limit to count down. */
     private Verdict check(String pkg) {
         if (Config.granted(this, pkg)) return null;
-        if (TIKTOK.contains(pkg) && sessionRemainingMs() > 0) return null;
+        if (sessionRemainingMs(pkg) > 0) return null;
         if (Config.distracting(this).contains(pkg) && Config.inDowntime(this)) {
             return new Verdict("downtime", "downtime until " + Ui.hhmm(Config.downtimeEnd(this)), 0, 1);
         }
         int lim = Config.limit(this, pkg);
         String cat = Usage.category(this, pkg);
         int catLim = Config.categoryLimit(this, cat);
-        boolean restricted = lim > 0 || catLim > 0 || TIKTOK.contains(pkg) || Config.distracting(this).contains(pkg);
+        boolean restricted = lim > 0 || catLim > 0 || Config.linksOnly(this, pkg) || Config.distracting(this).contains(pkg);
         if (!restricted) return null;
         if (Config.morningActive(this)) {
-            return new Verdict("morning", "morning gate · 5 cards, or it opens at " + Ui.hhmm(Config.minutesOfDay(Config.morningUntil(this)))
-                    , 0, 1);
+            return new Verdict("morning", "morning gate · 5 cards, or it opens at " + Ui.hhmm(Config.minutesOfDay(Config.morningUntil(this))), 0, 1);
         }
         Helm.Status helm = Helm.cached();
         if (helm != null && helm.focus() != null) {
@@ -274,8 +295,7 @@ public class GateService extends AccessibilityService {
         long remaining = Long.MAX_VALUE;
         float used = 0;
         String reason = null;
-        long mine = win.of(pkg);
-        if (TIKTOK.contains(pkg)) mine = Math.max(0, mine - Config.linkMsThisWindow(this)); // link time is free
+        long mine = Math.max(0, win.of(pkg) - Config.linkMs(this, pkg)); // link time is free
         if (lim > 0) {
             long l = lim * 60_000L;
             remaining = l - mine;
@@ -305,28 +325,32 @@ public class GateService extends AccessibilityService {
         } catch (RuntimeException ex) {
             performGlobalAction(GLOBAL_ACTION_HOME);
         }
-        if (pkg != null) Pill.show(this, "links".equals(kind) ? Ui.LINK : Ui.LOCK, Usage.label(this, pkg) + " · blocked", Ui.RED_BRIGHT, 0, -1, false);
+        if (pkg != null) Pill.show(this, Ui.LOCK, Usage.label(this, pkg) + " · blocked", Ui.RED_BRIGHT, 0, -1, false);
     }
 
-    private void scheduleReelsCheck() {
-        handler.removeCallbacks(reelsCheck);
-        handler.postDelayed(reelsCheck, 250);
+    private void scheduleSectionCheck() {
+        handler.removeCallbacks(sectionCheck);
+        handler.postDelayed(sectionCheck, 250);
     }
 
     /**
-     * Blocks Instagram's Reels *tab* (a reel opened from DMs has no selected tab, so it plays).
-     * The tab is id clips_tab or labelled "Reels", and selected. Every distinct tab-bar state
-     * goes to the debug log so a changed Instagram layout can be diagnosed from the phone.
+     * Blocks an app's switched-on sections (see {@link Sections}): if its tab is selected, tap the
+     * app's home tab instead (or press back). A reel or short opened from a chat has no selected
+     * tab, so it still plays. Every distinct tab-bar state goes to the debug log, so a changed
+     * layout can be diagnosed from the phone.
      */
-    private void checkReels() {
+    private void checkSections() {
+        String pkg = current;
         long now = SystemClock.elapsedRealtime();
-        // after acting, give Instagram time to switch tabs before looking again
-        if (now - lastReelsAction < 1500 || !Config.blockReels(this) || !Config.IG.equals(current)) return;
+        if (pkg == null || now - lastSectionAction < 1500) return;
+        List<Sections.Section> on = new ArrayList<>();
+        for (Sections.Section s : Sections.forApp(pkg)) if (Config.sectionOn(this, s.id())) on.add(s);
+        if (on.isEmpty()) return;
 
         List<AccessibilityNodeInfo> roots = new ArrayList<>();
         for (AccessibilityWindowInfo w : getWindows()) {
             AccessibilityNodeInfo r = w.getRoot();
-            if (r != null && r.getPackageName() != null && Config.IG.contentEquals(r.getPackageName())) roots.add(r);
+            if (r != null && r.getPackageName() != null && pkg.contentEquals(r.getPackageName())) roots.add(r);
         }
         if (roots.isEmpty()) {
             AccessibilityNodeInfo r = getRootInActiveWindow();
@@ -334,7 +358,7 @@ public class GateService extends AccessibilityService {
         }
 
         StringBuilder probe = new StringBuilder();
-        boolean onReels = false;
+        Sections.Section hit = null;
         AccessibilityNodeInfo home = null;
         ArrayDeque<AccessibilityNodeInfo> todo = new ArrayDeque<>(roots);
         int seen = 0;
@@ -343,14 +367,15 @@ public class GateService extends AccessibilityService {
             String id = n.getViewIdResourceName();
             CharSequence desc = n.getContentDescription();
             String d = desc == null ? "" : desc.toString();
-            if ((id != null && id.endsWith("feed_tab")) || d.equalsIgnoreCase("home")) home = n;
-            if ((id != null && id.endsWith("_tab")) || d.equalsIgnoreCase("reels")) {
+            for (Sections.Section s : on) {
+                if (matches(id, d, s.homeIds(), s.homeDescs())) home = n;
+                if (n.isSelected() && matches(id, d, s.ids(), s.descs())) hit = s;
+            }
+            if ((id != null && (id.endsWith("_tab") || id.contains("pivot"))) || !d.isEmpty() && d.length() <= 12 && n.isClickable()) {
                 probe.append(id == null ? "-" : id.substring(id.indexOf('/') + 1));
-                if (!d.isEmpty()) probe.append('"').append(d.length() > 14 ? d.substring(0, 14) : d).append('"');
+                if (!d.isEmpty()) probe.append('"').append(d).append('"');
                 if (n.isSelected()) probe.append('*');
                 probe.append(' ');
-                boolean reelsTab = (id != null && id.endsWith("clips_tab")) || d.equalsIgnoreCase("reels");
-                if (reelsTab && n.isSelected()) onReels = true;
             }
             for (int i = 0; i < n.getChildCount(); i++) {
                 AccessibilityNodeInfo c = n.getChild(i);
@@ -360,18 +385,25 @@ public class GateService extends AccessibilityService {
         String p = probe.toString().trim();
         if (!p.equals(lastProbe)) {
             lastProbe = p;
-            log("ig " + (p.isEmpty() ? "(no tab nodes)" : p));
+            String tag = pkg.substring(pkg.lastIndexOf('.') + 1);
+            log(tag + " " + (p.isEmpty() ? "(no tab nodes)" : p.length() > 400 ? p.substring(0, 400) : p));
         }
-        if (onReels) {
-            lastReelsAction = now;
-            // tap Instagram's own Home tab so you stay in the app
+        if (hit != null) {
+            lastSectionAction = now;
             while (home != null && !home.isClickable()) home = home.getParent();
             boolean tapped = home != null && home.performAction(AccessibilityNodeInfo.ACTION_CLICK);
             if (!tapped) performGlobalAction(GLOBAL_ACTION_BACK);
-            log("reels blocked via " + (tapped ? "home tab" : "back"));
-            History.add(this, "reels", "instagram reels tab");
-            Pill.show(this, Ui.BAN, "reels blocked", Ui.RED_BRIGHT, 0, -1, false);
+            String label = Usage.label(this, pkg) + " " + hit.label();
+            log(label + " blocked via " + (tapped ? "home tab" : "back"));
+            History.add(this, "reels", label);
+            Pill.show(this, Ui.BAN, label + " blocked", Ui.RED_BRIGHT, 0, -1, false);
         }
+    }
+
+    private static boolean matches(String id, String desc, String[] ids, String[] descs) {
+        if (id != null) for (String s : ids) if (id.endsWith(s)) return true;
+        for (String s : descs) if (desc.equalsIgnoreCase(s)) return true;
+        return false;
     }
 
     static synchronized void log(String line) {

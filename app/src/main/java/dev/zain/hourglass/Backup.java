@@ -54,7 +54,21 @@ final class Backup {
             File file = new File(c.getFilesDir(), f);
             if (file.exists()) files.put(f, new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
         }
+        // imported decks and pasted notes (text only; photo cards' images are too big for this file)
+        for (String d : new String[]{"decks", "pasted"}) addTree(new File(c.getFilesDir(), d), d, files);
         return root.put("files", files);
+    }
+
+    private static void addTree(File dir, String rel, JSONObject files) throws Exception {
+        File[] fs = dir.listFiles();
+        if (fs == null) return;
+        for (File f : fs) {
+            String r = rel + "/" + f.getName();
+            if (f.isDirectory()) { if (!f.getName().endsWith("-img")) addTree(f, r, files); }
+            else if (f.getName().endsWith(".json") || f.getName().endsWith(".name") || f.getName().endsWith(".md")) {
+                files.put(r, new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+            }
+        }
     }
 
     /** Writes (or overwrites) Downloads/h0urglass-backup.json. Returns false if it couldn't. */
@@ -100,7 +114,7 @@ final class Backup {
         String json;
         try (InputStream in = c.getContentResolver().openInputStream(uri)) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            in.transferTo(out);
+            Ui.copy(in, out);
             json = out.toString("UTF-8");
         }
         JSONObject root = new JSONObject(json);
@@ -130,13 +144,17 @@ final class Backup {
         }
         JSONObject files = root.optJSONObject("files");
         if (files != null) {
-            for (String f : FILES) {
-                if (!files.has(f)) continue;
-                try (FileWriter w = new FileWriter(new File(c.getFilesDir(), f), false)) {
+            for (var it = files.keys(); it.hasNext(); ) {
+                String f = it.next();
+                if (f.contains("..")) continue;
+                File out = new File(c.getFilesDir(), f);
+                if (out.getParentFile() != null) out.getParentFile().mkdirs();
+                try (FileWriter w = new FileWriter(out, false)) {
                     w.write(files.getString(f));
                 }
             }
         }
+        Cards.invalidate();
         History.add(c, "backup", "restored backup from " + Usage.iso(root.optLong("at")));
     }
 

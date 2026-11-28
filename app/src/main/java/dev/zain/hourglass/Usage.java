@@ -207,7 +207,7 @@ final class Usage {
 
     static synchronized String category(Context c, String pkg) {
         return CATS.computeIfAbsent(pkg, p -> {
-            if (GateService.TIKTOK.contains(p) || p.equals(Config.IG)) return "social";
+            if (Known.TIKTOK.contains(p) || p.equals(Config.IG)) return "social";
             if (p.equals(Config.YT)) return "video";
             try {
                 ApplicationInfo ai = c.getPackageManager().getApplicationInfo(p, 0);

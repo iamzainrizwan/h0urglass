@@ -29,6 +29,17 @@
                 <data android:host="m.tiktok.com" />
                 <data android:host="vm.tiktok.com" />
                 <data android:host="vt.tiktok.com" />
+                <data android:host="youtube.com" />
+                <data android:host="www.youtube.com" />
+                <data android:host="m.youtube.com" />
+                <data android:host="youtu.be" />
+                <data android:host="instagram.com" />
+                <data android:host="www.instagram.com" />
+                <data android:host="reddit.com" />
+                <data android:host="www.reddit.com" />
+                <data android:host="redd.it" />
+                <data android:host="x.com" />
+                <data android:host="twitter.com" />
             </intent-filter>
         </activity>
         <activity
@@ -51,6 +62,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".ReaderActivity" android:exported="false" />
+        <activity android:name=".SetupActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <receiver android:name=".HeroWidget" android:exported="false" android:label="h0urglass · today">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_hero" />

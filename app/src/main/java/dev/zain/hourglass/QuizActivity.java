@@ -28,7 +28,7 @@ public class QuizActivity extends Activity {
     private LinearLayout col;
     private String pkg;
     private int right, asked, streak;
-    private boolean answered, justScored, refresh, tiktok;
+    private boolean answered, justScored, refresh, steep;
     /** Page mode: questions made from this note after reading it (Config.PAGE_QUESTIONS right pays the window). */
     private String page;
     /** Practice only: limit cards to one topic (null = all). */
@@ -42,7 +42,7 @@ public class QuizActivity extends Activity {
     /** Cards needed: 5 normally; TikTok's is 10, plus 2 per miss. */
     private int target() {
         if (page != null) return Config.PAGE_QUESTIONS;
-        return tiktok ? Config.TIKTOK_CARDS + misses * Config.TIKTOK_MISS_COST : Config.QUIZ_CARDS;
+        return steep ? Config.STEEP_CARDS + misses * Config.STEEP_MISS_COST : Config.QUIZ_CARDS;
     }
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -55,7 +55,7 @@ public class QuizActivity extends Activity {
         refresh = getIntent().getBooleanExtra("refresh", false);
         morning = getIntent().getBooleanExtra("morning", false);
         page = getIntent().getStringExtra("page");
-        tiktok = page == null && pkg != null && GateService.TIKTOK.contains(pkg); // tiktok's quizzes are always the steep kind
+        steep = page == null && pkg != null && Config.steep(this, pkg); // steep apps' quizzes are always the hard kind
         col = ui.column();
         // "next" lives in a bar pinned under the scroll, always in the same spot under your thumb
         ScrollView scroll = ui.page(col);
@@ -68,18 +68,19 @@ public class QuizActivity extends Activity {
         root.addView(nextBar, np);
         scroll.setOnApplyWindowInsetsListener(null);
         root.setOnApplyWindowInsetsListener((v, in) -> {
-            var bars = in.getInsets(android.view.WindowInsets.Type.systemBars());
-            v.setPadding(bars.left, bars.top, bars.right, 0);
+            int[] bars = Ui.bars(in, false);
+            v.setPadding(bars[0], bars[1], bars[2], 0);
             scroll.setPadding(ui.dp(20), ui.dp(24), ui.dp(20), ui.dp(16));
-            np.setMargins(ui.dp(20), 0, ui.dp(20), ui.dp(16) + bars.bottom);
+            np.setMargins(ui.dp(20), 0, ui.dp(20), ui.dp(16) + bars[3]);
             nextBar.setLayoutParams(np);
-            return android.view.WindowInsets.CONSUMED;
+            return Ui.consumed(in);
         });
         setContentView(root);
         topic = getIntent().getStringExtra("topic");
         if (page == null) { next(); return; }
         java.util.concurrent.Executors.newSingleThreadExecutor().execute(() -> {
-            PageQuiz q = new PageQuiz(Notes.read(this, page));
+            Notes.Doc d = Notes.read(this, page);
+            PageQuiz q = new PageQuiz(d.text() == null ? "" : d.text()); // a pdf has no text to ask about: trivia instead
             runOnUiThread(() -> { pageQuiz = q.usable() ? q : null; next(); });
         });
     }
@@ -88,7 +89,7 @@ public class QuizActivity extends Activity {
         Cards.Card fromPage = pageQuiz != null ? pageQuiz.next() : null;
         Cards.Card card = fromPage != null ? fromPage : Cards.next(this, topic); // trivia if the page has too little to ask about
         nextBar.setVisibility(View.GONE);
-        if (card == null) { finish(); return; }
+        if (card == null) { empty(); return; }
         answered = false;
         asked++;
         col.removeAllViews();
@@ -99,8 +100,8 @@ public class QuizActivity extends Activity {
         String title = morning ? "good morning · " + Config.QUIZ_CARDS + " cards to start the day"
                 : page != null ? "check · " + Notes.title(page)
                 : practice ? "practice · " + Config.practiceToday(this)[0] + " cards today"
-                : tiktok && refresh ? "tiktok's " + Config.windowLabel() + " refresh · misses add " + Config.TIKTOK_MISS_COST
-                : tiktok ? "10 more min of tiktok · misses add " + Config.TIKTOK_MISS_COST
+                : steep && refresh ? Usage.label(this, pkg) + "'s " + Config.windowLabel() + " refresh · misses add " + Config.STEEP_MISS_COST
+                : steep ? Ui.mins(Config.STEEP_EXTRA_MS) + " more of " + Usage.label(this, pkg) + " · misses add " + Config.STEEP_MISS_COST
                 : refresh ? "earn the " + Config.windowLabel() + " refresh"
                 : "earn " + Ui.mins(Config.GRANT_MS) + " of " + Usage.label(this, pkg);
         head.addView(ui.text(title, 12, Ui.FG_DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
@@ -114,6 +115,7 @@ public class QuizActivity extends Activity {
         TextView topic = ui.text(card.topic(), 11, Ui.RED_BRIGHT, false);
         topic.setPadding(0, ui.dp(32), 0, ui.dp(10));
         body.addView(topic);
+        if (Cards.isPhoto(card)) { photo(card, body); col.addView(body); Ui.stagger(body, ui.dp(10), 45); return; }
         TextView q = ui.text("", 19, Ui.FG_BRIGHT, false);
         q.setText(Markup.inline(card.question()));
         q.setLineSpacing(0, 1.3f);
@@ -143,6 +145,72 @@ public class QuizActivity extends Activity {
             score.setScaleY(1.4f);
             score.animate().scaleX(1).scaleY(1).setDuration(350).setInterpolator(new OvershootInterpolator(2)).start();
         }
+    }
+
+    /** A photo card: the front, then "show answer" reveals the back, then you mark it yourself. */
+    private void photo(Cards.Card card, LinearLayout body) {
+        body.addView(image(card.question().substring(4)));
+        TextView show = ui.button("show answer", Ui.FG_MID);
+        show.setOnClickListener(v -> {
+            show.setVisibility(View.GONE);
+            String back = card.answer().substring(4);
+            if (back.isEmpty()) {
+                TextView t = ui.text("check the back of your card", 13, Ui.FG_MID, false);
+                t.setPadding(0, ui.dp(16), 0, 0);
+                body.addView(t);
+            } else {
+                View img = image(back);
+                ((LinearLayout.LayoutParams) img.getLayoutParams()).topMargin = ui.dp(14);
+                body.addView(img);
+            }
+            LinearLayout marks = ui.row();
+            TextView no = ui.button("not yet", Ui.FG_MID), yes = ui.button("got it", Ui.BLUE_BRIGHT);
+            // "not yet" is honest, so it costs nothing but the card coming back soon (like idk)
+            no.setOnClickListener(x -> { if (answered) return; answered = true; marks.setVisibility(View.GONE); settle(card, false, true, null, body); });
+            yes.setOnClickListener(x -> { if (answered) return; answered = true; marks.setVisibility(View.GONE); settle(card, true, false, x, body); });
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, -2, 1);
+            l.rightMargin = ui.dp(6);
+            marks.addView(no, l);
+            LinearLayout.LayoutParams r = new LinearLayout.LayoutParams(0, -2, 1);
+            r.leftMargin = ui.dp(6);
+            marks.addView(yes, r);
+            LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
+            mp.topMargin = ui.dp(16);
+            body.addView(marks, mp);
+            handler.post(() -> ((ScrollView) col.getParent()).smoothScrollTo(0, body.getBottom()));
+        });
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
+        sp.topMargin = ui.dp(16);
+        body.addView(show, sp);
+    }
+
+    /** A photo from storage, scaled to the screen width, with rounded dark padding around it. */
+    private View image(String path) {
+        android.widget.ImageView iv = new android.widget.ImageView(this);
+        iv.setAdjustViewBounds(true);
+        iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+        o.inSampleSize = 2;
+        android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(path, o);
+        if (b != null) iv.setImageBitmap(b);
+        iv.setMaxHeight((int) (getResources().getDisplayMetrics().heightPixels * 0.42f));
+        iv.setBackgroundColor(Ui.SURFACE);
+        iv.setPadding(ui.dp(6), ui.dp(6), ui.dp(6), ui.dp(6));
+        iv.setLayoutParams(new LinearLayout.LayoutParams(-1, -2));
+        return iv;
+    }
+
+    /** No decks switched on: say so, and point at setup. */
+    private void empty() {
+        col.removeAllViews();
+        col.addView(ui.prompt("no flashcards", 22));
+        TextView t = ui.text("add a deck (import anki, quizlet, csv, or paste your own) or switch one on in setup.", 13, Ui.FG_MID, false);
+        t.setLineSpacing(0, 1.3f);
+        t.setPadding(0, ui.dp(12), 0, 0);
+        col.addView(t);
+        TextView go = ui.button("open setup  ›", Ui.BLUE_BRIGHT);
+        go.setOnClickListener(v -> { startActivity(new Intent(this, SetupActivity.class).putExtra("step", "decks")); finish(); });
+        ui.addButton(col, go);
     }
 
     /** One bar per card needed; the one just earned fills in. */
@@ -196,13 +264,18 @@ public class QuizActivity extends Activity {
             else if (t.equals(picked)) { box(b, 2, Ui.RED_BRIGHT); b.setTextColor(Ui.RED_BRIGHT); }
             else b.animate().alpha(.35f).setDuration(200).start();
         }
+        settle(card, ok, idk, chosen, body);
+    }
+
+    /** Scores an answer (picked or self-marked): progress, spaced repetition, the win, the explanation. */
+    private void settle(Cards.Card card, boolean ok, boolean idk, View chosen, LinearLayout body) {
         // a tick for right, a double buzz for wrong; nothing for idk
-        if (!idk) chosen.performHapticFeedback(ok ? android.view.HapticFeedbackConstants.CONFIRM : android.view.HapticFeedbackConstants.REJECT);
+        if (!idk && chosen != null) chosen.performHapticFeedback(ok ? android.view.HapticFeedbackConstants.CONFIRM : android.view.HapticFeedbackConstants.REJECT);
         if (ok) {
             right++;
-        } else if (!idk) {
+        } else if (!idk && chosen != null) {
             Ui.shake(chosen, ui.dp(8));
-            misses++; // a guess that missed; idk never costs tiktok's extra cards
+            misses++; // a guess that missed; idk never costs a steep quiz extra cards
         }
         justScored = ok;
         Cards.record(this, card, ok);
@@ -217,10 +290,10 @@ public class QuizActivity extends Activity {
                 Config.payWindow(this, pkg, "read " + Ui.mins(Config.readThisWindow(this, pkg)) + " + " + right + "/" + asked + " on " + Notes.title(page));
             } else if (refresh) {
                 Config.payWindow(this, pkg, right + "/" + asked + " cards");
-            } else if (tiktok) {
-                Config.buyTiktok(this);
-                Config.grant(this, pkg, Config.TIKTOK_EXTRA_MS);
-                History.add(this, "quiz", "tiktok · " + right + "/" + asked + " right, +10m");
+            } else if (steep) {
+                Config.buyExtra(this, pkg);
+                Config.grant(this, pkg, Config.STEEP_EXTRA_MS);
+                History.add(this, "quiz", Usage.label(this, pkg) + " · " + right + "/" + asked + " right, +" + Ui.mins(Config.STEEP_EXTRA_MS));
             } else {
                 Config.countQuiz(this, pkg);
                 Config.grant(this, pkg);
@@ -244,7 +317,8 @@ public class QuizActivity extends Activity {
         LinearLayout text = ui.column();
         text.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(14));
         TextView verdict = ui.text("", 12, ok ? Ui.BLUE_BRIGHT : Ui.RED_BRIGHT, true);
-        verdict.setText(ok ? "right" : android.text.TextUtils.concat("the answer: ", Markup.inline(card.answer())));
+        verdict.setText(Cards.isPhoto(card) ? (ok ? "got it" : "not yet: it'll come back soon")
+                : ok ? "right" : android.text.TextUtils.concat("the answer: ", Markup.inline(card.answer())));
         text.addView(verdict);
         if (!card.why().isEmpty()) {
             TextView why = ui.text("", 14, Ui.FG, false);
@@ -281,14 +355,14 @@ public class QuizActivity extends Activity {
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-2, -2);
         ip.topMargin = ui.dp(160);
         col.addView(icon, ip);
-        TextView plus = ui.text(morning ? "up" : refresh || page != null ? Config.windowLabel() : "+" + Ui.mins(tiktok ? Config.TIKTOK_EXTRA_MS : Config.GRANT_MS), 56, Ui.FG_BRIGHT, true);
+        TextView plus = ui.text(morning ? "up" : refresh || page != null ? Config.windowLabel() : "+" + Ui.mins(steep ? Config.STEEP_EXTRA_MS : Config.GRANT_MS), 56, Ui.FG_BRIGHT, true);
         plus.setPadding(0, ui.dp(24), 0, ui.dp(8));
         col.addView(plus);
         col.addView(ui.text((morning ? "morning gate open" : refresh || page != null ? "refresh earned" : Usage.label(this, pkg) + " unlocked") + " · " + right + "/" + asked + " right", 12, Ui.FG_MID, false));
         Ui.flip(icon, 0);
         handler.postDelayed(() -> {
             if (morning || pkg == null) { finish(); return; }
-            if (!refresh && page == null) GateService.pill(Ui.UNLOCK, Usage.label(this, pkg) + " · +" + Ui.mins(tiktok ? Config.TIKTOK_EXTRA_MS : Config.GRANT_MS), Ui.BLUE_BRIGHT);
+            if (!refresh && page == null) GateService.pill(Ui.UNLOCK, Usage.label(this, pkg) + " · +" + Ui.mins(steep ? Config.STEEP_EXTRA_MS : Config.GRANT_MS), Ui.BLUE_BRIGHT);
             Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
             if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             finish();

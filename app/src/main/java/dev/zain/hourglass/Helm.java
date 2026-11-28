@@ -16,8 +16,6 @@ import java.util.Set;
  * whether a floor task is running right now (focus), and which blocks are ticked.
  */
 final class Helm {
-    // alexandria.local (LAN) and alexandria (tailscale) each go down on their own; try both.
-    private static final String[] BASES = {"http://alexandria.local/helm/api", "http://alexandria/helm/api"};
 
     /**
      * @param focus label of the unticked floor *task* block running now (null if none): during
@@ -35,17 +33,17 @@ final class Helm {
     }
 
     /** The cached status if it's younger than maxAgeMs, else a fresh fetch. Blocking. */
-    static Status recent(long maxAgeMs) {
+    static Status recent(android.content.Context c, long maxAgeMs) {
         if (cached != null && System.currentTimeMillis() - cachedAt < maxAgeMs) return cached;
-        return fetch();
+        return fetch(c);
     }
 
-    /** Blocking; call off the main thread. Null when helm is unreachable or it's past 1am. */
-    static Status fetch() {
+    /** Blocking; call off the main thread. Null when helm isn't set up, is unreachable, or it's past 1am. */
+    static Status fetch(android.content.Context c) {
         Calendar cal = Calendar.getInstance();
         int nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
         if (nowMin < 5 * 60) return null; // after ~1am every block shows unticked; ignore helm
-        for (String base : BASES) {
+        for (String base : Config.helmBases(c)) { // set in setup; several are tried in order
             try {
                 Status s = parse(new JSONArray(get(base + "/plan")), nowMin);
                 cached = s;
@@ -63,7 +61,7 @@ final class Helm {
         c.setReadTimeout(4000);
         try (InputStream in = c.getInputStream()) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            in.transferTo(out);
+            Ui.copy(in, out);
             return out.toString("UTF-8");
         } finally {
             c.disconnect();

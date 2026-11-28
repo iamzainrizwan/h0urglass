@@ -1,6 +1,10 @@
 package dev.zain.hourglass;
 
 import android.content.Context;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.DocumentsContract;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -17,84 +21,283 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 
 /**
- * Reading material: the vault's interview-prep notes. Live from helm's file API when
- * alexandria is reachable (and cached on the phone), else the last cached copy, else
- * the snapshot bundled at build time (tools/snapshot-notes.sh).
+ * Reading material from wherever someone keeps it. A source is a folder on the phone (an
+ * Obsidian vault, a Drive or Dropbox sync folder, exports), a GitHub repo, or a helm server.
+ * Notes can be .md, .txt, .docx (turned into markdown) or .pdf (shown as pages). Every listing
+ * and every note read is cached per source, so reading works offline after the first time.
+ * Text pasted into setup lives in a "local" source in the app's own storage.
+ * A note's id is "sourceId:path".
  */
 final class Notes {
-    static final String ROOT = "interview-prep/";
-    private static final String[] BASES = {"http://alexandria.local/helm/api", "http://alexandria/helm/api"};
+    record Source(String id, String type, String name, String where, String sub) {}
 
     record Note(String path, String title) {}
 
-    /** Blocking. */
-    static List<Note> list(Context c) {
-        List<String> paths = null;
-        for (String base : BASES) {
-            try {
-                List<String> found = new ArrayList<>();
-                walk(new JSONObject(get(base + "/files/tree")), found);
-                if (!found.isEmpty()) { paths = found; break; }
-            } catch (Exception ignored) {
+    /** A note's contents: markdown text, or a pdf file to render. */
+    record Doc(String kind, String text, File file) {}
+
+    static final String[] EXTS = {".md", ".txt", ".markdown", ".docx", ".pdf"};
+
+    // ── sources
+
+    private static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences("config", Context.MODE_PRIVATE);
+    }
+
+    static List<Source> sources(Context c) {
+        List<Source> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(prefs(c).getString("note_sources", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.getJSONObject(i);
+                out.add(new Source(o.getString("id"), o.getString("type"), o.optString("name"), o.optString("where"), o.optString("sub")));
             }
-        }
-        File idx = new File(cacheDir(c), "index.txt");
-        if (paths != null) {
-            write(idx, String.join("\n", paths));
-        } else {
-            String s = read(idx);
-            if (s == null) s = asset(c, "notes/index.txt");
-            paths = new ArrayList<>();
-            if (s != null) for (String l : s.split("\n")) if (!l.isBlank()) paths.add(l.trim());
-        }
-        Collections.sort(paths, (a, b) -> {
-            // top-level notes first, then patterns/
-            int da = a.split("/").length, db = b.split("/").length;
-            return da != db ? Integer.compare(da, db) : a.compareTo(b);
-        });
-        List<Note> out = new ArrayList<>();
-        for (String p : paths) {
-            if (p.endsWith("README.md")) continue;
-            out.add(new Note(p, title(p)));
+        } catch (Exception ignored) {
         }
         return out;
     }
 
-    private static void walk(JSONObject node, List<String> out) throws Exception {
-        String path = node.optString("path");
-        if ("file".equals(node.optString("type"))) {
-            if (path.startsWith(ROOT) && path.endsWith(".md")) out.add(path);
-            return;
+    private static void save(Context c, List<Source> list) {
+        JSONArray a = new JSONArray();
+        try {
+            for (Source s : list) a.put(new JSONObject().put("id", s.id()).put("type", s.type()).put("name", s.name()).put("where", s.where()).put("sub", s.sub()));
+        } catch (Exception ignored) {
         }
-        // only walk down into interview-prep/
-        if (!path.isEmpty() && !path.equals(ROOT.substring(0, ROOT.length() - 1)) && !path.startsWith(ROOT)) return;
-        JSONArray kids = node.optJSONArray("children");
-        if (kids != null) for (int i = 0; i < kids.length(); i++) walk(kids.getJSONObject(i), out);
+        prefs(c).edit().putString("note_sources", a.toString()).apply();
     }
 
-    /** Blocking. Never null. */
-    static String read(Context c, String path) {
-        File cached = new File(cacheDir(c), path.replace('/', '_'));
-        for (String base : BASES) {
+    static void add(Context c, String type, String name, String where, String sub) {
+        List<Source> list = sources(c);
+        list.add(new Source(UUID.randomUUID().toString().substring(0, 8), type, name, where, sub == null ? "" : sub));
+        save(c, list);
+    }
+
+    static void remove(Context c, String id) {
+        deleteDir(new File(c.getFilesDir(), "pasted/" + id));
+        List<Source> list = sources(c);
+        list.removeIf(s -> s.id().equals(id));
+        save(c, list);
+        deleteDir(new File(cacheDir(c), id));
+    }
+
+    static boolean any(Context c) {
+        return !sources(c).isEmpty();
+    }
+
+    // ── listing
+
+    /** Every note in every source. Blocking (network for repos and helm); falls back to each source's cached listing. */
+    static List<Note> list(Context c) {
+        List<Source> srcs = sources(c);
+        List<Note> out = new ArrayList<>();
+        for (Source s : srcs) {
+            List<String> paths;
+            File idx = new File(dir(c, s.id()), "index.txt");
             try {
-                String s = get(base + "/files/raw?path=" + URLEncoder.encode(path, "UTF-8"));
-                write(cached, s);
-                return s;
+                paths = switch (s.type()) {
+                    case "folder" -> listFolder(c, s);
+                    case "local" -> listLocal(c, s);
+                    case "github" -> listGithub(s);
+                    default -> listHelm(c, s);
+                };
+                write(idx, String.join("\n", paths));
+            } catch (Exception e) {
+                paths = new ArrayList<>();
+                String cached = readText(idx);
+                if (cached != null) for (String l : cached.split("\n")) if (!l.isBlank()) paths.add(l.trim());
+            }
+            paths.sort((a, b) -> {
+                int da = a.split("/").length, db = b.split("/").length; // top-level first
+                return da != db ? Integer.compare(da, db) : a.compareToIgnoreCase(b);
+            });
+            for (String p : paths) {
+                String file = p.contains("\t") ? p.substring(0, p.indexOf('\t')) : p;
+                if (file.toLowerCase(Locale.UK).endsWith("readme.md")) continue;
+                out.add(new Note(s.id() + ":" + p, (srcs.size() > 1 ? s.name() + " · " : "") + title(file, s.sub())));
+            }
+        }
+        return out;
+    }
+
+    /** Folder on the phone (a picked tree): recursive, skipping dot-folders like .obsidian. Lines are "relpath\tdocId". */
+    private static List<String> listFolder(Context c, Source s) {
+        Uri tree = Uri.parse(s.where());
+        List<String> out = new ArrayList<>();
+        walkFolder(c, tree, DocumentsContract.getTreeDocumentId(tree), "", out, 0);
+        return out;
+    }
+
+    private static void walkFolder(Context c, Uri tree, String docId, String prefix, List<String> out, int depth) {
+        if (depth > 6 || out.size() > 800) return;
+        Uri kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId);
+        try (Cursor cur = c.getContentResolver().query(kids, new String[]{DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE}, null, null, null)) {
+            while (cur != null && cur.moveToNext()) {
+                String id = cur.getString(0), name = cur.getString(1), mime = cur.getString(2);
+                if (name == null || name.startsWith(".")) continue;
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) walkFolder(c, tree, id, prefix + name + "/", out, depth + 1);
+                else if (supported(name)) out.add(prefix + name + "\t" + id);
+            }
+        }
+    }
+
+    /** A GitHub repo ("owner/name"), optionally one folder of it, via the public API. */
+    private static List<String> listGithub(Source s) throws Exception {
+        JSONObject tree = new JSONObject(get("https://api.github.com/repos/" + s.where() + "/git/trees/HEAD?recursive=1"));
+        JSONArray items = tree.getJSONArray("tree");
+        String sub = s.sub().isEmpty() ? "" : s.sub().replaceAll("/?$", "/");
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.getJSONObject(i);
+            String p = it.optString("path");
+            if (!"blob".equals(it.optString("type")) || !p.startsWith(sub) || !supported(p)) continue;
+            if (p.contains("/.")) continue;
+            out.add(p);
+        }
+        return out;
+    }
+
+    /** helm's file API: markdown under the source's folder. */
+    private static List<String> listHelm(Context c, Source s) throws Exception {
+        for (String base : Config.helmBases(c)) {
+            try {
+                List<String> found = new ArrayList<>();
+                walkHelm(new JSONObject(get(base + "/files/tree")), found, s.sub());
+                return found;
             } catch (Exception ignored) {
             }
         }
-        String s = read(cached);
-        if (s == null) s = asset(c, "notes/" + path);
-        return s == null ? "# offline\n\nthis note isn't cached yet: open it once on home wi-fi or tailscale." : s;
+        throw new Exception("helm unreachable");
     }
 
-    /** "patterns/sliding-window.md" -> "sliding window", with its folder as a prefix. */
-    static String title(String path) {
-        String rel = path.startsWith(ROOT) ? path.substring(ROOT.length()) : path;
-        String name = rel.substring(rel.lastIndexOf('/') + 1).replace(".md", "").replace('-', ' ');
-        return rel.contains("/") ? rel.substring(0, rel.indexOf('/')) + " · " + name : name;
+    private static void walkHelm(JSONObject node, List<String> out, String root) throws Exception {
+        String path = node.optString("path");
+        if ("file".equals(node.optString("type"))) {
+            if (path.startsWith(root) && supported(path) && !path.endsWith(".pdf") && !path.endsWith(".docx")) out.add(path);
+            return;
+        }
+        if (!root.isEmpty() && !path.isEmpty() && !path.equals(root.replaceAll("/$", "")) && !path.startsWith(root) && !root.startsWith(path + "/")) return;
+        JSONArray kids = node.optJSONArray("children");
+        if (kids != null) for (int i = 0; i < kids.length(); i++) walkHelm(kids.getJSONObject(i), out, root);
+    }
+
+    // ── pasted notes: a "local" source in the app's own storage
+
+    private static File pastedDir(Context c, String sourceId) {
+        File d = new File(c.getFilesDir(), "pasted/" + sourceId);
+        d.mkdirs();
+        return d;
+    }
+
+    private static List<String> listLocal(Context c, Source s) {
+        List<String> out = new ArrayList<>();
+        File[] fs = pastedDir(c, s.id()).listFiles();
+        if (fs != null) for (File f : fs) if (supported(f.getName())) out.add(f.getName());
+        return out;
+    }
+
+    /** Saves pasted text as a note (creating the "pasted notes" source the first time). */
+    static void addPasted(Context c, String title, String text) throws Exception {
+        Source local = null;
+        for (Source s : sources(c)) if ("local".equals(s.type())) local = s;
+        if (local == null) {
+            add(c, "local", "pasted notes", "", "");
+            for (Source s : sources(c)) if ("local".equals(s.type())) local = s;
+        }
+        String name = title.trim().toLowerCase(Locale.UK).replaceAll("[^a-z0-9]+", "-").replaceAll("(^-|-$)", "");
+        if (name.isEmpty()) name = "note-" + System.currentTimeMillis();
+        String body = text.trim().startsWith("#") ? text : "# " + title.trim() + "\n\n" + text;
+        try (FileOutputStream out = new FileOutputStream(new File(pastedDir(c, local.id()), name + ".md"))) {
+            out.write(body.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    private static boolean supported(String name) {
+        String n = name.toLowerCase(Locale.UK);
+        for (String e : EXTS) if (n.endsWith(e)) return true;
+        return false;
+    }
+
+    // ── reading
+
+    /** Blocking. Never null: an offline, never-opened note says so. */
+    static Doc read(Context c, String id) {
+        int colon = id.indexOf(':');
+        Source s = null;
+        for (Source x : sources(c)) if (colon > 0 && x.id().equals(id.substring(0, colon))) s = x;
+        String rest = colon > 0 ? id.substring(colon + 1) : id;
+        String path = rest.contains("\t") ? rest.substring(0, rest.indexOf('\t')) : rest;
+        String lower = path.toLowerCase(Locale.UK);
+        String kind = lower.endsWith(".pdf") ? "pdf" : lower.endsWith(".docx") ? "docx" : lower.endsWith(".txt") ? "txt" : "md";
+        File cached = new File(s == null ? cacheDir(c) : dir(c, s.id()), path.replaceAll("[^A-Za-z0-9._-]", "_"));
+        try {
+            if (s == null) throw new Exception("source removed");
+            byte[] data = switch (s.type()) {
+                case "folder" -> bytes(c.getContentResolver().openInputStream(
+                        DocumentsContract.buildDocumentUriUsingTree(Uri.parse(s.where()), rest.substring(rest.indexOf('\t') + 1))));
+                case "github" -> bytes(new URL("https://raw.githubusercontent.com/" + s.where() + "/HEAD/" + encodePath(path)).openStream());
+                case "local" -> Files.readAllBytes(new File(pastedDir(c, s.id()), path).toPath());
+                default -> helmRaw(c, path);
+            };
+            try (FileOutputStream out = new FileOutputStream(cached)) {
+                out.write(data);
+            }
+        } catch (Exception e) {
+            if (!cached.exists()) {
+                return new Doc("md", "# offline\n\nthis note hasn't been opened before, so there's no saved copy yet. open it once while online.", null);
+            }
+        }
+        return switch (kind) {
+            case "pdf" -> new Doc("pdf", null, cached);
+            case "docx" -> new Doc("md", Docx.toMarkdown(cached), null);
+            default -> new Doc(kind, readText(cached), null);
+        };
+    }
+
+    private static byte[] helmRaw(Context c, String path) throws Exception {
+        for (String base : Config.helmBases(c)) {
+            try {
+                return get(base + "/files/raw?path=" + URLEncoder.encode(path, "UTF-8")).getBytes(StandardCharsets.UTF_8);
+            } catch (Exception ignored) {
+            }
+        }
+        throw new Exception("helm unreachable");
+    }
+
+    /** "sub/patterns/sliding-window.md" -> "patterns · sliding window". */
+    static String title(String path, String sub) {
+        String rel = !sub.isEmpty() && path.startsWith(sub) ? path.substring(sub.length()) : path;
+        String name = rel.substring(rel.lastIndexOf('/') + 1).replaceAll("\\.[A-Za-z]+$", "").replace('-', ' ').replace('_', ' ');
+        int slash = rel.lastIndexOf('/');
+        return slash > 0 ? rel.substring(0, slash).replace("/", " · ") + " · " + name : name;
+    }
+
+    /** A note's title from its id alone (for history and the reader header). */
+    static String title(String id) {
+        int colon = id.indexOf(':');
+        String rest = colon > 0 ? id.substring(colon + 1) : id;
+        String path = rest.contains("\t") ? rest.substring(0, rest.indexOf('\t')) : rest;
+        return title(path, "");
+    }
+
+    static boolean isPdf(String id) {
+        String rest = id.contains("\t") ? id.substring(0, id.indexOf('\t')) : id;
+        return rest.toLowerCase(Locale.UK).endsWith(".pdf");
+    }
+
+    // ── plumbing
+
+    private static String encodePath(String p) throws Exception {
+        StringBuilder b = new StringBuilder();
+        for (String seg : p.split("/")) {
+            if (b.length() > 0) b.append('/');
+            b.append(URLEncoder.encode(seg, "UTF-8").replace("+", "%20"));
+        }
+        return b.toString();
     }
 
     private static File cacheDir(Context c) {
@@ -103,21 +306,40 @@ final class Notes {
         return d;
     }
 
+    private static File dir(Context c, String sourceId) {
+        File d = new File(cacheDir(c), sourceId);
+        d.mkdirs();
+        return d;
+    }
+
+    private static void deleteDir(File d) {
+        File[] kids = d.listFiles();
+        if (kids != null) for (File k : kids) k.delete();
+        d.delete();
+    }
+
     private static String get(String url) throws Exception {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
-        h.setConnectTimeout(2500);
-        h.setReadTimeout(5000);
+        h.setConnectTimeout(3000);
+        h.setReadTimeout(8000);
+        h.setRequestProperty("User-Agent", "h0urglass");
         try (InputStream in = h.getInputStream()) {
             if (h.getResponseCode() != 200) throw new Exception("http " + h.getResponseCode());
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            in.transferTo(out);
-            return out.toString("UTF-8");
+            return new String(bytes(in), StandardCharsets.UTF_8);
         } finally {
             h.disconnect();
         }
     }
 
-    private static String read(File f) {
+    private static byte[] bytes(InputStream in) throws Exception {
+        try (InputStream i = in) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            Ui.copy(i, out);
+            return out.toByteArray();
+        }
+    }
+
+    static String readText(File f) {
         try {
             return f.exists() ? new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8) : null;
         } catch (Exception e) {
@@ -132,15 +354,6 @@ final class Notes {
         }
     }
 
-    private static String asset(Context c, String path) {
-        try (InputStream in = c.getAssets().open(path)) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            in.transferTo(out);
-            return out.toString("UTF-8");
-        } catch (Exception e) {
-            return null;
-        }
-    }
 
     private Notes() {}
 }

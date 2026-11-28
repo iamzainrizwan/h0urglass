@@ -29,6 +29,8 @@ public class LearnActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         ui = new Ui(this);
+        Config.seedDefaults(this);
+        if (!Config.setupDone(this)) { startActivity(new Intent(this, SetupActivity.class)); finish(); return; }
         col = ui.column();
         // a faint red rain behind the page, shown only while something is blocked
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
@@ -67,7 +69,7 @@ public class LearnActivity extends Activity {
         render(Helm.cached(), null, -1);
         String p = pkg;
         Executors.newSingleThreadExecutor().execute(() -> {
-            Helm.Status h = Helm.fetch();
+            Helm.Status h = Helm.fetch(this);
             List<Notes.Note> notes = Notes.list(this);
             long used = p == null ? -1 : Usage.compute(this, Config.windowStart(System.currentTimeMillis()), System.currentTimeMillis()).of(p);
             runOnUiThread(() -> render(h, notes, used));
@@ -121,6 +123,12 @@ public class LearnActivity extends Activity {
         deck.setPadding(0, ui.dp(8), 0, 0);
         col.addView(deck);
 
+        // no helm notes set up (or none found): no reading section at all
+        boolean readable = Notes.any(this);
+        if (!readable) {
+            if (animate && notes != null) { animate = false; Ui.stagger(col, ui.dp(10), 20); }
+            return;
+        }
         TextView right = ui.section(col, "read");
         boolean earning = pkg != null && "refresh".equals(kind);
         if (earning) {
@@ -218,26 +226,27 @@ public class LearnActivity extends Activity {
         }
         if ("morning".equals(kind)) return; // handled by morning()
         ui.section(col, "earn time");
-        boolean tiktok = GateService.TIKTOK.contains(pkg);
+        boolean steep = Config.steep(this, pkg);
+        String linkHint = Config.linksOnly(this, pkg) ? " · links from chats always work (10m each)" : "";
         if ("links".equals(kind)) {
-            hint("links from chats still get 10 minutes each, even when tiktok's own time is used up");
+            hint("links from chats still get 10 minutes each, even when " + label + "'s own time is used up");
             return;
         }
-        if (tiktok) {
-            // steep, and never by reading: TIKTOK_CARDS right, each miss adds more
+        if (steep) {
+            // steep, and never by reading: STEEP_CARDS right, each miss adds more
             String next = Ui.hhmm((Config.window() + 1) * Config.WINDOW_HOURS * 60);
             if ("refresh".equals(kind)) {
-                TextView b = ui.button("earn tiktok's " + Config.windowLabel() + " refresh · " + Config.TIKTOK_CARDS + " cards", Ui.BLUE_BRIGHT);
+                TextView b = ui.button("earn " + label + "'s " + Config.windowLabel() + " refresh · " + Config.STEEP_CARDS + " cards", Ui.BLUE_BRIGHT);
                 b.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("pkg", pkg).putExtra("refresh", true)));
                 ui.addButton(col, b);
-            } else if ("limit".equals(kind) && !Config.tiktokBought(this)) {
-                TextView b = ui.button("+10m · get " + Config.TIKTOK_CARDS + " cards right", Ui.BLUE_BRIGHT);
+            } else if ("limit".equals(kind) && !Config.extraBought(this, pkg)) {
+                TextView b = ui.button("+" + Ui.mins(Config.STEEP_EXTRA_MS) + " · get " + Config.STEEP_CARDS + " cards right", Ui.BLUE_BRIGHT);
                 b.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("pkg", pkg)));
                 ui.addButton(col, b);
             } else if ("limit".equals(kind)) {
                 hint("this window's extra 10m is used · back at " + next);
             }
-            hint("each miss adds " + Config.TIKTOK_MISS_COST + " cards · links from chats always work (10m each)");
+            hint("each miss adds " + Config.STEEP_MISS_COST + " cards" + linkHint);
             return;
         }
         if ("refresh".equals(kind)) {
@@ -250,7 +259,7 @@ public class LearnActivity extends Activity {
                 chk.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("pkg", pkg).putExtra("page", last)));
                 ui.addButton(col, chk);
                 hint("you've read " + Ui.mins(Config.readThisWindow(this, pkg)) + ": answer " + Config.PAGE_QUESTIONS + " questions on it to earn the window");
-            } else {
+            } else if (Notes.any(this)) {
                 hint("or read any note below for " + Ui.mins(Config.READ_TO_EARN_MS) + " (" + Ui.mins(Config.readThisWindow(this, pkg))
                         + " so far), then answer " + Config.PAGE_QUESTIONS + " questions on it");
             }

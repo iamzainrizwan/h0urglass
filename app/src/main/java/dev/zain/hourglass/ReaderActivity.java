@@ -67,18 +67,19 @@ public class ReaderActivity extends Activity {
         // the bar stays put while the note scrolls, so the root takes the system-bar insets
         scroll.setOnApplyWindowInsetsListener(null);
         root.setOnApplyWindowInsetsListener((v, in) -> {
-            var bars = in.getInsets(WindowInsets.Type.systemBars());
-            v.setPadding(bars.left, bars.top, bars.right, 0);
-            scroll.setPadding(ui.dp(20), ui.dp(4), ui.dp(20), ui.dp(32) + bars.bottom);
-            return WindowInsets.CONSUMED;
+            int[] bars = Ui.bars(in, false);
+            v.setPadding(bars[0], bars[1], bars[2], 0);
+            scroll.setPadding(ui.dp(20), ui.dp(4), ui.dp(20), ui.dp(32) + bars[3]);
+            return Ui.consumed(in);
         });
         setContentView(root);
 
         scale = Config.readerScale(this);
         Executors.newSingleThreadExecutor().execute(() -> {
-            String md = Notes.read(this, path);
+            Notes.Doc doc = Notes.read(this, path);
             runOnUiThread(() -> {
-                this.md = md;
+                if ("pdf".equals(doc.kind())) { pdf(doc.file()); return; }
+                this.md = doc.text();
                 draw();
                 Ui.stagger(col, ui.dp(8), 12);
                 // reopen where you left off
@@ -149,6 +150,12 @@ public class ReaderActivity extends Activity {
     }
 
     private void contents() {
+        if (!pages.isEmpty()) {
+            String[] items = new String[pages.size()];
+            for (int i = 0; i < items.length; i++) items[i] = "page " + (i + 1);
+            ui.menu("pages", items, -1, i -> scroll.smoothScrollTo(0, pages.get(i).getTop()));
+            return;
+        }
         if (headings.isEmpty()) return;
         String[] items = new String[headings.size()];
         for (int i = 0; i < items.length; i++) {
@@ -232,6 +239,74 @@ public class ReaderActivity extends Activity {
         return sp * scale;
     }
 
+    // ── pdf: pages rendered only while near the screen (a long pdf would run out of memory otherwise)
+
+    private final List<android.widget.ImageView> pages = new ArrayList<>();
+    private android.graphics.pdf.PdfRenderer renderer;
+    private boolean invert = true;
+
+    private void pdf(java.io.File file) {
+        col.removeAllViews();
+        col.addView(ui.text(Notes.title(path), 12, Ui.FG_DIM, false));
+        TextView flip = ui.text("◐ invert colours", 11, Ui.FG_MID, false);
+        flip.setPadding(0, ui.dp(8), 0, ui.dp(8));
+        flip.setOnClickListener(v -> { invert = !invert; for (var p : pages) p.setColorFilter(invert ? INVERT : null); });
+        col.addView(flip);
+        try {
+            renderer = new android.graphics.pdf.PdfRenderer(android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY));
+            int width = getResources().getDisplayMetrics().widthPixels - ui.dp(40);
+            for (int i = 0; i < renderer.getPageCount(); i++) {
+                android.graphics.pdf.PdfRenderer.Page pg = renderer.openPage(i);
+                int h = (int) ((long) width * pg.getHeight() / Math.max(1, pg.getWidth()));
+                pg.close();
+                android.widget.ImageView iv = new android.widget.ImageView(this);
+                iv.setColorFilter(invert ? INVERT : null);
+                iv.setBackgroundColor(Ui.SURFACE);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(width, h);
+                lp.bottomMargin = ui.dp(10);
+                col.addView(iv, lp);
+                pages.add(iv);
+            }
+            scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> showPages());
+            scroll.post(() -> {
+                float at = Config.readerPos(this, path);
+                if (at > 0) scroll.scrollTo(0, (int) (at * col.getHeight()));
+                showPages();
+            });
+        } catch (Exception e) {
+            Crash.note("pdf", e);
+            col.addView(ui.text("couldn't open this pdf", 13, Ui.RED_BRIGHT, false));
+        }
+    }
+
+    private static final android.graphics.ColorMatrixColorFilter INVERT = new android.graphics.ColorMatrixColorFilter(new float[]{
+            -1, 0, 0, 0, 255, 0, -1, 0, 0, 255, 0, 0, -1, 0, 255, 0, 0, 0, 1, 0});
+
+    /** Renders pages within a screen of the viewport and frees the rest. */
+    private void showPages() {
+        if (renderer == null) return;
+        int top = scroll.getScrollY() - scroll.getHeight(), bottom = scroll.getScrollY() + 2 * scroll.getHeight();
+        for (int i = 0; i < pages.size(); i++) {
+            android.widget.ImageView iv = pages.get(i);
+            boolean near = iv.getBottom() > top && iv.getTop() < bottom;
+            boolean has = iv.getDrawable() != null;
+            if (near && !has) {
+                try {
+                    android.graphics.pdf.PdfRenderer.Page pg = renderer.openPage(i);
+                    android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(iv.getLayoutParams().width, iv.getLayoutParams().height, android.graphics.Bitmap.Config.ARGB_8888);
+                    b.eraseColor(0xffffffff);
+                    pg.render(b, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                    pg.close();
+                    iv.setImageBitmap(b);
+                } catch (Exception e) {
+                    Crash.note("pdf page", e);
+                }
+            } else if (!near && has) {
+                iv.setImageDrawable(null);
+            }
+        }
+    }
+
     private void draw() {
         headings.clear();
         col.removeAllViews();
@@ -242,7 +317,7 @@ public class ReaderActivity extends Activity {
     /** A− / A+: re-lay the note at the new size, keeping your place. */
     private void resize(float by) {
         float next = Math.max(0.8f, Math.min(1.6f, scale + by));
-        if (next == scale || md == null) return;
+        if (next == scale || md == null || !pages.isEmpty()) return;
         float at = col.getHeight() == 0 ? 0 : (float) scroll.getScrollY() / col.getHeight();
         scale = next;
         Config.setReaderScale(this, scale);

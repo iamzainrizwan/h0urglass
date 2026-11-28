@@ -1,4 +1,9 @@
 plugins { id 'com.android.application' }
+// release signing lives outside the repo: ~/.android/h0urglass-release.properties (storeFile, storePassword, keyAlias, keyPassword)
+def releaseProps = new Properties()
+def releasePropsFile = new File(System.getProperty("user.home"), ".android/h0urglass-release.properties")
+if (releasePropsFile.exists()) releasePropsFile.withInputStream { releaseProps.load(it) }
+
 android {
     namespace 'dev.zain.hourglass'
     compileSdk 35
@@ -6,8 +11,32 @@ android {
         applicationId 'dev.zain.hourglass'
         minSdk 26
         targetSdk 35
-        versionCode 23
-        versionName '0.23'
+        versionCode 25
+        versionName '1.0.0-rc1'
+    }
+    signingConfigs {
+        if (releasePropsFile.exists()) {
+            release {
+                storeFile file(releaseProps['storeFile'])
+                storePassword releaseProps['storePassword']
+                keyAlias releaseProps['keyAlias']
+                keyPassword releaseProps['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (releasePropsFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+    lint {
+        // a sideloaded app: these are deliberate (usage stats, all-packages for app labels)
+        disable 'ProtectedPermissions', 'QueryAllPackagesPermission'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
 }

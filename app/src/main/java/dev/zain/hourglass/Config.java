@@ -28,27 +28,104 @@ final class Config {
 
     static void seedDefaults(Context c) {
         SharedPreferences p = p(c);
-        if (p.getBoolean("seeded", false)) {
-            // v2: downtime off by default (nights are YouTube on the iPad, not this phone)
-            if (!p.getBoolean("seeded_v2", false)) p.edit().putBoolean("downtime_on", false).putBoolean("seeded_v2", true).apply();
-            if (!p.getBoolean("seeded_v3", false)) seedTiktokLimit(p);
+        if (!p.getBoolean("seeded", false)) {
+            // a fresh install: nothing is limited until the setup flow says so
+            p.edit().putBoolean("seeded", true).putBoolean("seeded_v2", true).putBoolean("seeded_v3", true)
+                    .putBoolean("seeded_v4", true).putBoolean("seeded_v5", true).putBoolean("downtime_on", false)
+                    .putInt("downtime_start", 60).putInt("downtime_end", 600).apply();
             return;
         }
-        Set<String> distracting = new HashSet<>(GateService.TIKTOK);
-        distracting.add(IG);
-        distracting.add(YT);
-        p.edit()
-                .putInt("limit_" + IG, 30)
-                .putInt("limit_" + YT, 15)
-                .putStringSet("distracting", distracting)
-                .putBoolean("downtime_on", false)
-                .putBoolean("seeded_v2", true)
-                .putInt("downtime_start", 60)
-                .putInt("downtime_end", 600)
-                .putBoolean("block_reels", true)
-                .putBoolean("seeded", true)
-                .apply();
-        seedTiktokLimit(p);
+        // an install from before the setup flow: keep its behaviour exactly
+        if (!p.getBoolean("seeded_v2", false)) p.edit().putBoolean("downtime_on", false).putBoolean("seeded_v2", true).apply();
+        if (!p.getBoolean("seeded_v3", false)) {
+            SharedPreferences.Editor e = p.edit().putBoolean("seeded_v3", true);
+            for (String t : Known.TIKTOK) e.putInt("limit_" + t, 30);
+            e.apply();
+        }
+        if (!p.getBoolean("seeded_v5", false)) {
+            // v5: notes come from sources; an install with helm notes keeps them as a helm source
+            SharedPreferences.Editor e = p.edit().putBoolean("seeded_v5", true);
+            String root = p.getString("notes_root", "");
+            if (!root.isEmpty() && !p.contains("note_sources") && !p.getString("helm_url", "").isEmpty()) {
+                e.putString("note_sources", "[{\"id\":\"helm1\",\"type\":\"helm\",\"name\":\"helm notes\",\"where\":\"\",\"sub\":\"" + root + "\"}]");
+            }
+            e.apply();
+        }
+        if (!p.getBoolean("seeded_v4", false)) {
+            p.edit().putBoolean("seeded_v4", true).putBoolean("setup_done", true)
+                    .putStringSet("links_only", new HashSet<>(Known.TIKTOK)).putStringSet("steep", new HashSet<>(Known.TIKTOK))
+                    .putBoolean("section_ig_reels", p.getBoolean("block_reels", true))
+                    .putStringSet("decks_on", Set.of("cs-interview")).putBoolean("morning_on", true).apply();
+        }
+    }
+
+    // ── setup and per-app rules
+    static boolean setupDone(Context c) {
+        return p(c).getBoolean("setup_done", false);
+    }
+
+    static void setSetupDone(Context c, boolean done) {
+        p(c).edit().putBoolean("setup_done", done).apply();
+    }
+
+    private static boolean inSet(Context c, String key, String v) {
+        return p(c).getStringSet(key, Set.of()).contains(v);
+    }
+
+    private static void putInSet(Context c, String key, String v, boolean on) {
+        Set<String> s = new HashSet<>(p(c).getStringSet(key, Set.of()));
+        if (on) s.add(v); else s.remove(v);
+        p(c).edit().putStringSet(key, s).apply();
+    }
+
+    /** Links to this app open it for SESSION_MS each, past its limit (once per link a day). */
+    static boolean linksOnly(Context c, String pkg) {
+        return inSet(c, "links_only", pkg);
+    }
+
+    static void setLinksOnly(Context c, String pkg, boolean on) {
+        putInSet(c, "links_only", pkg, on);
+    }
+
+    static Set<String> linksOnlyApps(Context c) {
+        return new HashSet<>(p(c).getStringSet("links_only", Set.of()));
+    }
+
+    /** Earning time for this app takes the steep quiz: STEEP_CARDS right, misses add more. */
+    static boolean steep(Context c, String pkg) {
+        return inSet(c, "steep", pkg);
+    }
+
+    static void setSteep(Context c, String pkg, boolean on) {
+        putInSet(c, "steep", pkg, on);
+    }
+
+    static boolean sectionOn(Context c, String id) {
+        return p(c).getBoolean("section_" + id, false);
+    }
+
+    static void setSection(Context c, String id, boolean on) {
+        p(c).edit().putBoolean("section_" + id, on).apply();
+    }
+
+    /** helm's API base URLs, tried in order (comma-separated); empty = no helm. */
+    static String[] helmBases(Context c) {
+        String s = p(c).getString("helm_url", "").trim();
+        return s.isEmpty() ? new String[0] : s.split("\\s*,\\s*");
+    }
+
+    static void setHelmUrl(Context c, String s) {
+        p(c).edit().putString("helm_url", s.trim()).apply();
+    }
+
+    static String notesRoot(Context c) {
+        return p(c).getString("notes_root", "");
+    }
+
+    static void setNotesRoot(Context c, String root) {
+        String r = root.trim();
+        if (!r.isEmpty() && !r.endsWith("/")) r += "/";
+        p(c).edit().putString("notes_root", r).apply();
     }
 
     // limits (minutes, 0 = none)
@@ -124,14 +201,6 @@ final class Config {
     }
 
     // toggles
-    static boolean blockReels(Context c) {
-        return p(c).getBoolean("block_reels", true);
-    }
-
-    static void setBlockReels(Context c, boolean on) {
-        p(c).edit().putBoolean("block_reels", on).apply();
-    }
-
     static boolean allowNotifications(Context c) {
         return p(c).getBoolean("allow_notifications", false);
     }
@@ -283,6 +352,15 @@ final class Config {
         return p(c).getLong("screen_off", 0);
     }
 
+    /** The morning gate is opt-in (setup), on for installs from before setup existed. */
+    static boolean morningOn(Context c) {
+        return p(c).getBoolean("morning_on", false);
+    }
+
+    static void setMorningOn(Context c, boolean on) {
+        p(c).edit().putBoolean("morning_on", on).apply();
+    }
+
     static void startMorning(Context c) {
         p(c).edit().putLong("morning_until", System.currentTimeMillis() + MORNING_WAIT_MS)
                 .putBoolean("morning_done", false).apply();
@@ -344,34 +422,25 @@ final class Config {
         return p(c).getString("readpath_" + pkg + "_" + windowKey(), null);
     }
 
-    // ── TikTok's steep way in: TIKTOK_CARDS right, each miss adds TIKTOK_MISS_COST more,
-    // for one 10-minute session, once per window
-    static final int TIKTOK_CARDS = 10, TIKTOK_MISS_COST = 2;
+    // ── steep apps: STEEP_CARDS right, each miss adds STEEP_MISS_COST more; buys STEEP_EXTRA_MS once per window
+    static final int STEEP_CARDS = 10, STEEP_MISS_COST = 2;
+    static final long STEEP_EXTRA_MS = 10 * 60_000L;
 
-    /** TikTok: 30m per window like other apps; links override it (v3). */
-    private static void seedTiktokLimit(SharedPreferences p) {
-        SharedPreferences.Editor e = p.edit().putBoolean("seeded_v3", true);
-        for (String t : GateService.TIKTOK) e.putInt("limit_" + t, 30);
-        e.apply();
+    /** Time in pkg from links this window; it doesn't count against the limit. */
+    static long linkMs(Context c, String pkg) {
+        return p(c).getLong("linkms_" + pkg + "_" + windowKey(), 0);
     }
 
-    static final long TIKTOK_EXTRA_MS = 10 * 60_000L;
-
-    /** TikTok time watched from links this window; it doesn't count against the limit. */
-    static long linkMsThisWindow(Context c) {
-        return p(c).getLong("linkms_" + windowKey(), 0);
+    static void addLinkMs(Context c, String pkg, long ms) {
+        if (ms > 0) p(c).edit().putLong("linkms_" + pkg + "_" + windowKey(), linkMs(c, pkg) + ms).apply();
     }
 
-    static void addLinkMs(Context c, long ms) {
-        if (ms > 0) p(c).edit().putLong("linkms_" + windowKey(), linkMsThisWindow(c) + ms).apply();
+    static boolean extraBought(Context c, String pkg) {
+        return p(c).getBoolean("extra_" + pkg + "_" + windowKey(), false);
     }
 
-    static boolean tiktokBought(Context c) {
-        return p(c).getBoolean("tiktok_" + windowKey(), false);
-    }
-
-    static void buyTiktok(Context c) {
-        p(c).edit().putBoolean("tiktok_" + windowKey(), true).apply();
+    static void buyExtra(Context c, String pkg) {
+        p(c).edit().putBoolean("extra_" + pkg + "_" + windowKey(), true).apply();
     }
 
     static String practiceTopic(Context c) {
