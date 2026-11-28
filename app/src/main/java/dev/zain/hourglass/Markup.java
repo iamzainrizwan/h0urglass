@@ -49,7 +49,10 @@ final class Markup {
         return b;
     }
 
-    /** Never throws: anything unexpected falls back to the plain text (and is noted). */
+    /** Code longer than this wraps as shaded text instead of an unbreakable chip. */
+    private static final int CHIP_MAX = 18;
+
+        /** Never throws: anything unexpected falls back to the plain text (and is noted). */
     static CharSequence inline(String s) {
         try {
             return format(s);
@@ -69,7 +72,14 @@ final class Markup {
             int start = out.length();
             if (m.group(1) != null) {
                 out.append(m.group(1));
-                out.setSpan(new Chip(), start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                if (m.group(1).length() <= CHIP_MAX) {
+                    out.setSpan(new Chip(), start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                } else {
+                    // a chip can't break across lines, so long code (a whole loop) gets a shaded
+                    // background that wraps like text instead of being clipped at the screen edge
+                    out.setSpan(new android.text.style.BackgroundColorSpan(Ui.SELECTION), start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    out.setSpan(new ForegroundColorSpan(Ui.BLUE_BRIGHT), start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                }
             } else if (m.group(2) != null) {
                 out.append(latex(m.group(2)));
                 tint(out, start, Ui.PURPLE_BRIGHT);
