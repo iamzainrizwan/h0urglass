@@ -67,7 +67,7 @@ public class LearnActivity extends Activity {
 
     private void render(Helm.Status helm, List<Notes.Note> notes, long used) {
         col.removeAllViews();
-        if ("morning".equals(kind)) morning();
+        if ("morning".equals(kind)) morning(helm);
         else if (pkg != null) blocked(used);
         else header();
 
@@ -139,7 +139,7 @@ public class LearnActivity extends Activity {
     }
 
     /** The first unlock after sleeping: 5 cards before anything distracting, or wait it out. */
-    private void morning() {
+    private void morning(Helm.Status helm) {
         LinearLayout head = ui.row();
         TextView g = ui.text(Ui.HOURGLASS_START, 22, Ui.PURPLE_BRIGHT, false);
         g.setPadding(0, 0, ui.dp(12), 0);
@@ -155,6 +155,15 @@ public class LearnActivity extends Activity {
             TextView tried = ui.text("you reached for " + Usage.label(this, pkg), 11, Ui.FG_DIM, false);
             tried.setPadding(0, ui.dp(6), 0, 0);
             col.addView(tried);
+        }
+        // what you're getting up for
+        if (helm != null && (helm.nowLabel() != null || helm.nextLabel() != null)) {
+            boolean now = helm.nowLabel() != null;
+            TextView first = ui.text((now ? "on now: " + helm.nowLabel() : "first up: " + helm.nextLabel() + " at " + Ui.hhmm(helm.nextFrom())),
+                    13, Ui.FG, false);
+            first.setPadding(0, ui.dp(14), 0, 0);
+            first.setLineSpacing(0, 1.2f);
+            col.addView(first);
         }
         TextView go = ui.button(Config.QUIZ_CARDS + " cards to start the day  ›", Ui.PURPLE_BRIGHT);
         go.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("morning", true)));
