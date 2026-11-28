@@ -142,7 +142,7 @@ public class MainActivity extends Activity {
         r.setGravity(Gravity.TOP);
         r.setPadding(0, ui.dp(3), 0, ui.dp(3));
         r.addView(ui.text(label, 12, Ui.FG_DIM, false), new LinearLayout.LayoutParams(ui.dp(48), -2));
-        TextView v = ui.text(value, 12, color, false);
+        TextView v = ui.text(value.replace(" · ", "\n"), 12, color, false);
         v.setLineSpacing(0, 1.2f);
         r.addView(v, new LinearLayout.LayoutParams(0, -2, 1));
         col.addView(r);

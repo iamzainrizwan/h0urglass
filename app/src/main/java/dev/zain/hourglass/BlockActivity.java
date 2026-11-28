@@ -109,7 +109,7 @@ public class BlockActivity extends Activity {
 
     private void helmLine(String label, String value, int color) {
         col.addView(ui.text(label, 11, Ui.FG_DIM, false));
-        TextView v = ui.text(value, 14, color, false);
+        TextView v = ui.text(value.replace(" · ", "\n"), 14, color, false);
         v.setPadding(0, ui.dp(4), 0, ui.dp(12));
         v.setLineSpacing(0, 1.2f);
         col.addView(v);
