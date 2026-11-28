@@ -1,7 +1,6 @@
 package dev.zain.hourglass;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
@@ -157,10 +156,7 @@ public class ReaderActivity extends Activity {
             int level = (Integer) h.getTag();
             items[i] = "  ".repeat(Math.max(0, level - 2)) + h.getText();
         }
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("contents")
-                .setItems(items, (d, i) -> scroll.smoothScrollTo(0, Math.max(0, headings.get(i).getTop() - ui.dp(8))))
-                .show();
+        ui.menu("contents", items, -1, i -> scroll.smoothScrollTo(0, Math.max(0, headings.get(i).getTop() - ui.dp(8))));
     }
 
     private void updateTimer() {

@@ -1,7 +1,6 @@
 package dev.zain.hourglass;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.content.res.ColorStateList;
@@ -311,13 +310,11 @@ public class MainActivity extends Activity {
         apps.setPadding(0, ui.dp(8), 0, 0);
         apps.setLineSpacing(0, 1.2f);
         col.addView(apps);
-        View.OnClickListener edit = v -> new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("downtime")
-                .setItems(new String[]{on ? "turn off" : "turn on", "start " + Ui.hhmm(Config.downtimeStart(this)),
-                        "end " + Ui.hhmm(Config.downtimeEnd(this))}, (d, which) -> {
-                    if (which == 0) { Config.setDowntimeOn(this, !on); rerender(); }
-                    else pickTime(which == 1);
-                }).show();
+        View.OnClickListener edit = v -> ui.menu("downtime", new String[]{on ? "turn off" : "turn on",
+                "start " + Ui.hhmm(Config.downtimeStart(this)), "end " + Ui.hhmm(Config.downtimeEnd(this))}, -1, which -> {
+            if (which == 0) { Config.setDowntimeOn(this, !on); rerender(); }
+            else pickTime(which == 1);
+        });
         t.setOnClickListener(edit);
         right.setOnClickListener(edit);
     }
@@ -455,32 +452,24 @@ public class MainActivity extends Activity {
     private void appDialog(String pkg) {
         int lim = Config.limit(this, pkg);
         boolean dt = Config.distracting(this).contains(pkg);
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(Usage.label(this, pkg))
-                .setItems(new String[]{"limit: " + (lim == 0 ? "none" : lim + "m per 6h"),
-                        dt ? "downtime: blocked (tap to allow)" : "downtime: allowed (tap to block)"}, (d, which) -> {
-                    if (which == 0) {
-                        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                                .setTitle(Usage.label(this, pkg) + " limit")
-                                .setSingleChoiceItems(limitLabels(), limitIndex(lim), (d2, i) -> {
-                                    Config.setLimit(this, pkg, Config.LIMIT_CHOICES[i]);
-                                    d2.dismiss();
-                                    rerender();
-                                }).show();
-                    } else {
-                        Config.setDistracting(this, pkg, !dt);
-                        rerender();
-                    }
-                }).show();
+        ui.menu(Usage.label(this, pkg), new String[]{"limit: " + (lim == 0 ? "none" : lim + "m per 6h"),
+                dt ? "downtime: blocked (tap to allow)" : "downtime: allowed (tap to block)"}, -1, which -> {
+            if (which == 0) {
+                ui.menu(Usage.label(this, pkg) + " limit", limitLabels(), limitIndex(lim), i -> {
+                    Config.setLimit(this, pkg, Config.LIMIT_CHOICES[i]);
+                    rerender();
+                });
+            } else {
+                Config.setDistracting(this, pkg, !dt);
+                rerender();
+            }
+        });
     }
 
     private void categoryDialog(String cat) {
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(cat + " apps, combined")
-                .setSingleChoiceItems(limitLabels(), limitIndex(Config.categoryLimit(this, cat)), (d, i) -> {
-                    Config.setCategoryLimit(this, cat, Config.LIMIT_CHOICES[i]);
-                    d.dismiss();
-                    rerender();
-                }).show();
+        ui.menu(cat + " apps, combined", limitLabels(), limitIndex(Config.categoryLimit(this, cat)), i -> {
+            Config.setCategoryLimit(this, cat, Config.LIMIT_CHOICES[i]);
+            rerender();
+        });
     }
 }

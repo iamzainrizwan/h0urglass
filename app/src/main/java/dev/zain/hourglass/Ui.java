@@ -198,6 +198,56 @@ final class Ui {
         return m < 60 ? m + "m" : (m / 60) + "h" + String.format(Locale.UK, "%02d", m % 60);
     }
 
+    /**
+     * A rice-styled pick list in place of Android's default dialog: black card, hairline
+     * border, dim title, rows in BlexMono; the checked row (if any) is purple with a dot.
+     */
+    void menu(String title, String[] items, int checked, java.util.function.IntConsumer pick) {
+        android.app.Dialog d = new android.app.Dialog(a);
+        d.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout card = column();
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(BG);
+        bg.setStroke(dp(1), GREY0);
+        bg.setCornerRadius(dp(18));
+        card.setBackground(bg);
+        card.setPadding(dp(20), dp(18), dp(20), dp(10));
+        TextView t = text(title, 12, FG_DIM, false);
+        t.setPadding(0, 0, 0, dp(8));
+        card.addView(t);
+        LinearLayout rows = column();
+        for (int i = 0; i < items.length; i++) {
+            boolean on = i == checked;
+            TextView r = text((on ? "● " : "") + items[i], 14, on ? PURPLE_BRIGHT : FG, false);
+            r.setPadding(0, dp(12), 0, dp(12));
+            r.setLineSpacing(0, 1.2f);
+            int which = i;
+            r.setOnClickListener(v -> { d.dismiss(); pick.accept(which); });
+            rows.addView(r);
+            if (i < items.length - 1) {
+                View rule = new View(a);
+                rule.setBackgroundColor(SELECTION);
+                rows.addView(rule, new LinearLayout.LayoutParams(-1, dp(1)));
+            }
+        }
+        ScrollView sv = new ScrollView(a);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(rows);
+        card.addView(sv, new LinearLayout.LayoutParams(-1, -2));
+        d.setContentView(card);
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+            int width = Math.min(a.getResources().getDisplayMetrics().widthPixels - dp(48), dp(380));
+            w.setLayout(width, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setDimAmount(0.7f);
+        }
+        d.show();
+        // keep tall lists (contents) inside the screen
+        int max = (int) (a.getResources().getDisplayMetrics().heightPixels * 0.7f);
+        sv.post(() -> { if (sv.getHeight() > max) sv.getLayoutParams().height = max; sv.requestLayout(); });
+    }
+
     /** A duration as its biggest unit: 2m, 5h, 3d. */
     static String span(long ms) {
         long m = Math.max(1, Math.round(ms / 60_000.0));
