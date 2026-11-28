@@ -67,6 +67,8 @@ public class QuizActivity extends Activity {
         LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, -2);
         root.addView(nextBar, np);
         scroll.setOnApplyWindowInsetsListener(null);
+        scroll.setPadding(ui.dp(20), ui.dp(24), ui.dp(20), ui.dp(16));
+        np.setMargins(ui.dp(20), 0, ui.dp(20), ui.dp(16));
         root.setOnApplyWindowInsetsListener((v, in) -> {
             int[] bars = Ui.bars(in, false);
             v.setPadding(bars[0], bars[1], bars[2], 0);

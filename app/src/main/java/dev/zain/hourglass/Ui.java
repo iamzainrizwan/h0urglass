@@ -185,6 +185,8 @@ final class Ui {
             scroll.setVerticalScrollBarEnabled(false);
         }
         scroll.addView(col);
+        // base padding up front: before Android 15 the window keeps its insets, so the listener may never fire
+        scroll.setPadding(dp(20), dp(24), dp(20), dp(32));
         scroll.setOnApplyWindowInsetsListener((v, in) -> {
             int[] bars = Ui.bars(in, false);
             v.setPadding(dp(20) + bars[0], dp(24) + bars[1], dp(20) + bars[2], dp(32) + bars[3]);

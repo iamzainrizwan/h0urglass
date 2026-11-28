@@ -71,6 +71,8 @@ public class SetupActivity extends Activity {
         root.addView(nav);
 
         scroll.setOnApplyWindowInsetsListener(null);
+        scroll.setPadding(ui.dp(20), ui.dp(16), ui.dp(20), ui.dp(16));
+        nav.setPadding(ui.dp(20), ui.dp(4), ui.dp(20), ui.dp(16));
         root.setOnApplyWindowInsetsListener((v, in) -> {
             int[] bars = Ui.bars(in, true);
             v.setPadding(bars[0], bars[1], bars[2], 0);

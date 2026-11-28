@@ -66,6 +66,7 @@ public class ReaderActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         // the bar stays put while the note scrolls, so the root takes the system-bar insets
         scroll.setOnApplyWindowInsetsListener(null);
+        scroll.setPadding(ui.dp(20), ui.dp(4), ui.dp(20), ui.dp(32));
         root.setOnApplyWindowInsetsListener((v, in) -> {
             int[] bars = Ui.bars(in, false);
             v.setPadding(bars[0], bars[1], bars[2], 0);
