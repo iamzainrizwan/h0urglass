@@ -1,7 +1,10 @@
 package dev.zain.hourglass;
 
 import android.accessibilityservice.AccessibilityService;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -85,6 +88,41 @@ public class GateService extends AccessibilityService {
         }
     };
 
+    /** Screen off/unlock: the first unlock after a long gap (sleep) starts the morning gate. */
+    private final BroadcastReceiver screen = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            long now = System.currentTimeMillis();
+            if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) { Config.setScreenOff(c, now); return; }
+            long off = Config.screenOff(c);
+            int m = Config.minutesOfDay(now);
+            boolean morningish = m >= 4 * 60 && m < 14 * 60; // a long gap in the afternoon isn't waking up
+            if (off > 0 && now - off >= Config.MORNING_GAP_MS && morningish) {
+                Config.setScreenOff(c, 0);
+                Config.startMorning(c);
+                log("morning gate: screen was off " + Ui.mins(now - off));
+                toLearn(null, "morning", "good morning");
+            }
+        }
+    };
+
+    /** Every 5 minutes: refresh helm (focus blocks) and pay the window when a block gets ticked. */
+    private final Runnable helmPoll = new Runnable() {
+        @Override
+        public void run() {
+            bg.execute(() -> {
+                Helm.Status s = Helm.fetch();
+                if (s == null) return;
+                Set<Integer> fresh = Config.newTicks(GateService.this, s.done());
+                if (!fresh.isEmpty()) {
+                    int id = fresh.iterator().next();
+                    handler.post(() -> Config.payAll(GateService.this, "ticked #" + id));
+                }
+            });
+            handler.postDelayed(this, 5 * 60_000L);
+        }
+    };
+
     /** Re-check shortly after the last event of a burst, so the final state is always seen. */
     private final Runnable reelsCheck = this::checkReels;
 
@@ -127,6 +165,10 @@ public class GateService extends AccessibilityService {
         InputMethodManager imm = getSystemService(InputMethodManager.class);
         for (InputMethodInfo i : imm.getEnabledInputMethodList()) imes.add(i.getPackageName());
         handler.postDelayed(watch, WATCH_MS);
+        handler.post(helmPoll);
+        IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
+        f.addAction(Intent.ACTION_USER_PRESENT);
+        registerReceiver(screen, f);
         log("service on");
     }
 
@@ -207,6 +249,16 @@ public class GateService extends AccessibilityService {
         int lim = Config.limit(this, pkg);
         String cat = Usage.category(this, pkg);
         int catLim = Config.categoryLimit(this, cat);
+        boolean restricted = lim > 0 || catLim > 0 || TIKTOK.contains(pkg) || Config.distracting(this).contains(pkg);
+        if (!restricted) return null;
+        if (Config.morningActive(this)) {
+            return new Verdict("morning", "morning gate · 5 cards, or it opens at " + Ui.hhmm(Config.minutesOfDay(Config.morningUntil(this)))
+                    , 0, 1);
+        }
+        Helm.Status helm = Helm.cached();
+        if (helm != null && helm.focus() != null) {
+            return new Verdict("focus", "you're meant to be on " + helm.focus().replace(" · ", ", "), 0, 1);
+        }
         if (lim == 0 && catLim == 0) return null;
         if (!Config.windowPaid(this, pkg)) {
             return new Verdict("refresh", "the " + Ui.hhmm(Config.window() * Config.WINDOW_HOURS * 60) + " refresh isn't earned yet", 0, 1);
@@ -248,7 +300,7 @@ public class GateService extends AccessibilityService {
         } catch (RuntimeException ex) {
             performGlobalAction(GLOBAL_ACTION_HOME);
         }
-        Pill.show(this, "links".equals(kind) ? Ui.LINK : Ui.LOCK, Usage.label(this, pkg) + " · blocked", Ui.RED_BRIGHT, 0, -1, false);
+        if (pkg != null) Pill.show(this, "links".equals(kind) ? Ui.LINK : Ui.LOCK, Usage.label(this, pkg) + " · blocked", Ui.RED_BRIGHT, 0, -1, false);
     }
 
     private void scheduleReelsCheck() {
@@ -329,6 +381,7 @@ public class GateService extends AccessibilityService {
     @Override
     public void onDestroy() {
         instance = null;
+        try { unregisterReceiver(screen); } catch (RuntimeException ignored) {}
         handler.removeCallbacksAndMessages(null);
         bg.shutdownNow();
         super.onDestroy();

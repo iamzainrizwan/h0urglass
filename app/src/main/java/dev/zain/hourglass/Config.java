@@ -242,7 +242,65 @@ final class Config {
 
     /** Each limited app earns each window separately; the midnight window is free. */
     static boolean windowPaid(Context c, String pkg) {
-        return window() == 0 || p(c).getBoolean("paid_" + pkg + "_" + windowKey(), false);
+        return window() == 0 || p(c).getBoolean("paidall_" + windowKey(), false)
+                || p(c).getBoolean("paid_" + pkg + "_" + windowKey(), false);
+    }
+
+    /** Ticking a helm block pays the current window for every app: real work beats trivia. */
+    static void payAll(Context c, String how) {
+        if (window() == 0 || p(c).getBoolean("paidall_" + windowKey(), false)) return;
+        p(c).edit().putBoolean("paidall_" + windowKey(), true).apply();
+        History.add(c, "refresh", "all apps · " + windowLabel() + " refresh earned · " + how);
+        GateService.pill(Ui.UNLOCK, windowLabel() + " refresh earned · " + how, Ui.BLUE_BRIGHT);
+    }
+
+    /** Helm block ids seen ticked today; returns the ones that are newly ticked. */
+    static Set<Integer> newTicks(Context c, Set<Integer> doneNow) {
+        String k = "ticks_" + Usage.iso(System.currentTimeMillis());
+        Set<String> known = new HashSet<>(p(c).getStringSet(k, Set.of()));
+        boolean first = !p(c).contains(k); // first look of the day: just learn what's already ticked
+        Set<Integer> fresh = new HashSet<>();
+        for (int id : doneNow) if (known.add(Integer.toString(id))) fresh.add(id);
+        p(c).edit().putStringSet(k, known).apply();
+        return first ? Set.of() : fresh;
+    }
+
+    // ── morning gate: the first unlock after a long screen-off opens learn, and distracting
+    // apps wait for 5 cards right or MORNING_WAIT_MS, whichever comes first
+    static final long MORNING_GAP_MS = 5 * 3600_000L;
+    static final long MORNING_WAIT_MS = 45 * 60_000L;
+
+    static void setScreenOff(Context c, long t) {
+        p(c).edit().putLong("screen_off", t).apply();
+    }
+
+    static long screenOff(Context c) {
+        return p(c).getLong("screen_off", 0);
+    }
+
+    static void startMorning(Context c) {
+        p(c).edit().putLong("morning_until", System.currentTimeMillis() + MORNING_WAIT_MS)
+                .putBoolean("morning_done", false).apply();
+        History.add(c, "morning", "morning gate until " + Ui.hhmm(minutesOfDay(System.currentTimeMillis() + MORNING_WAIT_MS)));
+    }
+
+    static boolean morningActive(Context c) {
+        return !p(c).getBoolean("morning_done", true) && System.currentTimeMillis() < p(c).getLong("morning_until", 0);
+    }
+
+    static long morningUntil(Context c) {
+        return p(c).getLong("morning_until", 0);
+    }
+
+    static void morningDone(Context c, String how) {
+        p(c).edit().putBoolean("morning_done", true).apply();
+        History.add(c, "refresh", "morning gate passed · " + how);
+    }
+
+    static int minutesOfDay(long t) {
+        Calendar cal = Calendar.getInstance();
+        cal.setTimeInMillis(t);
+        return cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
     }
 
     static void payWindow(Context c, String pkg, String how) {

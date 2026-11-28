@@ -8,18 +8,35 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.Calendar;
+import java.util.HashSet;
+import java.util.Set;
 
-/** Today's helm plan: what you're meant to be on now, what's next, and how far behind you are. */
+/**
+ * Today's helm plan: what you're meant to be on now, what's next, how far behind you are,
+ * whether a floor task is running right now (focus), and which blocks are ticked.
+ */
 final class Helm {
     // alexandria.local (LAN) and alexandria (tailscale) each go down on their own; try both.
     private static final String[] BASES = {"http://alexandria.local/helm/api", "http://alexandria/helm/api"};
 
-    record Status(String now, String next, int behind) {}
+    /**
+     * @param focus label of the unticked floor *task* block running now (null if none): during
+     *              it, distracting apps are blocked
+     * @param done  block ids ticked today
+     */
+    record Status(String now, String next, int behind, String focus, Set<Integer> done) {}
 
     private static volatile Status cached;
+    private static volatile long cachedAt;
 
     static Status cached() {
         return cached;
+    }
+
+    /** The cached status if it's younger than maxAgeMs, else a fresh fetch. Blocking. */
+    static Status recent(long maxAgeMs) {
+        if (cached != null && System.currentTimeMillis() - cachedAt < maxAgeMs) return cached;
+        return fetch();
     }
 
     /** Blocking; call off the main thread. Null when helm is unreachable or it's past 1am. */
@@ -31,6 +48,7 @@ final class Helm {
             try {
                 Status s = parse(new JSONArray(get(base + "/plan")), nowMin);
                 cached = s;
+                cachedAt = System.currentTimeMillis();
                 return s;
             } catch (Exception ignored) {
             }
@@ -52,29 +70,33 @@ final class Helm {
     }
 
     private static Status parse(JSONArray days, int nowMin) throws Exception {
-        if (days.length() == 0) return new Status(null, null, 0);
+        Set<Integer> done = new HashSet<>();
+        if (days.length() == 0) return new Status(null, null, 0, null, done);
         JSONArray blocks = days.getJSONObject(0).getJSONArray("blocks");
-        String now = null, next = null;
+        String now = null, next = null, focus = null;
         int behind = 0, nextAt = Integer.MAX_VALUE;
         for (int i = 0; i < blocks.length(); i++) {
             JSONObject b = blocks.getJSONObject(i);
+            boolean isDone = b.optBoolean("done", false);
+            if (isDone && !b.isNull("block_id")) done.add(b.getInt("block_id"));
             if (b.optBoolean("superseded") || b.isNull("at")) continue;
             String[] hm = b.getString("at").split(":");
             int at = Integer.parseInt(hm[0]) * 60 + Integer.parseInt(hm[1]);
             int end = at + (int) Math.round(b.optDouble("hours", 1) * 60);
             boolean event = "event".equals(b.optString("kind"));
-            boolean done = b.optBoolean("done", false);
             String task = b.optString("task").replaceAll("\\s*\\((learn|do)[^)]*\\)$", "");
             String id = b.isNull("block_id") ? "" : "#" + b.getInt("block_id") + " ";
             String label = event ? task + " (" + b.optString("project") + ")" : id + task;
             String span = Ui.hhmm(at) + "–" + Ui.hhmm(end);
-            if (at <= nowMin && nowMin < end && !done && (now == null || !event)) now = label + " · " + span;
-            if (at > nowMin && at < nextAt && !done) { nextAt = at; next = label + " · " + span; }
-            if (!event && b.optBoolean("floor") && at <= nowMin && !done) behind++;
+            boolean running = at <= nowMin && nowMin < end;
+            if (running && !isDone && (now == null || !event)) now = label + " · " + span;
+            if (running && !isDone && !event && b.optBoolean("floor")) focus = label + " · " + span;
+            if (at > nowMin && at < nextAt && !isDone) { nextAt = at; next = label + " · " + span; }
+            if (!event && b.optBoolean("floor") && at <= nowMin && !isDone) behind++;
         }
         // the block you're in counts as started, not behind
-        if (now != null && !now.contains("(") && behind > 0) behind--;
-        return new Status(now, next, behind);
+        if (focus != null && behind > 0) behind--;
+        return new Status(now, next, behind, focus, done);
     }
 
     private Helm() {}

@@ -31,6 +31,8 @@ public class QuizActivity extends Activity {
     private boolean answered, justScored, refresh, tiktok;
     /** Page mode: questions made from this note after reading it (Config.PAGE_QUESTIONS right pays the window). */
     private String page;
+    /** Morning gate: 5 right opens the day, nothing to launch after. */
+    private boolean morning;
     private PageQuiz pageQuiz;
     private int misses;
 
@@ -48,6 +50,7 @@ public class QuizActivity extends Activity {
         getWindow().setWindowAnimations(android.R.style.Animation_Toast);
         pkg = getIntent().getStringExtra("pkg");
         refresh = getIntent().getBooleanExtra("refresh", false);
+        morning = getIntent().getBooleanExtra("morning", false);
         page = getIntent().getStringExtra("page");
         tiktok = page == null && pkg != null && GateService.TIKTOK.contains(pkg); // tiktok's quizzes are always the steep kind
         col = ui.column();
@@ -68,9 +71,10 @@ public class QuizActivity extends Activity {
         col.removeAllViews();
         ((ScrollView) col.getParent()).scrollTo(0, 0);
 
-        boolean practice = pkg == null;
+        boolean practice = pkg == null && !morning;
         LinearLayout head = ui.row();
-        String title = page != null ? "check · " + Notes.title(page)
+        String title = morning ? "good morning · " + Config.QUIZ_CARDS + " cards to start the day"
+                : page != null ? "check · " + Notes.title(page)
                 : practice ? "practice · " + Config.practiceToday(this)[0] + " cards today"
                 : tiktok && refresh ? "tiktok's " + Config.windowLabel() + " refresh · misses add " + Config.TIKTOK_MISS_COST
                 : tiktok ? "10 more min of tiktok · misses add " + Config.TIKTOK_MISS_COST
@@ -168,12 +172,15 @@ public class QuizActivity extends Activity {
             misses++;
         }
         justScored = ok;
-        if (pkg == null) {
+        Cards.record(this, card, ok);
+        if (pkg == null && !morning) {
             streak = ok ? streak + 1 : 0;
             Config.countPractice(this, ok);
         }
-        if (pkg != null && right >= target()) {
-            if (page != null) {
+        if ((pkg != null || morning) && right >= target()) {
+            if (morning) {
+                Config.morningDone(this, right + "/" + asked + " cards");
+            } else if (page != null) {
                 Config.payWindow(this, pkg, "read " + Ui.mins(Config.readThisWindow(this, pkg)) + " + " + right + "/" + asked + " on " + Notes.title(page));
             } else if (refresh) {
                 Config.payWindow(this, pkg, right + "/" + asked + " cards");
@@ -236,12 +243,13 @@ public class QuizActivity extends Activity {
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-2, -2);
         ip.topMargin = ui.dp(160);
         col.addView(icon, ip);
-        TextView plus = ui.text(refresh || page != null ? Config.windowLabel() : "+" + Ui.mins(tiktok ? Config.TIKTOK_EXTRA_MS : Config.GRANT_MS), 56, Ui.FG_BRIGHT, true);
+        TextView plus = ui.text(morning ? "up" : refresh || page != null ? Config.windowLabel() : "+" + Ui.mins(tiktok ? Config.TIKTOK_EXTRA_MS : Config.GRANT_MS), 56, Ui.FG_BRIGHT, true);
         plus.setPadding(0, ui.dp(24), 0, ui.dp(8));
         col.addView(plus);
-        col.addView(ui.text((refresh || page != null ? "refresh earned" : Usage.label(this, pkg) + " unlocked") + " · " + right + "/" + asked + " right", 12, Ui.FG_MID, false));
+        col.addView(ui.text((morning ? "morning gate open" : refresh || page != null ? "refresh earned" : Usage.label(this, pkg) + " unlocked") + " · " + right + "/" + asked + " right", 12, Ui.FG_MID, false));
         Ui.flip(icon, 0);
         handler.postDelayed(() -> {
+            if (morning || pkg == null) { finish(); return; }
             if (!refresh && page == null) GateService.pill(Ui.UNLOCK, Usage.label(this, pkg) + " · +" + Ui.mins(tiktok ? Config.TIKTOK_EXTRA_MS : Config.GRANT_MS), Ui.BLUE_BRIGHT);
             Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
             if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));

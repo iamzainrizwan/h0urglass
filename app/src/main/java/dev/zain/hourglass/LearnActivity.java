@@ -52,6 +52,8 @@ public class LearnActivity extends Activity {
         super.onResume();
         // a block that's since been paid for (quiz, reading, override) no longer applies
         if (pkg != null && "refresh".equals(kind) && Config.windowPaid(this, pkg)) { pkg = null; kind = null; }
+        if ("morning".equals(kind) && !Config.morningActive(this)) { pkg = null; kind = null; }
+        if ("focus".equals(kind) && (Helm.cached() == null || Helm.cached().focus() == null)) { pkg = null; kind = null; }
         render(Helm.cached(), null, -1);
         String p = pkg;
         Executors.newSingleThreadExecutor().execute(() -> {
@@ -64,7 +66,9 @@ public class LearnActivity extends Activity {
 
     private void render(Helm.Status helm, List<Notes.Note> notes, long used) {
         col.removeAllViews();
-        if (pkg != null) blocked(used); else header();
+        if ("morning".equals(kind)) morning();
+        else if (pkg != null) blocked(used);
+        else header();
 
         if (helm != null && helm.now() != null) {
             ui.section(col, "helm");
@@ -78,7 +82,8 @@ public class LearnActivity extends Activity {
         play.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class)));
         ui.addButton(col, play);
         int[] p = Config.practiceToday(this);
-        TextView deck = ui.text(Cards.size(this) + " cards" + (p[0] == 0 ? "" : " · " + p[0] + " today, "
+        int[] srs = Cards.progress(this);
+        TextView deck = ui.text(srs[0] + " of " + Cards.size(this) + " seen · " + srs[1] + " mastered" + (p[0] == 0 ? "" : " · " + p[0] + " today, "
                 + Math.round(100f * p[1] / p[0]) + "% right"), 11, Ui.FG_DIM, false);
         deck.setPadding(0, ui.dp(8), 0, 0);
         col.addView(deck);
@@ -108,6 +113,29 @@ public class LearnActivity extends Activity {
             animate = false;
             Ui.stagger(col, ui.dp(10), 20);
         }
+    }
+
+    /** The first unlock after sleeping: 5 cards before anything distracting, or wait it out. */
+    private void morning() {
+        LinearLayout head = ui.row();
+        TextView g = ui.text(Ui.HOURGLASS_START, 22, Ui.PURPLE_BRIGHT, false);
+        g.setPadding(0, 0, ui.dp(12), 0);
+        head.addView(g);
+        head.addView(ui.text("good morning", 26, Ui.FG_BRIGHT, true));
+        col.addView(head);
+        String opens = Ui.hhmm(Config.minutesOfDay(Config.morningUntil(this)));
+        TextView why = ui.text("distracting apps open after " + Config.QUIZ_CARDS + " cards, or at " + opens, 13, Ui.FG_MID, false);
+        why.setPadding(0, ui.dp(10), 0, 0);
+        why.setLineSpacing(0, 1.2f);
+        col.addView(why);
+        if (pkg != null) {
+            TextView tried = ui.text("you reached for " + Usage.label(this, pkg), 11, Ui.FG_DIM, false);
+            tried.setPadding(0, ui.dp(6), 0, 0);
+            col.addView(tried);
+        }
+        TextView go = ui.button(Config.QUIZ_CARDS + " cards to start the day  ›", Ui.PURPLE_BRIGHT);
+        go.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("morning", true)));
+        ui.addButton(col, go);
     }
 
     private void header() {
@@ -142,6 +170,11 @@ public class LearnActivity extends Activity {
             u.setPadding(0, ui.dp(6), 0, 0);
             col.addView(u);
         }
+        if ("focus".equals(kind)) {
+            hint("tick it in helm and this lifts (and every app's window is paid)");
+            return;
+        }
+        if ("morning".equals(kind)) return; // handled by morning()
         ui.section(col, "earn time");
         boolean tiktok = GateService.TIKTOK.contains(pkg);
         if ("links".equals(kind)) {

@@ -1,6 +1,7 @@
 package dev.zain.hourglass;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -12,24 +13,63 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
-/** The CS trivia deck in assets/cards.json: {t topic, q question, a answer, w [3 wrong], x why}. */
+/**
+ * The CS trivia deck in assets/cards.json ({t topic, q question, a answer, w [3 wrong], x why}),
+ * dealt by spaced repetition (Leitner boxes): a miss sends a card back to box 0 to return in
+ * minutes; each hit moves it up a box and pushes it further out. Due cards come first, lowest
+ * box first; then cards never seen; then whatever is closest to due.
+ */
 final class Cards {
     record Card(String topic, String question, String answer, List<String> options, String why) {}
 
+    /** How long until a card in each box is due again. */
+    private static final long[] INTERVAL_MS = {
+            2 * 60_000L, 24 * 3600_000L, 3 * 24 * 3600_000L, 8 * 24 * 3600_000L, 21 * 24 * 3600_000L, 60 * 24 * 3600_000L};
+
     private static List<JSONObject> deck;
     private static final Random RNG = new Random();
+    private static String lastQuestion;
 
     static synchronized int size(Context c) {
         load(c);
         return deck.size();
     }
 
-    /** A random card with its four options shuffled. */
+    private static SharedPreferences srs(Context c) {
+        return c.getSharedPreferences("srs", Context.MODE_PRIVATE);
+    }
+
+    /** The next card by spaced repetition, options shuffled; never the same card twice in a row. */
     static synchronized Card next(Context c) {
         load(c);
         if (deck.isEmpty()) return null;
+        SharedPreferences s = srs(c);
+        long now = System.currentTimeMillis();
+        List<JSONObject> due = new ArrayList<>(), fresh = new ArrayList<>();
+        int dueBox = Integer.MAX_VALUE;
+        JSONObject soonest = null;
+        long soonestAt = Long.MAX_VALUE;
+        for (JSONObject o : deck) {
+            String q = o.optString("q");
+            if (q.equals(lastQuestion) && deck.size() > 1) continue;
+            String st = s.getString(q, null);
+            if (st == null) { fresh.add(o); continue; }
+            String[] p = st.split(",");
+            int box = Integer.parseInt(p[0]);
+            long at = Long.parseLong(p[1]);
+            if (at <= now) {
+                if (box < dueBox) { due.clear(); dueBox = box; }
+                if (box == dueBox) due.add(o);
+            } else if (at < soonestAt) {
+                soonestAt = at;
+                soonest = o;
+            }
+        }
+        JSONObject o = !due.isEmpty() ? due.get(RNG.nextInt(due.size()))
+                : !fresh.isEmpty() ? fresh.get(RNG.nextInt(fresh.size()))
+                : soonest != null ? soonest : deck.get(RNG.nextInt(deck.size()));
         try {
-            JSONObject o = deck.get(RNG.nextInt(deck.size()));
+            lastQuestion = o.getString("q");
             List<String> opts = new ArrayList<>();
             opts.add(o.getString("a"));
             JSONArray w = o.getJSONArray("w");
@@ -39,6 +79,31 @@ final class Cards {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** Record an answer to a deck card (page questions aren't in the deck and are ignored). */
+    static synchronized void record(Context c, Card card, boolean right) {
+        SharedPreferences s = srs(c);
+        String st = s.getString(card.question(), null);
+        boolean inDeck = st != null;
+        if (!inDeck) {
+            for (JSONObject o : deck) if (card.question().equals(o.optString("q"))) { inDeck = true; break; }
+        }
+        if (!inDeck) return;
+        int box = st == null ? 0 : Integer.parseInt(st.split(",")[0]);
+        box = right ? Math.min(box + 1, INTERVAL_MS.length - 1) : 0;
+        s.edit().putString(card.question(), box + "," + (System.currentTimeMillis() + INTERVAL_MS[box])).apply();
+    }
+
+    /** {seen, mastered (box >= 3)} for the learn screen. */
+    static synchronized int[] progress(Context c) {
+        load(c);
+        int seen = 0, mastered = 0;
+        for (Object v : srs(c).getAll().values()) {
+            seen++;
+            if (Integer.parseInt(v.toString().split(",")[0]) >= 3) mastered++;
+        }
+        return new int[]{seen, mastered};
     }
 
     private static void load(Context c) {
