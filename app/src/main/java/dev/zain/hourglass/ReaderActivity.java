@@ -1,49 +1,207 @@
 package dev.zain.hourglass;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.view.WindowInsets;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Executors;
 
-/** A small markdown reader: headings, paragraphs, lists, code blocks (side-scrolling), plus Markup inline. */
+/**
+ * A small markdown reader: headings, paragraphs, lists, code blocks (side-scrolling), plus
+ * Markup inline. A fixed bar on top holds the reading timer (one purple segment per minute,
+ * like the quiz) and a contents jump list. Opened from a blocked app, reaching the goal
+ * unlocks a short check on this page; passing that, not the minutes alone, earns the window.
+ */
 public class ReaderActivity extends Activity {
+    private static final int SEGMENTS = (int) (Config.READ_TO_EARN_MS / 60_000);
+
     private Ui ui;
     private LinearLayout col;
-    private long opened;
-    private String path;
+    private ScrollView scroll;
+    private String path, pkg;
+    /** Reading banked this window before this note opened (only when reading for an app). */
+    private long base;
+    private long resumedAt, readMs;
+    private TextView timerLabel, timerCount, check;
+    private final View[] fills = new View[SEGMENTS];
+    private final List<TextView> headings = new ArrayList<>();
+    private final Handler tick = new Handler(Looper.getMainLooper());
+    private final Runnable ticker = new Runnable() {
+        @Override
+        public void run() {
+            updateTimer();
+            tick.postDelayed(this, 1000);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         ui = new Ui(this);
-        col = ui.column();
-        setContentView(ui.page(col));
         path = getIntent().getStringExtra("path");
+        pkg = getIntent().getStringExtra("pkg");
+        if (pkg != null && Config.windowPaid(this, pkg)) pkg = null;
+        base = pkg == null ? 0 : Config.readThisWindow(this, pkg);
+        if (pkg != null) Config.setReadPath(this, pkg, path);
+
+        col = ui.column();
+        scroll = ui.page(col);
+        LinearLayout root = ui.column();
+        root.setBackgroundColor(Ui.BG);
+        root.addView(topBar());
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        // the bar stays put while the note scrolls, so the root takes the system-bar insets
+        scroll.setOnApplyWindowInsetsListener(null);
+        root.setOnApplyWindowInsetsListener((v, in) -> {
+            var bars = in.getInsets(WindowInsets.Type.systemBars());
+            v.setPadding(bars.left, bars.top, bars.right, 0);
+            scroll.setPadding(ui.dp(20), ui.dp(4), ui.dp(20), ui.dp(32) + bars.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        setContentView(root);
+
         col.addView(ui.text(Notes.title(path), 12, Ui.FG_DIM, false));
-        opened = System.currentTimeMillis();
         Executors.newSingleThreadExecutor().execute(() -> {
             String md = Notes.read(this, path);
             runOnUiThread(() -> { render(md); Ui.stagger(col, ui.dp(8), 12); });
         });
     }
 
-    private long resumedAt, readMs;
+    private LinearLayout topBar() {
+        LinearLayout bar = ui.column();
+        bar.setPadding(ui.dp(20), ui.dp(14), ui.dp(20), ui.dp(12));
+        bar.setBackgroundColor(Ui.BG);
+        LinearLayout head = ui.row();
+        timerLabel = ui.text("", 12, Ui.FG_DIM, false);
+        timerLabel.setSingleLine(true);
+        timerLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        head.addView(timerLabel, new LinearLayout.LayoutParams(0, -2, 1));
+        timerCount = ui.text("", 14, Ui.PURPLE_BRIGHT, true);
+        timerCount.setPadding(ui.dp(10), 0, 0, 0);
+        head.addView(timerCount);
+        bar.addView(head);
+
+        LinearLayout segs = ui.row();
+        segs.setPadding(0, ui.dp(12), 0, 0);
+        for (int i = 0; i < SEGMENTS; i++) {
+            FrameLayout track = new FrameLayout(this);
+            track.setBackgroundColor(Ui.SELECTION);
+            View fill = new View(this);
+            fill.setBackgroundColor(Ui.PURPLE_BRIGHT);
+            fill.setPivotX(0);
+            fill.setScaleX(0);
+            track.addView(fill, new FrameLayout.LayoutParams(-1, -1));
+            fills[i] = fill;
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ui.dp(4), 1);
+            if (i > 0) p.leftMargin = ui.dp(4);
+            segs.addView(track, p);
+        }
+        bar.addView(segs);
+
+        LinearLayout actions = ui.row();
+        actions.setPadding(0, ui.dp(10), 0, 0);
+        TextView toc = ui.text("≡ contents", 12, Ui.FG_MID, false);
+        toc.setPadding(0, ui.dp(4), ui.dp(16), ui.dp(4));
+        toc.setOnClickListener(v -> contents());
+        actions.addView(toc, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView top = ui.text("↑ top", 12, Ui.FG_MID, false);
+        top.setPadding(ui.dp(16), ui.dp(4), 0, ui.dp(4));
+        top.setOnClickListener(v -> scroll.smoothScrollTo(0, 0));
+        actions.addView(top);
+        bar.addView(actions);
+
+        check = ui.button("", Ui.PURPLE_BRIGHT);
+        check.setVisibility(View.GONE);
+        check.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class)
+                .putExtra("pkg", pkg).putExtra("page", path)));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+        cp.topMargin = ui.dp(10);
+        bar.addView(check, cp);
+        return bar;
+    }
+
+    private void contents() {
+        if (headings.isEmpty()) return;
+        String[] items = new String[headings.size()];
+        for (int i = 0; i < items.length; i++) {
+            TextView h = headings.get(i);
+            int level = (Integer) h.getTag();
+            items[i] = "  ".repeat(Math.max(0, level - 2)) + h.getText();
+        }
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("contents")
+                .setItems(items, (d, i) -> scroll.smoothScrollTo(0, Math.max(0, headings.get(i).getTop() - ui.dp(8))))
+                .show();
+    }
+
+    private void updateTimer() {
+        long now = System.currentTimeMillis();
+        long here = readMs + (now - resumedAt);
+        long total = base + here;
+        String goal = clock(Config.READ_TO_EARN_MS);
+        boolean paid = pkg != null && Config.windowPaid(this, pkg);
+        if (pkg == null) {
+            timerLabel.setText("reading");
+            timerCount.setText(clock(here));
+        } else if (paid) {
+            timerLabel.setText(Usage.label(this, pkg) + "'s " + Config.windowLabel() + " refresh earned");
+            timerCount.setText(clock(here));
+            check.setVisibility(View.GONE);
+        } else {
+            timerLabel.setText("reading for " + Usage.label(this, pkg) + "'s " + Config.windowLabel() + " refresh");
+            timerCount.setText(clock(Math.min(total, Config.READ_TO_EARN_MS)) + " / " + goal);
+            boolean done = total >= Config.READ_TO_EARN_MS;
+            if (done && check.getVisibility() != View.VISIBLE) {
+                bank(now);
+                check.setText("check · " + Config.PAGE_QUESTIONS + " questions on this page  ›");
+                check.setVisibility(View.VISIBLE);
+                check.setAlpha(0);
+                check.animate().alpha(1).setDuration(250).start();
+            }
+        }
+        float minutes = paid ? SEGMENTS : (pkg == null ? here : total) / 60_000f;
+        for (int i = 0; i < SEGMENTS; i++) fills[i].setScaleX(Math.max(0, Math.min(1, minutes - i)));
+    }
+
+    private static String clock(long ms) {
+        long s = ms / 1000;
+        return (s / 60) + ":" + String.format(Locale.UK, "%02d", s % 60);
+    }
+
+    /** Moves on-screen time since resume into this note's total and towards pkg's window. */
+    private void bank(long now) {
+        long ms = now - resumedAt;
+        resumedAt = now;
+        readMs += ms;
+        Config.addRead(this, pkg, ms);
+        base = pkg == null ? 0 : Config.readThisWindow(this, pkg) - readMs;
+    }
 
     @Override
     protected void onResume() {
         super.onResume();
         resumedAt = System.currentTimeMillis();
+        tick.post(ticker);
     }
 
-    /** Only time with the note on screen counts, towards both the history and the window refresh. */
+    /** Only time with the note on screen counts, towards both the history and the window. */
     @Override
     protected void onPause() {
-        long ms = System.currentTimeMillis() - resumedAt;
-        readMs += ms;
-        Config.addRead(this, getIntent().getStringExtra("pkg"), ms);
+        tick.removeCallbacks(ticker);
+        bank(System.currentTimeMillis());
         super.onPause();
     }
 
@@ -61,15 +219,16 @@ public class ReaderActivity extends Activity {
             String l = lines[i];
             if (l.startsWith("```")) {
                 flush(para);
+                String lang = l.substring(3).trim();
                 StringBuilder code = new StringBuilder();
                 for (i++; i < lines.length && !lines[i].startsWith("```"); i++) code.append(lines[i]).append('\n');
-                code(code.toString().replaceAll("\\n$", ""));
+                code(code.toString().replaceAll("\\n$", ""), lang);
             } else if (l.startsWith("|")) {
                 flush(para);
                 StringBuilder table = new StringBuilder();
                 for (; i < lines.length && lines[i].startsWith("|"); i++) table.append(lines[i]).append('\n');
                 i--;
-                code(table.toString().replaceAll("\\n$", ""));
+                code(table.toString().replaceAll("\\n$", ""), null);
             } else if (l.matches("#{1,4} .*")) {
                 flush(para);
                 int level = l.indexOf(' ');
@@ -77,6 +236,8 @@ public class ReaderActivity extends Activity {
                 h.setText(Markup.inline(l.substring(level + 1)));
                 h.setPadding(0, ui.dp(level == 1 ? 18 : 26), 0, ui.dp(10));
                 h.setLineSpacing(0, 1.2f);
+                h.setTag(level);
+                if (level >= 2) headings.add(h);
                 col.addView(h);
             } else if (l.matches("\\s*([-*]|\\d+\\.) .*")) {
                 flush(para);
@@ -118,18 +279,34 @@ public class ReaderActivity extends Activity {
         para.setLength(0);
     }
 
-    private void code(String s) {
-        TextView t = ui.text(s, 12, Ui.FG, false);
-        t.setLineSpacing(0, 1.25f);
-        t.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
+    /** Code (lang != null, coloured) or a table (lang == null, plain): red edge, language tag, side-scroll. */
+    private void code(String s, String lang) {
+        LinearLayout block = ui.row();
+        block.setGravity(android.view.Gravity.TOP);
+        block.setBackgroundColor(Ui.SURFACE);
+        View edge = new View(this);
+        edge.setBackgroundColor(lang == null ? Ui.GREY0 : Ui.RED);
+        block.addView(edge, new LinearLayout.LayoutParams(ui.dp(2), -1));
+
+        LinearLayout inner = ui.column();
+        if (lang != null && !lang.isEmpty()) {
+            TextView tag = ui.text(lang.toLowerCase(Locale.UK), 10, Ui.FG_DIM, false);
+            tag.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), 0);
+            inner.addView(tag);
+        }
+        TextView t = ui.text("", 12, Ui.FG, false);
+        t.setText(lang == null ? s : Highlight.code(s, lang));
+        t.setLineSpacing(0, 1.3f);
+        t.setPadding(ui.dp(12), ui.dp(lang != null && !lang.isEmpty() ? 6 : 12), ui.dp(16), ui.dp(12));
         HorizontalScrollView hs = new HorizontalScrollView(this);
-        hs.setBackgroundColor(Ui.SURFACE);
         hs.setHorizontalScrollBarEnabled(false);
         hs.addView(t);
+        inner.addView(hs);
+        block.addView(inner, new LinearLayout.LayoutParams(0, -2, 1));
+
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.topMargin = ui.dp(6);
-        p.bottomMargin = ui.dp(10);
-        col.addView(hs, p);
+        p.bottomMargin = ui.dp(12);
+        col.addView(block, p);
     }
-
 }

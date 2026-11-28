@@ -169,7 +169,16 @@ public class LearnActivity extends Activity {
             TextView quiz = ui.button("earn " + label + "'s " + Config.windowLabel() + " refresh · " + Config.QUIZ_CARDS + " cards", Ui.BLUE_BRIGHT);
             quiz.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("pkg", pkg).putExtra("refresh", true)));
             ui.addButton(col, quiz);
-            hint("or read any note below for " + Ui.mins(Config.READ_TO_EARN_MS) + " (" + Ui.mins(Config.readThisWindow(this, pkg)) + " so far)");
+            String last = Config.readPath(this, pkg);
+            if (Config.readEnough(this, pkg) && last != null) {
+                TextView chk = ui.button("check · " + Config.PAGE_QUESTIONS + " questions on " + Notes.title(last) + "  ›", Ui.PURPLE_BRIGHT);
+                chk.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("pkg", pkg).putExtra("page", last)));
+                ui.addButton(col, chk);
+                hint("you've read " + Ui.mins(Config.readThisWindow(this, pkg)) + ": answer " + Config.PAGE_QUESTIONS + " questions on it to earn the window");
+            } else {
+                hint("or read any note below for " + Ui.mins(Config.READ_TO_EARN_MS) + " (" + Ui.mins(Config.readThisWindow(this, pkg))
+                        + " so far), then answer " + Config.PAGE_QUESTIONS + " questions on it");
+            }
             return;
         }
         int left = Config.QUIZ_PER_APP_PER_DAY - Config.quizzesToday(this, pkg);

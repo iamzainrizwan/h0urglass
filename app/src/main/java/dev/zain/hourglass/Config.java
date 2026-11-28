@@ -257,12 +257,28 @@ final class Config {
         return p(c).getLong("read_" + pkg + "_" + windowKey(), 0);
     }
 
-    /** Reading opened from a blocked app's screen counts towards that app's window. */
+    /**
+     * Reading opened from a blocked app's screen counts towards that app's window. Reaching
+     * READ_TO_EARN_MS only unlocks a PAGE_QUESTIONS check on the page; passing it pays.
+     */
     static void addRead(Context c, String pkg, long ms) {
-        if (pkg == null) return;
-        long total = readThisWindow(c, pkg) + ms;
-        p(c).edit().putLong("read_" + pkg + "_" + windowKey(), total).apply();
-        if (total >= READ_TO_EARN_MS) payWindow(c, pkg, "read " + Ui.mins(total));
+        if (pkg == null || ms <= 0) return;
+        p(c).edit().putLong("read_" + pkg + "_" + windowKey(), readThisWindow(c, pkg) + ms).apply();
+    }
+
+    static final int PAGE_QUESTIONS = 3;
+
+    static boolean readEnough(Context c, String pkg) {
+        return readThisWindow(c, pkg) >= READ_TO_EARN_MS;
+    }
+
+    /** The note last read for pkg this window, so its check can be taken later from learn. */
+    static void setReadPath(Context c, String pkg, String path) {
+        p(c).edit().putString("readpath_" + pkg + "_" + windowKey(), path).apply();
+    }
+
+    static String readPath(Context c, String pkg) {
+        return p(c).getString("readpath_" + pkg + "_" + windowKey(), null);
     }
 
     // ── TikTok's steep way in: TIKTOK_CARDS right, each miss adds TIKTOK_MISS_COST more,
