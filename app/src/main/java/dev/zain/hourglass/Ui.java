@@ -248,6 +248,34 @@ final class Ui {
         sv.post(() -> { if (sv.getHeight() > max) sv.getLayoutParams().height = max; sv.requestLayout(); });
     }
 
+    /** A terminal-style title: dim "~ $ " prompt, the word, and a blinking block cursor. */
+    LinearLayout prompt(String word, float sp) {
+        LinearLayout r = row();
+        r.setGravity(android.view.Gravity.BOTTOM);
+        r.addView(text("~ $ ", sp * 0.55f, FG_DIM, false));
+        r.addView(text(word, sp, FG_BRIGHT, true));
+        TextView cursor = text("▊", sp * 0.9f, RED, false);
+        cursor.setPadding(dp(3), 0, 0, 0);
+        r.addView(cursor);
+        android.animation.ObjectAnimator blink = android.animation.ObjectAnimator.ofFloat(cursor, "alpha", 1f, 1f, 0f, 0f);
+        blink.setDuration(1100);
+        blink.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        blink.start();
+        return r;
+    }
+
+    /** A blocked app's name with a slightly offset red copy behind it, like a misregistered print. */
+    android.widget.FrameLayout split(String word, float sp) {
+        android.widget.FrameLayout f = new android.widget.FrameLayout(a);
+        TextView ghost = text(word, sp, RED, true);
+        ghost.setAlpha(0.75f);
+        ghost.setTranslationX(dp(2.5f));
+        ghost.setTranslationY(dp(1));
+        f.addView(ghost);
+        f.addView(text(word, sp, FG_BRIGHT, true));
+        return f;
+    }
+
     /** A duration as its biggest unit: 2m, 5h, 3d. */
     static String span(long ms) {
         long m = Math.max(1, Math.round(ms / 60_000.0));

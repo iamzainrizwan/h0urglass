@@ -104,7 +104,7 @@ public class MainActivity extends Activity {
 
     private void header() {
         LinearLayout head = ui.row();
-        head.addView(ui.text("h0urglass", 22, Ui.FG_BRIGHT, true), new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(ui.prompt("h0urglass", 22), new LinearLayout.LayoutParams(0, -2, 1));
         boolean on = GateService.instance != null;
         head.addView(ui.text("●", 12, on ? Ui.RED : Ui.COMMENT, false));
         TextView st = ui.text(on ? "on" : "off", 13, on ? Ui.FG : Ui.RED_BRIGHT, false);

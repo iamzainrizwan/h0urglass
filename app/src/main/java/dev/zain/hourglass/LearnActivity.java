@@ -23,13 +23,22 @@ public class LearnActivity extends Activity {
     private LinearLayout col;
     private String pkg, kind, reason;
     private boolean animate;
+    private MatrixRain rain;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         ui = new Ui(this);
         col = ui.column();
-        setContentView(ui.page(col));
+        // a faint red rain behind the page, shown only while something is blocked
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(Ui.BG);
+        rain = new MatrixRain(this);
+        root.addView(rain, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        android.widget.ScrollView page = ui.page(col);
+        page.setBackgroundColor(0);
+        root.addView(page, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
         take(getIntent());
     }
 
@@ -67,6 +76,7 @@ public class LearnActivity extends Activity {
 
     private void render(Helm.Status helm, List<Notes.Note> notes, long used) {
         col.removeAllViews();
+        rain.setVisibility(pkg != null && !"morning".equals(kind) ? android.view.View.VISIBLE : android.view.View.GONE);
         if ("morning".equals(kind)) morning(helm);
         else if (pkg != null) blocked(used);
         else header();
@@ -172,7 +182,7 @@ public class LearnActivity extends Activity {
 
     private void header() {
         LinearLayout head = ui.row();
-        head.addView(ui.text("learn", 22, Ui.FG_BRIGHT, true), new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(ui.prompt("learn", 22), new LinearLayout.LayoutParams(0, -2, 1));
         TextView dash = ui.text("screen time ›", 12, Ui.FG_DIM, false);
         dash.setOnClickListener(v -> startActivity(new Intent(this, MainActivity.class)));
         head.addView(dash);
@@ -191,7 +201,7 @@ public class LearnActivity extends Activity {
         TextView g = ui.text(glyph, 22, "downtime".equals(kind) ? Ui.PURPLE_BRIGHT : Ui.RED, false);
         g.setPadding(0, 0, ui.dp(12), 0);
         head.addView(g);
-        head.addView(ui.text(label, 26, Ui.FG_BRIGHT, true));
+        head.addView(ui.split(label, 26));
         col.addView(head);
         TextView why = ui.text(reason == null ? "" : reason, 13, Ui.RED_BRIGHT, false);
         why.setPadding(0, ui.dp(10), 0, 0);
