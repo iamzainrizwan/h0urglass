@@ -19,16 +19,49 @@ final class Ui {
     static final int RED = 0xffcc2222, RED_BRIGHT = 0xffff4444, CRIMSON_DARK = 0xff8b0000;
     static final int BLUE_BRIGHT = 0xff5a9fd4, PURPLE_BRIGHT = 0xffa67cff;
 
+    // Nerd Font (Font Awesome) glyphs bundled in BlexMono
+    static final String HOURGLASS_START = "", HOURGLASS_HALF = "", HOURGLASS_END = "";
+    static final String LOCK = "", UNLOCK = "", LINK = "", BAN = "", MOON = "";
+
     private static Typeface mono, monoBold;
     final Activity a;
 
+    static synchronized Typeface font(android.content.Context c, boolean bold) {
+        if (mono == null) {
+            mono = Typeface.createFromAsset(c.getAssets(), "BlexMonoNerdFontMono-Regular.ttf");
+            monoBold = Typeface.createFromAsset(c.getAssets(), "BlexMonoNerdFontMono-Bold.ttf");
+        }
+        return bold ? monoBold : mono;
+    }
+
     Ui(Activity a) {
         this.a = a;
-        if (mono == null) {
-            mono = Typeface.createFromAsset(a.getAssets(), "BlexMonoNerdFontMono-Regular.ttf");
-            monoBold = Typeface.createFromAsset(a.getAssets(), "BlexMonoNerdFontMono-Bold.ttf");
-        }
+        font(a, false);
         a.getWindow().getDecorView().setBackgroundColor(BG);
+    }
+
+    /** Fade and rise each child in turn, for screens that should arrive rather than appear. */
+    static void stagger(LinearLayout col, float rise, long step) {
+        for (int i = 0; i < col.getChildCount(); i++) {
+            View v = col.getChildAt(i);
+            v.setAlpha(0);
+            v.setTranslationY(rise);
+            v.animate().alpha(1).translationY(0).setStartDelay(80 + i * step).setDuration(320)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(2)).start();
+        }
+    }
+
+    /** Side-to-side shake, for wrong answers and doors that won't open. */
+    static void shake(View v, float px) {
+        android.animation.ObjectAnimator.ofFloat(v, "translationX", 0, -px, px, -px * .66f, px * .66f, -px * .33f, 0)
+                .setDuration(380).start();
+    }
+
+    /** Flip an hourglass glyph half a turn. */
+    static void flip(View v, long delay) {
+        v.setRotation(0);
+        v.animate().rotation(180).setStartDelay(delay).setDuration(650)
+                .setInterpolator(new android.view.animation.AnticipateOvershootInterpolator(1.1f)).start();
     }
 
     int dp(float v) {
@@ -130,6 +163,21 @@ final class Ui {
         ScrollView scroll = new ScrollView(a);
         scroll.setBackgroundColor(BG);
         scroll.setClipToPadding(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        // thin red thumb, no track, fades out when still; hidden where it can't be styled
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            GradientDrawable thumb = new GradientDrawable();
+            thumb.setColor(RED);
+            thumb.setSize(dp(2), dp(40));
+            scroll.setVerticalScrollbarThumbDrawable(thumb);
+            scroll.setVerticalScrollbarTrackDrawable(null);
+            scroll.setScrollBarSize(dp(2));
+            scroll.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
+            scroll.setScrollbarFadingEnabled(true);
+            scroll.setScrollBarDefaultDelayBeforeFade(400);
+        } else {
+            scroll.setVerticalScrollBarEnabled(false);
+        }
         scroll.addView(col);
         scroll.setOnApplyWindowInsetsListener((v, in) -> {
             var bars = in.getInsets(WindowInsets.Type.systemBars());

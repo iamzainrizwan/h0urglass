@@ -1,8 +1,13 @@
 package dev.zain.hourglass;
 
+import android.animation.ArgbEvaluator;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -11,16 +16,28 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.concurrent.Executors;
 
-/** Full-screen "you're out of time" page: what helm says, quiz for time, the 6-hour override. */
+/**
+ * Full-screen "you're out of time" page: what helm says, quiz for time, the 6-hour override.
+ * Arrives differently depending on how you got here: opening a blocked app (the lock
+ * shakes), time running out while you were in it (red flash, hourglass runs out), or downtime.
+ */
 public class BlockActivity extends Activity {
+    /** How long to wait for helm before drawing without it. */
+    private static final long HELM_WAIT_MS = 700;
+
     private Ui ui;
     private String pkg, reason;
+    private boolean live, downtime;
     private LinearLayout col;
+    private boolean drawn;
+    private int generation;
+    private final Handler handler = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         ui = new Ui(this);
+        getWindow().setWindowAnimations(android.R.style.Animation_Toast); // fade, not slide
         col = ui.column();
         setContentView(ui.page(col));
         onNewIntent(getIntent());
@@ -31,20 +48,37 @@ public class BlockActivity extends Activity {
         super.onNewIntent(i);
         pkg = i.getStringExtra("pkg");
         reason = i.getStringExtra("reason");
-        render(Helm.cached(), -1);
+        live = i.getBooleanExtra("live", false);
+        downtime = i.getBooleanExtra("downtime", false);
+        drawn = false;
+        int gen = ++generation;
+        col.removeAllViews();
+        // draw as soon as helm answers, or after HELM_WAIT_MS without it; redraw quietly if it answers late
+        handler.postDelayed(() -> { if (gen == generation && !drawn) render(Helm.cached(), -1, true); }, HELM_WAIT_MS);
         Executors.newSingleThreadExecutor().execute(() -> {
             Helm.Status h = Helm.fetch();
             long used = Usage.today(this).of(pkg);
-            runOnUiThread(() -> render(h, used));
+            runOnUiThread(() -> { if (gen == generation) render(h, used, !drawn); });
         });
     }
 
-    private void render(Helm.Status helm, long used) {
+    private void render(Helm.Status helm, long used, boolean animate) {
         if (pkg == null) { finish(); return; }
+        drawn = true;
         col.removeAllViews();
-        col.addView(ui.text("h0urglass", 12, Ui.FG_DIM, false));
-        TextView name = ui.text(Usage.label(this, pkg), 32, Ui.FG_BRIGHT, true);
-        name.setPadding(0, ui.dp(20), 0, ui.dp(10));
+
+        String glyph = downtime ? Ui.MOON : live ? Ui.HOURGLASS_END : Ui.LOCK;
+        TextView icon = ui.text(glyph, 40, downtime ? Ui.PURPLE_BRIGHT : Ui.RED, false);
+        col.addView(icon, new LinearLayout.LayoutParams(-2, -2));
+        if (live) {
+            TextView up = ui.text("time's up", 12, Ui.RED_BRIGHT, false);
+            up.setPadding(0, ui.dp(14), 0, 0);
+            col.addView(up);
+        }
+
+        String label = Usage.label(this, pkg);
+        TextView name = ui.text(animate ? "" : label, 32, Ui.FG_BRIGHT, true);
+        name.setPadding(0, ui.dp(live ? 6 : 20), 0, ui.dp(10));
         col.addView(name);
         col.addView(ui.text(reason, 14, Ui.RED_BRIGHT, false));
         if (used >= 0) {
@@ -78,25 +112,34 @@ public class BlockActivity extends Activity {
                 TextView req = ui.button("request override · unlocks in 6h", Ui.PURPLE_BRIGHT);
                 req.setOnClickListener(v -> {
                     Config.requestOverride(this, pkg);
-                    History.add(this, "request", Usage.label(this, pkg) + " · override ready in 6h");
-                    render(helm, used);
+                    History.add(this, "request", label + " · override ready in 6h");
+                    GateService.pill(Ui.HOURGLASS_START, label + " · override in 6h", Ui.PURPLE_BRIGHT);
+                    render(helm, used, false);
                 });
                 ui.addButton(col, req);
             }
             case PENDING -> {
                 long ready = Config.requestedAt(this, pkg) + Config.OVERRIDE_DELAY_MS;
                 TextView t = ui.button("override ready at " + hm.format(new Date(ready)) + " · tap to cancel", Ui.FG_MID);
-                t.setOnClickListener(v -> { Config.cancelOverride(this, pkg); render(helm, used); });
+                t.setOnClickListener(v -> { Config.cancelOverride(this, pkg); render(helm, used, false); });
                 ui.addButton(col, t);
             }
             case READY -> {
                 TextView use = ui.button("use override · " + Ui.mins(Config.GRANT_MS), Ui.PURPLE_BRIGHT);
                 use.setOnClickListener(v -> {
                     Config.useOverride(this, pkg);
-                    History.add(this, "override", Usage.label(this, pkg) + " · " + Ui.mins(Config.GRANT_MS));
+                    History.add(this, "override", label + " · " + Ui.mins(Config.GRANT_MS));
+                    GateService.pill(Ui.UNLOCK, label + " · +" + Ui.mins(Config.GRANT_MS), Ui.PURPLE_BRIGHT);
                     openApp();
                 });
                 ui.addButton(col, use);
+                // it's been 6 hours: make the button breathe so it's noticed
+                android.animation.ObjectAnimator breathe = android.animation.ObjectAnimator.ofFloat(use, "alpha", 1f, .5f);
+                breathe.setDuration(900);
+                breathe.setStartDelay(1400); // after the entrance has finished with this view's alpha
+                breathe.setRepeatCount(ValueAnimator.INFINITE);
+                breathe.setRepeatMode(ValueAnimator.REVERSE);
+                breathe.start();
             }
         }
 
@@ -105,6 +148,31 @@ public class BlockActivity extends Activity {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.topMargin = ui.dp(32);
         col.addView(home, p);
+
+        if (animate) intro(icon, name, label);
+    }
+
+    /** The entrance: everything rises in, then the icon does its thing and the name types itself. */
+    private void intro(TextView icon, TextView name, String label) {
+        Ui.stagger(col, ui.dp(14), 40);
+        if (live) {
+            View page = (View) col.getParent();
+            ValueAnimator flash = ValueAnimator.ofObject(new ArgbEvaluator(), 0xff4a1a1a, Ui.BG);
+            flash.setDuration(1100);
+            flash.addUpdateListener(a -> page.setBackgroundColor((int) a.getAnimatedValue()));
+            flash.start();
+            Ui.flip(icon, 250);
+        } else if (downtime) {
+            icon.setAlpha(0);
+            icon.animate().alpha(1).setStartDelay(150).setDuration(1200).start();
+        } else {
+            handler.postDelayed(() -> Ui.shake(icon, ui.dp(7)), 380);
+        }
+        ValueAnimator type = ValueAnimator.ofInt(0, label.length());
+        type.setStartDelay(160);
+        type.setDuration(Math.min(700, 45L * label.length()));
+        type.addUpdateListener(a -> name.setText(label.substring(0, (int) a.getAnimatedValue())));
+        type.start();
     }
 
     private void helmLine(String label, String value, int color) {
@@ -136,5 +204,11 @@ public class BlockActivity extends Activity {
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         goHome();
+    }
+
+    @Override
+    protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 }

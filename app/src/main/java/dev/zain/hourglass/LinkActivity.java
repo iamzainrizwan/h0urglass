@@ -36,7 +36,7 @@ public class LinkActivity extends Activity {
             ed.apply();
             GateService.log("link reused, blocked: " + key);
             History.add(this, "reused", uri.toString());
-            Toast.makeText(this, "already watched this link today", Toast.LENGTH_SHORT).show();
+            GateService.pill(Ui.BAN, "already watched this link today", Ui.RED_BRIGHT);
             return;
         }
         ed.putLong(key, now).apply();

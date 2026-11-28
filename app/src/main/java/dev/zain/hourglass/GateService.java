@@ -9,14 +9,15 @@ import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
-import android.widget.Toast;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -32,6 +33,8 @@ public class GateService extends AccessibilityService {
     static final long NOTIF_WINDOW_MS = 2_000L;
     /** How often the app in front is re-checked against its limits. */
     static final long WATCH_MS = 20_000L;
+    /** Warn when this much time is left (largest first). */
+    static final long[] WARN_AT = {5 * 60_000L, 60_000L};
     static final String SYSTEM_UI = "com.android.systemui";
 
     static final ArrayDeque<String> LOG = new ArrayDeque<>();
@@ -41,16 +44,21 @@ public class GateService extends AccessibilityService {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
     private final Set<String> imes = new HashSet<>();
+    /** How many WARN_AT thresholds have been announced for each app since it was opened. */
+    private final Map<String, Integer> warned = new HashMap<>();
     private volatile String current;
     private long lastSystemUiAt = -NOTIF_WINDOW_MS;
     private long lastReelsCheck;
     private boolean reelsProbed;
 
+    /** kind != null means blocked; otherwise remainingMs/used describe what's left. */
+    private record Verdict(String kind, String reason, long remainingMs, float used, boolean bonus) {}
+
     private final Runnable kick = () -> {
         sessionEnd = 0;
         if (current != null && TIKTOK.contains(current)) {
             History.add(this, "kicked", "tiktok · 10 minutes up");
-            sendHome("10 minutes up");
+            sendHome(Ui.HOURGLASS_END, "tiktok · 10 minutes up");
         }
     };
 
@@ -58,13 +66,19 @@ public class GateService extends AccessibilityService {
         @Override
         public void run() {
             String p = current;
-            if (p != null) enforce(p);
+            if (p != null) enforce(p, false);
             handler.postDelayed(this, WATCH_MS);
         }
     };
 
     static long sessionRemainingMs() {
         return Math.max(0, sessionEnd - SystemClock.elapsedRealtime());
+    }
+
+    /** Banner from anywhere in the app (no-op if the service is off). */
+    static void pill(String glyph, String text, int accent) {
+        GateService s = instance;
+        if (s != null) Pill.show(s, glyph, text, accent, 0, -1, false);
     }
 
     /** Called by LinkActivity just before it opens TikTok. */
@@ -75,6 +89,7 @@ public class GateService extends AccessibilityService {
         if (s != null) {
             s.handler.removeCallbacks(s.kick);
             s.handler.postDelayed(s.kick, SESSION_MS);
+            Pill.show(s, Ui.HOURGLASS_START, "tiktok · 10m from a link", Ui.BLUE_BRIGHT, 0, -1, true);
         }
     }
 
@@ -109,59 +124,99 @@ public class GateService extends AccessibilityService {
         log(prev + " -> " + pkg);
         if (pkg.equals(getPackageName())) return;
         if (pkg.equals(Config.IG)) reelsProbed = false;
+        warned.remove(pkg);
 
         if (TIKTOK.contains(pkg) && now >= sessionEnd) {
             if (now - lastSystemUiAt < NOTIF_WINDOW_MS && Config.allowNotifications(this)) {
-                startSession("notification");
                 History.add(this, "session", "tiktok · from notification");
-                Toast.makeText(this, "tiktok: 10 minutes", Toast.LENGTH_SHORT).show();
+                startSession("notification");
             } else {
                 History.add(this, "blocked", "tiktok · opened from " + prev);
-                sendHome("tiktok: links only");
+                sendHome(Ui.LINK, "tiktok · links only");
                 return;
             }
         }
-        enforce(pkg);
+        enforce(pkg, true);
     }
 
     /** Checks limits and downtime off the main thread (usage queries are slow-ish). */
-    private void enforce(String pkg) {
+    private void enforce(String pkg, boolean opened) {
         if (pkg.equals(getPackageName()) || Usage.ignored(this).contains(pkg)) return;
         bg.execute(() -> {
-            String[] r = check(pkg);
-            if (r != null) handler.post(() -> { if (pkg.equals(current)) block(pkg, r[0], r[1]); });
+            Verdict v = check(pkg);
+            if (v != null) handler.post(() -> { if (pkg.equals(current)) act(pkg, v, opened); });
         });
     }
 
-    /** {kind, reason} if pkg must be blocked right now, else null. */
-    private String[] check(String pkg) {
-        if (Config.granted(this, pkg)) return null;
+    private void act(String pkg, Verdict v, boolean opened) {
+        String label = Usage.label(this, pkg);
+        if (v.kind() != null) {
+            block(pkg, v, !opened);
+            return;
+        }
+        int accent = v.bonus() ? Ui.PURPLE_BRIGHT : Ui.RED;
+        if (opened) {
+            String text = label + " · " + Ui.mins(v.remainingMs()) + (v.bonus() ? " of extra time" : " left today");
+            Pill.show(this, Ui.HOURGLASS_HALF, text, accent, 0, v.bonus() ? -1 : v.used(), true);
+            return;
+        }
+        int done = warned.getOrDefault(pkg, 0);
+        for (int i = done; i < WARN_AT.length; i++) {
+            if (v.remainingMs() <= WARN_AT[i]) {
+                warned.put(pkg, i + 1);
+                if (i + 1 < WARN_AT.length && v.remainingMs() <= WARN_AT[i + 1]) continue; // skip straight to the tighter one
+                Pill.show(this, Ui.HOURGLASS_END, label + " · " + Ui.mins(v.remainingMs()) + " left", Ui.RED_BRIGHT,
+                        v.used(), v.used(), true);
+                return;
+            }
+        }
+    }
+
+    /** null when pkg has no restrictions at all. */
+    private Verdict check(String pkg) {
+        long until = Config.grantedUntil(this, pkg);
+        if (System.currentTimeMillis() < until) return new Verdict(null, null, until - System.currentTimeMillis(), 0, true);
         if (Config.distracting(this).contains(pkg) && Config.inDowntime(this)) {
-            return new String[]{"downtime", "downtime until " + Ui.hhmm(Config.downtimeEnd(this))};
+            return new Verdict("downtime", "downtime until " + Ui.hhmm(Config.downtimeEnd(this)), 0, 1, false);
         }
         int lim = Config.limit(this, pkg);
         String cat = Usage.category(this, pkg);
         int catLim = Config.categoryLimit(this, cat);
         if (lim == 0 && catLim == 0) return null;
         Usage.Day today = Usage.today(this);
-        if (lim > 0 && today.of(pkg) >= lim * 60_000L) return new String[]{"limit", lim + "m daily limit reached"};
+        long remaining = Long.MAX_VALUE;
+        float used = 0;
+        String reason = null;
+        if (lim > 0) {
+            long l = lim * 60_000L;
+            remaining = l - today.of(pkg);
+            used = (float) today.of(pkg) / l;
+            reason = lim + "m daily limit reached";
+        }
         if (catLim > 0) {
             long sum = 0;
             for (var e : today.perApp().entrySet()) if (Usage.category(this, e.getKey()).equals(cat)) sum += e.getValue();
-            if (sum >= catLim * 60_000L) return new String[]{"limit", cat + " apps: " + catLim + "m daily limit reached"};
+            long l = catLim * 60_000L;
+            if (l - sum < remaining) {
+                remaining = l - sum;
+                used = (float) sum / l;
+                reason = cat + " apps: " + catLim + "m daily limit reached";
+            }
         }
-        return null;
+        if (remaining <= 0) return new Verdict("limit", reason, 0, 1, false);
+        return new Verdict(null, null, remaining, used, false);
     }
 
-    private void block(String pkg, String kind, String reason) {
-        log("blocked " + pkg + ": " + reason);
-        History.add(this, kind, Usage.label(this, pkg) + " · " + reason);
+    private void block(String pkg, Verdict v, boolean live) {
+        log("blocked " + pkg + ": " + v.reason() + (live ? " (live)" : ""));
+        History.add(this, v.kind(), Usage.label(this, pkg) + " · " + v.reason());
         try {
             startActivity(new Intent(this, BlockActivity.class)
-                    .putExtra("pkg", pkg).putExtra("reason", reason)
+                    .putExtra("pkg", pkg).putExtra("reason", v.reason()).putExtra("live", live)
+                    .putExtra("downtime", "downtime".equals(v.kind()))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         } catch (RuntimeException ex) {
-            sendHome(reason);
+            sendHome(Ui.LOCK, v.reason());
         }
     }
 
@@ -178,16 +233,16 @@ public class GateService extends AccessibilityService {
             if (n.isSelected()) {
                 History.add(this, "reels", "instagram reels tab");
                 performGlobalAction(GLOBAL_ACTION_BACK);
-                Toast.makeText(this, "reels blocked", Toast.LENGTH_SHORT).show();
+                Pill.show(this, Ui.BAN, "reels blocked", Ui.RED_BRIGHT, 0, -1, false);
                 return;
             }
         }
     }
 
-    private void sendHome(String why) {
+    private void sendHome(String glyph, String why) {
         log("home: " + why);
         performGlobalAction(GLOBAL_ACTION_HOME);
-        Toast.makeText(this, why, Toast.LENGTH_SHORT).show();
+        Pill.show(this, glyph, why, Ui.RED_BRIGHT, 0, -1, false);
     }
 
     static synchronized void log(String line) {
