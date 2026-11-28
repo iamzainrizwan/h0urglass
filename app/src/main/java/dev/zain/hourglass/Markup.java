@@ -37,6 +37,18 @@ final class Markup {
                         + "|\\^(\\([^\\)]*\\)|[A-Za-z0-9]+)");           // 7 exponent
     }
 
+    /** Widget-safe: the code chip can't cross into another process, so code becomes blue text. */
+    static CharSequence forWidget(String s) {
+        CharSequence cs = inline(s);
+        if (!(cs instanceof SpannableStringBuilder b)) return cs;
+        for (Chip chip : b.getSpans(0, b.length(), Chip.class)) {
+            int st = b.getSpanStart(chip), en = b.getSpanEnd(chip);
+            b.removeSpan(chip);
+            b.setSpan(new ForegroundColorSpan(Ui.BLUE_BRIGHT), st, en, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return b;
+    }
+
     /** Never throws: anything unexpected falls back to the plain text (and is noted). */
     static CharSequence inline(String s) {
         try {

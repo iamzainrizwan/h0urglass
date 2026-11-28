@@ -1,3 +1,6 @@
 <resources>
-    <string name="service_desc">h0urglass watches which app is in front to enforce your limits, downtime and TikTok links-only rule. It only reads Instagram\'s tab bar, to spot the Reels tab.</string>
+    <string name="service_desc">h0urglass watches which app is in front to enforce your limits, windows and morning gate, and reads Instagram\'s tab bar to spot the Reels tab.</string>
+    <string name="w_hero_desc">today\'s date and what helm says you\'re on now and next</string>
+    <string name="w_time_desc">screen time today and each limited app\'s time left this window</string>
+    <string name="w_learn_desc">a due trivia card you answer right on the home screen</string>
 </resources>

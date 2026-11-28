@@ -33,8 +33,9 @@ final class Ui {
 
     static synchronized Typeface font(android.content.Context c, boolean bold) {
         if (mono == null) {
-            mono = Typeface.createFromAsset(c.getAssets(), "BlexMonoNerdFontMono-Regular.ttf");
-            monoBold = Typeface.createFromAsset(c.getAssets(), "BlexMonoNerdFontMono-Bold.ttf");
+            // in res/font (not assets) so the home-screen widgets can use them too
+            mono = c.getResources().getFont(R.font.blex_regular);
+            monoBold = c.getResources().getFont(R.font.blex_bold);
         }
         return bold ? monoBold : mono;
     }

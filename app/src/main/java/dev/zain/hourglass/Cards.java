@@ -95,6 +95,15 @@ final class Cards {
         s.edit().putString(card.question(), box + "," + (System.currentTimeMillis() + INTERVAL_MS[box])).apply();
     }
 
+    /** Seen cards that are due now. */
+    static synchronized int dueCount(Context c) {
+        load(c);
+        long now = System.currentTimeMillis();
+        int n = 0;
+        for (Object v : srs(c).getAll().values()) if (Long.parseLong(v.toString().split(",")[1]) <= now) n++;
+        return n;
+    }
+
     /** {seen, mastered (box >= 3)} for the learn screen. */
     static synchronized int[] progress(Context c) {
         load(c);

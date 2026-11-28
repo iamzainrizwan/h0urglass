@@ -53,6 +53,7 @@ public class GateService extends AccessibilityService {
     /** How many WARN_AT thresholds have been announced per app, per window. */
     private final Map<String, Integer> warned = new HashMap<>();
     private volatile String current;
+    private int ticks;
     private long lastSystemUiAt = -NOTIF_WINDOW_MS;
     private String lastProbe = "";
     private long lastReelsAction = -10_000;
@@ -84,6 +85,8 @@ public class GateService extends AccessibilityService {
         public void run() {
             String p = current;
             if (p != null) enforce(p, false);
+            // widgets: about once a minute, only while the screen is on
+            if (++ticks % 3 == 0 && getSystemService(android.os.PowerManager.class).isInteractive()) Widgets.updateAll(GateService.this);
             handler.postDelayed(this, WATCH_MS);
         }
     };
@@ -94,6 +97,7 @@ public class GateService extends AccessibilityService {
         public void onReceive(Context c, Intent i) {
             long now = System.currentTimeMillis();
             if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) { Config.setScreenOff(c, now); return; }
+            Widgets.updateAll(c);
             long off = Config.screenOff(c);
             int m = Config.minutesOfDay(now);
             boolean morningish = m >= 4 * 60 && m < 14 * 60; // a long gap in the afternoon isn't waking up

@@ -24,7 +24,8 @@ final class Helm {
      *              it, distracting apps are blocked
      * @param done  block ids ticked today
      */
-    record Status(String now, String next, int behind, String focus, Set<Integer> done) {}
+    record Status(String now, String next, int behind, String focus, Set<Integer> done,
+                  String nowLabel, int nowFrom, int nowTo, String nextLabel, int nextFrom) {}
 
     private static volatile Status cached;
     private static volatile long cachedAt;
@@ -71,9 +72,10 @@ final class Helm {
 
     private static Status parse(JSONArray days, int nowMin) throws Exception {
         Set<Integer> done = new HashSet<>();
-        if (days.length() == 0) return new Status(null, null, 0, null, done);
+        if (days.length() == 0) return new Status(null, null, 0, null, done, null, -1, -1, null, -1);
         JSONArray blocks = days.getJSONObject(0).getJSONArray("blocks");
-        String now = null, next = null, focus = null;
+        String now = null, next = null, focus = null, nowLabel = null, nextLabel = null;
+        int nowFrom = -1, nowTo = -1;
         int behind = 0, nextAt = Integer.MAX_VALUE;
         for (int i = 0; i < blocks.length(); i++) {
             JSONObject b = blocks.getJSONObject(i);
@@ -89,14 +91,20 @@ final class Helm {
             String label = event ? task + " (" + b.optString("project") + ")" : id + task;
             String span = Ui.hhmm(at) + "–" + Ui.hhmm(end);
             boolean running = at <= nowMin && nowMin < end;
-            if (running && !isDone && (now == null || !event)) now = label + " · " + span;
+            if (running && !isDone && (now == null || !event)) {
+                now = label + " · " + span;
+                nowLabel = label;
+                nowFrom = at;
+                nowTo = end;
+            }
             if (running && !isDone && !event && b.optBoolean("floor")) focus = label + " · " + span;
-            if (at > nowMin && at < nextAt && !isDone) { nextAt = at; next = label + " · " + span; }
+            if (at > nowMin && at < nextAt && !isDone) { nextAt = at; next = label + " · " + span; nextLabel = label; }
             if (!event && b.optBoolean("floor") && at <= nowMin && !isDone) behind++;
         }
         // the block you're in counts as started, not behind
         if (focus != null && behind > 0) behind--;
-        return new Status(now, next, behind, focus, done);
+        return new Status(now, next, behind, focus, done, nowLabel, nowFrom, nowTo, nextLabel,
+                nextAt == Integer.MAX_VALUE ? -1 : nextAt);
     }
 
     private Helm() {}

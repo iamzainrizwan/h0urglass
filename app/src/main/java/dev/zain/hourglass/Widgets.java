@@ -1,0 +1,207 @@
+package dev.zain.hourglass;
+
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.view.View;
+import android.widget.RemoteViews;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * The home-screen widgets (layout "I"): hero (5x1, date + helm), time (3x2, screen time and
+ * each limited app's window), learn (5x3, a due card answered in place). All drawing lives
+ * here; the providers only route callbacks. Refreshed by the service about once a minute.
+ */
+final class Widgets {
+    static final String ANSWER = "dev.zain.hourglass.widget.ANSWER", NEXT = "dev.zain.hourglass.widget.NEXT";
+    private static final ExecutorService BG = Executors.newSingleThreadExecutor();
+    private static final int[] OPT = {R.id.opt0, R.id.opt1, R.id.opt2, R.id.opt3};
+
+    /** Redraw every placed widget, off the main thread (helm and usage queries block). */
+    static void updateAll(Context c) {
+        Context app = c.getApplicationContext();
+        BG.execute(() -> {
+            try {
+                AppWidgetManager m = AppWidgetManager.getInstance(app);
+                for (int id : ids(app, m, HeroWidget.class)) m.updateAppWidget(id, hero(app));
+                for (int id : ids(app, m, TimeWidget.class)) m.updateAppWidget(id, time(app));
+                for (int id : ids(app, m, LearnWidget.class)) m.updateAppWidget(id, learn(app, id));
+            } catch (Throwable e) {
+                Crash.note("widgets", e);
+            }
+        });
+    }
+
+    private static int[] ids(Context c, AppWidgetManager m, Class<?> cls) {
+        return m.getAppWidgetIds(new ComponentName(c, cls));
+    }
+
+    private static PendingIntent open(Context c, Intent i, int code) {
+        return PendingIntent.getActivity(c, code, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    // ── hero: the date, what helm says you're on and for how long, and what's next
+
+    static RemoteViews hero(Context c) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_hero);
+        v.setTextViewText(R.id.date, new SimpleDateFormat("EEE d MMM", Locale.UK).format(new Date()).toLowerCase(Locale.UK));
+        Helm.Status h = Helm.recent(4 * 60_000L);
+        int nowMin = Config.minutesOfDay(System.currentTimeMillis());
+        if (h != null && h.nowLabel() != null && h.nowTo() > nowMin) {
+            v.setTextViewText(R.id.now, h.nowLabel() + " · " + Ui.mins((h.nowTo() - nowMin) * 60_000L) + " left");
+            v.setProgressBar(R.id.bar, 1000, 1000 * (nowMin - h.nowFrom()) / Math.max(1, h.nowTo() - h.nowFrom()), false);
+            v.setViewVisibility(R.id.bar, View.VISIBLE);
+        } else {
+            v.setTextViewText(R.id.now, h == null ? "" : "nothing on now");
+            v.setViewVisibility(R.id.bar, View.INVISIBLE);
+        }
+        v.setTextViewText(R.id.next, h == null ? "helm offline"
+                : h.nextLabel() == null ? "nothing else today"
+                : "next  " + h.nextLabel() + " · " + Ui.hhmm(h.nextFrom()));
+        v.setOnClickPendingIntent(R.id.root, open(c, new Intent(Intent.ACTION_VIEW, Uri.parse("http://alexandria/helm/")), 1));
+        return v;
+    }
+
+    // ── time: today's total, then each limited app's allowance left in this window
+
+    private static final int[][] ROW = {
+            {R.id.row1, R.id.name1, R.id.val1, R.id.bar1, R.id.out1},
+            {R.id.row2, R.id.name2, R.id.val2, R.id.bar2, R.id.out2},
+            {R.id.row3, R.id.name3, R.id.val3, R.id.bar3, R.id.out3}};
+
+    static RemoteViews time(Context c) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_time);
+        long now = System.currentTimeMillis();
+        v.setTextViewText(R.id.total, Ui.mins(Usage.today(c).total()));
+        v.setTextViewText(R.id.refresh, "refresh " + Ui.hhmm((Config.window() + 1) * Config.WINDOW_HOURS * 60 % (24 * 60)));
+        Usage.Day win = Usage.compute(c, Config.windowStart(now), now);
+
+        // installed limited apps, by name
+        TreeMap<String, String> apps = new TreeMap<>();
+        for (String p : Config.limitedApps(c)) {
+            if (c.getPackageManager().getLaunchIntentForPackage(p) != null) apps.put(Usage.label(c, p), p);
+        }
+        List<String> pkgs = new ArrayList<>(apps.values());
+        for (int i = 0; i < ROW.length; i++) {
+            int[] r = ROW[i];
+            if (i >= pkgs.size()) { v.setViewVisibility(r[0], View.GONE); continue; }
+            String p = pkgs.get(i);
+            long lim = Config.limit(c, p) * 60_000L;
+            long used = win.of(p);
+            if (GateService.TIKTOK.contains(p)) used = Math.max(0, used - Config.linkMsThisWindow(c));
+            boolean locked = !Config.windowPaid(c, p), out = !locked && used >= lim;
+            v.setViewVisibility(r[0], View.VISIBLE);
+            v.setTextViewText(r[1], Usage.label(c, p));
+            v.setTextViewText(r[2], locked ? "locked" : out ? "out" : Ui.mins(lim - used) + " left");
+            v.setTextColor(r[2], locked || out ? Ui.RED_BRIGHT : Ui.FG);
+            v.setViewVisibility(r[3], locked || out ? View.GONE : View.VISIBLE);
+            v.setViewVisibility(r[4], locked || out ? View.VISIBLE : View.GONE);
+            v.setProgressBar(r[3], 1000, (int) Math.min(1000, 1000 * used / Math.max(1, lim)), false);
+        }
+        v.setOnClickPendingIntent(R.id.root, open(c, new Intent(c, MainActivity.class), 2));
+        return v;
+    }
+
+    // ── learn: a spaced-repetition card with its four options; tap one to answer in place
+
+    private static SharedPreferences state(Context c) {
+        return c.getSharedPreferences("widgets", Context.MODE_PRIVATE);
+    }
+
+    private static final char SEP = '\u001f';
+
+    /** The card a widget is showing; dealt (and remembered) when it has none. */
+    private static Cards.Card card(Context c, int id) {
+        SharedPreferences s = state(c);
+        String q = s.getString("q" + id, null);
+        if (q == null) {
+            Cards.Card k = Cards.next(c);
+            if (k == null) return null;
+            s.edit().putString("q" + id, k.question()).putString("a" + id, k.answer()).putString("t" + id, k.topic())
+                    .putString("x" + id, k.why()).putString("o" + id, String.join(String.valueOf(SEP), k.options()))
+                    .putInt("p" + id, -1).apply();
+            return k;
+        }
+        List<String> opts = List.of(s.getString("o" + id, "").split(String.valueOf(SEP), -1));
+        return new Cards.Card(s.getString("t" + id, ""), q, s.getString("a" + id, ""), opts, s.getString("x" + id, ""));
+    }
+
+    static RemoteViews learn(Context c, int id) {
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_learn);
+        Cards.Card k = card(c, id);
+        v.setOnClickPendingIntent(R.id.head, open(c, new Intent(c, LearnActivity.class), 3));
+        if (k == null) return v;
+        int[] prog = Cards.progress(c);
+        v.setTextViewText(R.id.topic, "learn · " + k.topic());
+        v.setTextViewText(R.id.due, Cards.dueCount(c) + " due · " + prog[1] + " mastered");
+        v.setTextViewText(R.id.question, Markup.forWidget(k.question()));
+        int picked = state(c).getInt("p" + id, -1);
+        if (picked < 0) {
+            v.setViewVisibility(R.id.options, View.VISIBLE);
+            v.setViewVisibility(R.id.feedback, View.GONE);
+            for (int i = 0; i < OPT.length; i++) {
+                if (i >= k.options().size()) { v.setViewVisibility(OPT[i], View.INVISIBLE); continue; }
+                v.setTextViewText(OPT[i], Markup.forWidget(k.options().get(i)));
+                v.setOnClickPendingIntent(OPT[i], action(c, ANSWER, id, i));
+            }
+        } else {
+            boolean right = k.options().get(picked).equals(k.answer());
+            v.setViewVisibility(R.id.options, View.GONE);
+            v.setViewVisibility(R.id.feedback, View.VISIBLE);
+            v.setTextViewText(R.id.verdict, right ? "right" : android.text.TextUtils.concat("the answer: ", Markup.forWidget(k.answer())));
+            v.setTextColor(R.id.verdict, right ? Ui.BLUE_BRIGHT : Ui.RED_BRIGHT);
+            v.setTextViewText(R.id.why, Markup.forWidget(k.why()));
+            v.setOnClickPendingIntent(R.id.next, action(c, NEXT, id, 0));
+        }
+        return v;
+    }
+
+    private static PendingIntent action(Context c, String what, int id, int option) {
+        Intent i = new Intent(c, LearnWidget.class).setAction(what)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra("option", option)
+                .setData(Uri.parse("h0urglass://widget/" + id + "/" + what + "/" + option)); // distinct per button
+        return PendingIntent.getBroadcast(c, id * 10 + option, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    /** A tap on an option or on next, from LearnWidget. */
+    static void handle(Context c, Intent i) {
+        int id = i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1);
+        if (id < 0) return;
+        SharedPreferences s = state(c);
+        if (ANSWER.equals(i.getAction())) {
+            if (s.getInt("p" + id, -1) >= 0) return; // already answered
+            int opt = i.getIntExtra("option", 0);
+            Cards.Card k = card(c, id);
+            if (k == null) return;
+            boolean right = opt < k.options().size() && k.options().get(opt).equals(k.answer());
+            Cards.record(c, k, right);
+            Config.countPractice(c, right);
+            s.edit().putInt("p" + id, opt).apply();
+        } else if (NEXT.equals(i.getAction())) {
+            s.edit().remove("q" + id).apply();
+        }
+        AppWidgetManager.getInstance(c).updateAppWidget(id, learn(c, id));
+    }
+
+    static void forget(Context c, int[] ids) {
+        SharedPreferences.Editor e = state(c).edit();
+        for (int id : ids) for (String k : Set.of("q", "a", "t", "x", "o", "p")) e.remove(k + id);
+        e.apply();
+    }
+
+    private Widgets() {}
+}
