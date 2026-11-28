@@ -198,6 +198,14 @@ final class Ui {
         return m < 60 ? m + "m" : (m / 60) + "h" + String.format(Locale.UK, "%02d", m % 60);
     }
 
+    /** A duration as its biggest unit: 2m, 5h, 3d. */
+    static String span(long ms) {
+        long m = Math.max(1, Math.round(ms / 60_000.0));
+        if (m < 60) return m + "m";
+        if (m < 48 * 60) return Math.round(m / 60.0) + "h";
+        return Math.round(m / 1440.0) + "d";
+    }
+
     static String hhmm(int minutesOfDay) {
         return String.format(Locale.UK, "%02d:%02d", minutesOfDay / 60 % 24, minutesOfDay % 60);
     }

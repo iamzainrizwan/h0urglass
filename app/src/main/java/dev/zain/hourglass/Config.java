@@ -369,5 +369,30 @@ final class Config {
         p(c).edit().putBoolean("tiktok_" + windowKey(), true).apply();
     }
 
+    static String practiceTopic(Context c) {
+        return p(c).getString("practice_topic", null);
+    }
+
+    static void setPracticeTopic(Context c, String t) {
+        p(c).edit().putString("practice_topic", t).apply();
+    }
+
+    // ── reader: text size, and where each note was left
+    static float readerScale(Context c) {
+        return p(c).getFloat("reader_scale", 1f);
+    }
+
+    static void setReaderScale(Context c, float s) {
+        p(c).edit().putFloat("reader_scale", s).apply();
+    }
+
+    static float readerPos(Context c, String path) {
+        return c.getSharedPreferences("reader_pos", Context.MODE_PRIVATE).getFloat(path, 0);
+    }
+
+    static void setReaderPos(Context c, String path, float at) {
+        c.getSharedPreferences("reader_pos", Context.MODE_PRIVATE).edit().putFloat(path, at).apply();
+    }
+
     private Config() {}
 }

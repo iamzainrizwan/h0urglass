@@ -31,6 +31,9 @@ public class QuizActivity extends Activity {
     private boolean answered, justScored, refresh, tiktok;
     /** Page mode: questions made from this note after reading it (Config.PAGE_QUESTIONS right pays the window). */
     private String page;
+    /** Practice only: limit cards to one topic (null = all). */
+    private String topic;
+    private TextView nextBar;
     /** Morning gate: 5 right opens the day, nothing to launch after. */
     private boolean morning;
     private PageQuiz pageQuiz;
@@ -54,7 +57,26 @@ public class QuizActivity extends Activity {
         page = getIntent().getStringExtra("page");
         tiktok = page == null && pkg != null && GateService.TIKTOK.contains(pkg); // tiktok's quizzes are always the steep kind
         col = ui.column();
-        setContentView(ui.page(col));
+        // "next" lives in a bar pinned under the scroll, always in the same spot under your thumb
+        ScrollView scroll = ui.page(col);
+        nextBar = ui.button("next  ›", Ui.FG_MID);
+        nextBar.setVisibility(View.GONE);
+        LinearLayout root = ui.column();
+        root.setBackgroundColor(Ui.BG);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, -2);
+        root.addView(nextBar, np);
+        scroll.setOnApplyWindowInsetsListener(null);
+        root.setOnApplyWindowInsetsListener((v, in) -> {
+            var bars = in.getInsets(android.view.WindowInsets.Type.systemBars());
+            v.setPadding(bars.left, bars.top, bars.right, 0);
+            scroll.setPadding(ui.dp(20), ui.dp(24), ui.dp(20), ui.dp(16));
+            np.setMargins(ui.dp(20), 0, ui.dp(20), ui.dp(16) + bars.bottom);
+            nextBar.setLayoutParams(np);
+            return android.view.WindowInsets.CONSUMED;
+        });
+        setContentView(root);
+        topic = getIntent().getStringExtra("topic");
         if (page == null) { next(); return; }
         java.util.concurrent.Executors.newSingleThreadExecutor().execute(() -> {
             PageQuiz q = new PageQuiz(Notes.read(this, page));
@@ -64,7 +86,8 @@ public class QuizActivity extends Activity {
 
     private void next() {
         Cards.Card fromPage = pageQuiz != null ? pageQuiz.next() : null;
-        Cards.Card card = fromPage != null ? fromPage : Cards.next(this); // trivia if the page has too little to ask about
+        Cards.Card card = fromPage != null ? fromPage : Cards.next(this, topic); // trivia if the page has too little to ask about
+        nextBar.setVisibility(View.GONE);
         if (card == null) { finish(); return; }
         answered = false;
         asked++;
@@ -173,6 +196,8 @@ public class QuizActivity extends Activity {
             else if (t.equals(picked)) { box(b, 2, Ui.RED_BRIGHT); b.setTextColor(Ui.RED_BRIGHT); }
             else b.animate().alpha(.35f).setDuration(200).start();
         }
+        // a tick for right, a double buzz for wrong; nothing for idk
+        if (!idk) chosen.performHapticFeedback(ok ? android.view.HapticFeedbackConstants.CONFIRM : android.view.HapticFeedbackConstants.REJECT);
         if (ok) {
             right++;
         } else if (!idk) {
@@ -228,14 +253,19 @@ public class QuizActivity extends Activity {
             why.setPadding(0, ui.dp(8), 0, 0);
             text.addView(why);
         }
+        long back = Cards.dueIn(this, card);
+        if (back >= 0) {
+            TextView when = ui.text("back in " + Ui.span(back), 11, Ui.FG_DIM, false);
+            when.setPadding(0, ui.dp(10), 0, 0);
+            text.addView(when);
+        }
         box.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
         bp.topMargin = ui.dp(20);
         body.addView(box, bp);
         if (onNext != null) {
-            TextView next = ui.button("next  ›", Ui.FG_MID);
-            next.setOnClickListener(onNext);
-            ui.addButton(body, next);
+            nextBar.setOnClickListener(onNext);
+            nextBar.setVisibility(View.VISIBLE);
         }
         box.setAlpha(0);
         box.animate().alpha(1).setDuration(200).start();

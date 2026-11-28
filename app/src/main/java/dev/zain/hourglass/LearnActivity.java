@@ -80,8 +80,30 @@ public class LearnActivity extends Activity {
 
         ui.section(col, "trivia");
         TextView play = ui.button("practice cards  ›", Ui.BLUE_BRIGHT);
-        play.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class)));
+        play.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("topic", Config.practiceTopic(this))));
         ui.addButton(col, play);
+        // topic filter: tap to pick, tap again for all
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = ui.row();
+        String sel = Config.practiceTopic(this);
+        for (String t : Cards.topics(this)) {
+            boolean on = t.equals(sel);
+            TextView chip = ui.text(t, 11, on ? Ui.PURPLE_BRIGHT : Ui.FG_MID, false);
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setStroke(ui.dp(1), on ? Ui.PURPLE_BRIGHT : Ui.GREY0);
+            bg.setCornerRadius(ui.dp(12));
+            chip.setBackground(bg);
+            chip.setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5));
+            chip.setOnClickListener(v -> { Config.setPracticeTopic(this, on ? null : t); onResume(); });
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
+            cp.rightMargin = ui.dp(6);
+            chips.addView(chip, cp);
+        }
+        hs.addView(chips);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
+        hp.topMargin = ui.dp(10);
+        col.addView(hs, hp);
         int[] p = Config.practiceToday(this);
         int[] srs = Cards.progress(this);
         TextView deck = ui.text(srs[0] + " of " + Cards.size(this) + " seen · " + srs[1] + " mastered" + (p[0] == 0 ? "" : " · " + p[0] + " today, "

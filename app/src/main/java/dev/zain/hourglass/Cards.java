@@ -39,8 +39,26 @@ final class Cards {
         return c.getSharedPreferences("srs", Context.MODE_PRIVATE);
     }
 
+    static Card next(Context c) {
+        return next(c, null);
+    }
+
+    /** All topics in deck order, for the practice filter. */
+    static synchronized List<String> topics(Context c) {
+        load(c);
+        List<String> out = new ArrayList<>();
+        for (JSONObject o : deck) if (!out.contains(o.optString("t"))) out.add(o.optString("t"));
+        return out;
+    }
+
+    /** How long until this card is due again (after recording), or -1 if it isn't a deck card. */
+    static synchronized long dueIn(Context c, Card card) {
+        String st = srs(c).getString(card.question(), null);
+        return st == null ? -1 : Math.max(0, Long.parseLong(st.split(",")[1]) - System.currentTimeMillis());
+    }
+
     /** The next card by spaced repetition, options shuffled; never the same card twice in a row. */
-    static synchronized Card next(Context c) {
+    static synchronized Card next(Context c, String topic) {
         load(c);
         if (deck.isEmpty()) return null;
         SharedPreferences s = srs(c);
@@ -50,6 +68,7 @@ final class Cards {
         JSONObject soonest = null;
         long soonestAt = Long.MAX_VALUE;
         for (JSONObject o : deck) {
+            if (topic != null && !topic.equals(o.optString("t"))) continue;
             String q = o.optString("q");
             if (q.equals(lastQuestion) && deck.size() > 1) continue;
             String st = s.getString(q, null);
@@ -68,6 +87,7 @@ final class Cards {
         JSONObject o = !due.isEmpty() ? due.get(RNG.nextInt(due.size()))
                 : !fresh.isEmpty() ? fresh.get(RNG.nextInt(fresh.size()))
                 : soonest != null ? soonest : deck.get(RNG.nextInt(deck.size()));
+        if (topic != null && !topic.equals(o.optString("t"))) return next(c, null); // topic had nothing left
         try {
             lastQuestion = o.getString("q");
             List<String> opts = new ArrayList<>();

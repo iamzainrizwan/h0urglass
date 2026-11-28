@@ -75,10 +75,17 @@ public class ReaderActivity extends Activity {
         });
         setContentView(root);
 
-        col.addView(ui.text(Notes.title(path), 12, Ui.FG_DIM, false));
+        scale = Config.readerScale(this);
         Executors.newSingleThreadExecutor().execute(() -> {
             String md = Notes.read(this, path);
-            runOnUiThread(() -> { render(md); Ui.stagger(col, ui.dp(8), 12); });
+            runOnUiThread(() -> {
+                this.md = md;
+                draw();
+                Ui.stagger(col, ui.dp(8), 12);
+                // reopen where you left off
+                float at = Config.readerPos(this, path);
+                if (at > 0) scroll.post(() -> scroll.scrollTo(0, (int) (at * col.getHeight())));
+            });
         });
     }
 
@@ -122,6 +129,13 @@ public class ReaderActivity extends Activity {
         TextView top = ui.text("↑ top", 12, Ui.FG_MID, false);
         top.setPadding(ui.dp(16), ui.dp(4), 0, ui.dp(4));
         top.setOnClickListener(v -> scroll.smoothScrollTo(0, 0));
+        for (String[] a : new String[][]{{"A−", "-0.1"}, {"A+", "0.1"}}) {
+            TextView b = ui.text(a[0], 12, Ui.FG_MID, false);
+            b.setPadding(ui.dp(16), ui.dp(4), 0, ui.dp(4));
+            float by = Float.parseFloat(a[1]);
+            b.setOnClickListener(v -> resize(by));
+            actions.addView(b);
+        }
         actions.addView(top);
         bar.addView(actions);
 
@@ -202,6 +216,7 @@ public class ReaderActivity extends Activity {
     /** Only time with the note on screen counts, towards both the history and the window. */
     @Override
     protected void onPause() {
+        if (col.getHeight() > 0) Config.setReaderPos(this, path, (float) scroll.getScrollY() / col.getHeight());
         tick.removeCallbacks(ticker);
         bank(System.currentTimeMillis());
         super.onPause();
@@ -211,6 +226,32 @@ public class ReaderActivity extends Activity {
     protected void onDestroy() {
         if (readMs >= 20_000) History.add(this, "read", Notes.title(path) + " · " + Ui.mins(readMs));
         super.onDestroy();
+    }
+
+    private String md;
+    private float scale = 1f;
+
+    /** sp scaled by the reader's text size. */
+    private float sz(float sp) {
+        return sp * scale;
+    }
+
+    private void draw() {
+        headings.clear();
+        col.removeAllViews();
+        col.addView(ui.text(Notes.title(path), 12, Ui.FG_DIM, false));
+        if (md != null) render(md);
+    }
+
+    /** A− / A+: re-lay the note at the new size, keeping your place. */
+    private void resize(float by) {
+        float next = Math.max(0.8f, Math.min(1.6f, scale + by));
+        if (next == scale || md == null) return;
+        float at = col.getHeight() == 0 ? 0 : (float) scroll.getScrollY() / col.getHeight();
+        scale = next;
+        Config.setReaderScale(this, scale);
+        draw();
+        scroll.post(() -> scroll.scrollTo(0, (int) (at * col.getHeight())));
     }
 
     private void render(String md) {
@@ -234,7 +275,7 @@ public class ReaderActivity extends Activity {
             } else if (l.matches("#{1,4} .*")) {
                 flush(para);
                 int level = l.indexOf(' ');
-                TextView h = ui.text("", level == 1 ? 22 : level == 2 ? 17 : 15, level == 1 ? Ui.FG_BRIGHT : Ui.RED_BRIGHT, true);
+                TextView h = ui.text("", sz(level == 1 ? 22 : level == 2 ? 17 : 15), level == 1 ? Ui.FG_BRIGHT : Ui.RED_BRIGHT, true);
                 h.setText(Markup.inline(l.substring(level + 1)));
                 h.setPadding(0, ui.dp(level == 1 ? 18 : 26), 0, ui.dp(10));
                 h.setLineSpacing(0, 1.2f);
@@ -254,8 +295,8 @@ public class ReaderActivity extends Activity {
                 LinearLayout r = ui.row();
                 r.setGravity(android.view.Gravity.TOP);
                 r.setPadding(ui.dp(4 + indent.length() * 6), ui.dp(3), 0, ui.dp(3));
-                r.addView(ui.text(marker, 14, Ui.RED_BRIGHT, false), new LinearLayout.LayoutParams(ui.dp(marker.length() > 1 ? 26 : 18), -2));
-                TextView t = ui.text("", 14, Ui.FG, false);
+                r.addView(ui.text(marker, sz(14), Ui.RED_BRIGHT, false), new LinearLayout.LayoutParams(ui.dp(marker.length() > 1 ? 26 : 18), -2));
+                TextView t = ui.text("", sz(14), Ui.FG, false);
                 t.setText(Markup.inline(body));
                 t.setLineSpacing(0, 1.3f);
                 r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
@@ -272,7 +313,7 @@ public class ReaderActivity extends Activity {
 
     private void flush(StringBuilder para) {
         if (para.length() == 0) return;
-        TextView t = ui.text("", 14, Ui.FG, false);
+        TextView t = ui.text("", sz(14), Ui.FG, false);
         t.setText(Markup.inline(para.toString()));
         t.setLineSpacing(0, 1.35f);
         t.setPadding(0, ui.dp(4), 0, ui.dp(8));
@@ -339,7 +380,7 @@ public class ReaderActivity extends Activity {
             tag.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), 0);
             inner.addView(tag);
         }
-        TextView t = ui.text("", 12, Ui.FG, false);
+        TextView t = ui.text("", sz(12), Ui.FG, false);
         t.setText(lang == null ? s : Highlight.code(s, lang));
         t.setLineSpacing(0, 1.3f);
         t.setPadding(ui.dp(12), ui.dp(lang != null && !lang.isEmpty() ? 6 : 12), ui.dp(16), ui.dp(12));
