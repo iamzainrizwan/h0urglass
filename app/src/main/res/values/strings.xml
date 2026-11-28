@@ -1,0 +1,3 @@
+<resources>
+    <string name="service_desc">Watches which app is in front so TikTok only opens from links other people send, for 10 minutes at a time.</string>
+</resources>
