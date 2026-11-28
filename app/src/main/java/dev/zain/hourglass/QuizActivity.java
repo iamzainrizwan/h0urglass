@@ -106,6 +106,12 @@ public class QuizActivity extends Activity {
             p.topMargin = ui.dp(10);
             body.addView(o, p);
         }
+        // honest "don't know": shows the answer, costs nothing but the card coming back soon
+        TextView idk = ui.text("idk · show me", 12, Ui.FG_DIM, false);
+        idk.setGravity(android.view.Gravity.CENTER);
+        idk.setPadding(0, ui.dp(16), 0, ui.dp(4));
+        idk.setOnClickListener(v -> { answer(card, null, buttons, body); v.setVisibility(View.GONE); });
+        body.addView(idk, new LinearLayout.LayoutParams(-1, -2));
         col.addView(body);
 
         Ui.stagger(body, ui.dp(10), 45);
@@ -154,11 +160,13 @@ public class QuizActivity extends Activity {
         o.setBackground(box);
     }
 
+    /** chosen == null means "idk": the answer shows, nothing is lost but the card's spacing. */
     private void answer(Cards.Card card, TextView chosen, List<TextView> buttons, LinearLayout body) {
         if (answered) return;
         answered = true;
-        String picked = (String) chosen.getTag();
-        boolean ok = picked.equals(card.answer());
+        boolean idk = chosen == null;
+        String picked = idk ? null : (String) chosen.getTag();
+        boolean ok = !idk && picked.equals(card.answer());
         for (TextView b : buttons) {
             String t = (String) b.getTag();
             if (t.equals(card.answer())) { box(b, 2, Ui.BLUE_BRIGHT); b.setTextColor(Ui.FG_BRIGHT); }
@@ -167,13 +175,13 @@ public class QuizActivity extends Activity {
         }
         if (ok) {
             right++;
-        } else {
+        } else if (!idk) {
             Ui.shake(chosen, ui.dp(8));
-            misses++;
+            misses++; // a guess that missed; idk never costs tiktok's extra cards
         }
         justScored = ok;
         Cards.record(this, card, ok);
-        if (pkg == null && !morning) {
+        if (pkg == null && !morning && !idk) {
             streak = ok ? streak + 1 : 0;
             Config.countPractice(this, ok);
         }

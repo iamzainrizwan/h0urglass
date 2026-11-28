@@ -29,6 +29,8 @@ final class Widgets {
     static final String ANSWER = "dev.zain.hourglass.widget.ANSWER", NEXT = "dev.zain.hourglass.widget.NEXT";
     private static final ExecutorService BG = Executors.newSingleThreadExecutor();
     private static final int[] OPT = {R.id.opt0, R.id.opt1, R.id.opt2, R.id.opt3};
+    /** The "option" index an idk tap sends. */
+    private static final int IDK = 9;
 
     /** Redraw every placed widget, off the main thread (helm and usage queries block). */
     static void updateAll(Context c) {
@@ -66,7 +68,9 @@ final class Widgets {
             v.setProgressBar(R.id.bar, 1000, 1000 * (nowMin - h.nowFrom()) / Math.max(1, h.nowTo() - h.nowFrom()), false);
             v.setViewVisibility(R.id.bar, View.VISIBLE);
         } else {
-            v.setTextViewText(R.id.now, h == null ? "" : "nothing on now");
+            String free = h == null ? "" : h.nextFrom() > nowMin ? "free · next in " + Ui.mins((h.nextFrom() - nowMin) * 60_000L) : "free";
+            v.setTextViewText(R.id.now, free);
+            v.setTextColor(R.id.now, Ui.FG_DIM);
             v.setViewVisibility(R.id.bar, View.INVISIBLE);
         }
         v.setTextViewText(R.id.next, h == null ? "helm offline"
@@ -158,8 +162,11 @@ final class Widgets {
                 v.setTextViewText(OPT[i], Markup.forWidget(k.options().get(i)));
                 v.setOnClickPendingIntent(OPT[i], action(c, ANSWER, id, i));
             }
+            v.setViewVisibility(R.id.idk, View.VISIBLE);
+            v.setOnClickPendingIntent(R.id.idk, action(c, ANSWER, id, IDK));
         } else {
-            boolean right = k.options().get(picked).equals(k.answer());
+            boolean right = picked != IDK && k.options().get(picked).equals(k.answer());
+            v.setViewVisibility(R.id.idk, View.GONE);
             v.setViewVisibility(R.id.options, View.GONE);
             v.setViewVisibility(R.id.feedback, View.VISIBLE);
             v.setTextViewText(R.id.verdict, right ? "right" : android.text.TextUtils.concat("the answer: ", Markup.forWidget(k.answer())));
@@ -187,9 +194,9 @@ final class Widgets {
             int opt = i.getIntExtra("option", 0);
             Cards.Card k = card(c, id);
             if (k == null) return;
-            boolean right = opt < k.options().size() && k.options().get(opt).equals(k.answer());
+            boolean right = opt != IDK && opt < k.options().size() && k.options().get(opt).equals(k.answer());
             Cards.record(c, k, right);
-            Config.countPractice(c, right);
+            if (opt != IDK) Config.countPractice(c, right);
             s.edit().putInt("p" + id, opt).apply();
         } else if (NEXT.equals(i.getAction())) {
             s.edit().remove("q" + id).apply();

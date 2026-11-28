@@ -88,7 +88,7 @@ final class Helm {
             boolean event = "event".equals(b.optString("kind"));
             String task = b.optString("task").replaceAll("\\s*\\((learn|do)[^)]*\\)$", "");
             String id = b.isNull("block_id") ? "" : "#" + b.getInt("block_id") + " ";
-            String label = event ? task + " (" + b.optString("project") + ")" : id + task;
+            String label = event ? task : id + task; // events (tutoring etc.) read fine by their own name
             String span = Ui.hhmm(at) + "–" + Ui.hhmm(end);
             boolean running = at <= nowMin && nowMin < end;
             if (running && !isDone && (now == null || !event)) {
