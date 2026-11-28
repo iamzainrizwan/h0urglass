@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
 
     private void load() {
         bg.execute(() -> {
-            Snapshot s = new Snapshot(Usage.history(this, 30), Helm.fetch(), History.all(this));
+            Snapshot s = new Snapshot(Usage.history(this, 84), Helm.fetch(), History.all(this));
             runOnUiThread(() -> render(s));
         });
     }
@@ -88,7 +88,8 @@ public class MainActivity extends Activity {
         Usage.Day today = s.days().get(0);
         today(today);
         week(s.days());
-        month(s.days());
+        month(s.days().subList(0, 30));
+        heatmap(s.days());
         limits(today);
         apps(today, s.days());
         categories(today);
@@ -175,6 +176,56 @@ public class MainActivity extends Activity {
             col.addView(ui.barRow(label, 64, (float) d.total() / max, i == 0 ? Ui.RED_BRIGHT : Ui.RED,
                     d.known() ? Ui.mins(d.total()) : "–", null, i == 0));
         }
+    }
+
+    /** 12 weeks, Monday-first columns: screen time in reds, and cards answered in purples below. */
+    private void heatmap(List<Usage.Day> days) {
+        TextView right = ui.section(col, "12 weeks");
+        right.setText("less ▪ more");
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        int dow = (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7; // mon=0 .. sun=6
+        int weeks = 12, todayIdx = (weeks - 1) * 7 + dow;          // today's cell, counting from the first monday
+        int[] reds = {0xff3a1414, 0xff6b0a1a, 0xff8b0000, Ui.RED, Ui.RED_BRIGHT};
+        int[] purples = {0xff2a2240, 0xff3d2d66, 0xff5b44a0, 0xff7c4dff, Ui.PURPLE_BRIGHT};
+        col.addView(grid(weeks, todayIdx, i -> {
+            if (i >= days.size() || !days.get(i).known()) return Ui.SELECTION;
+            long h = days.get(i).total() / 3_600_000L; // 0..1h, 1..2h, ...
+            return days.get(i).total() == 0 ? Ui.SELECTION : reds[(int) Math.min(4, h)];
+        }));
+        TextView lbl = ui.text("cards answered", 10, Ui.FG_DIM, false);
+        lbl.setPadding(0, ui.dp(12), 0, ui.dp(6));
+        col.addView(lbl);
+        col.addView(grid(weeks, todayIdx, i -> {
+            int n = Config.practiceOn(this, Usage.iso(Usage.dayStart(i)));
+            return n == 0 ? Ui.SELECTION : purples[Math.min(4, n / 5)];
+        }));
+    }
+
+    private interface Shade { int of(int daysAgo); }
+
+    private LinearLayout grid(int weeks, int todayIdx, Shade shade) {
+        LinearLayout cols = ui.row();
+        cols.setGravity(Gravity.TOP);
+        int cell = ui.dp(15), gap = ui.dp(3);
+        for (int w = 0; w < weeks; w++) {
+            LinearLayout c = ui.column();
+            for (int d = 0; d < 7; d++) {
+                int idx = w * 7 + d, ago = todayIdx - idx;
+                View sq = new View(this);
+                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+                bg.setCornerRadius(ui.dp(3));
+                bg.setColor(ago < 0 ? Ui.BG : shade.of(ago));
+                if (ago == 0) bg.setStroke(ui.dp(1), Ui.FG_MID); // today
+                sq.setBackground(bg);
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(cell, cell);
+                p.bottomMargin = gap;
+                c.addView(sq, p);
+            }
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
+            cp.rightMargin = gap;
+            cols.addView(c, cp);
+        }
+        return cols;
     }
 
     private void month(List<Usage.Day> days) {

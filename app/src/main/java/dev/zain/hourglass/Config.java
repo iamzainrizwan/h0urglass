@@ -207,6 +207,11 @@ final class Config {
         return new int[]{p(c).getInt("practice_n_" + d, 0), p(c).getInt("practice_ok_" + d, 0)};
     }
 
+    /** Cards answered on a given yyyy-MM-dd. */
+    static int practiceOn(Context c, String date) {
+        return p(c).getInt("practice_n_" + date, 0);
+    }
+
     static void countPractice(Context c, boolean ok) {
         String d = Usage.iso(System.currentTimeMillis());
         p(c).edit().putInt("practice_n_" + d, p(c).getInt("practice_n_" + d, 0) + 1)
