@@ -12,10 +12,15 @@ import android.widget.TextView;
 
 import java.util.Locale;
 
-/** Rice look (~/rice/palette.md): true black, BlexMono, red accent, no green. */
+/**
+ * Rice look (~/rice/palette.md): true black, BlexMono, red accent, no green.
+ * Contrast (WCAG AA on black): text is FG_DIM (#777, helm's text-dim, 4.7:1) or brighter;
+ * RED (#cc2222, 3.8:1) only for icons, bars and borders, RED_BRIGHT for red text;
+ * COMMENT and GREY0 only for decorative rules and the off-state dot.
+ */
 final class Ui {
     static final int BG = 0xff000000, SURFACE = 0xff0a0a0a, SELECTION = 0xff1a1a1a, GREY0 = 0xff222222;
-    static final int FG = 0xffe0e0e0, FG_BRIGHT = 0xffffffff, FG_MID = 0xffa0a0a0, FG_DIM = 0xff666666, COMMENT = 0xff444444;
+    static final int FG = 0xffe0e0e0, FG_BRIGHT = 0xffffffff, FG_MID = 0xffa0a0a0, FG_DIM = 0xff777777, COMMENT = 0xff444444;
     static final int RED = 0xffcc2222, RED_BRIGHT = 0xffff4444, CRIMSON_DARK = 0xff8b0000;
     static final int BLUE_BRIGHT = 0xff5a9fd4, PURPLE_BRIGHT = 0xffa67cff;
 
@@ -99,7 +104,7 @@ final class Ui {
     TextView section(LinearLayout col, String title) {
         LinearLayout r = row();
         r.setPadding(0, dp(28), 0, dp(12));
-        r.addView(text("── " + title + " ", 12, COMMENT, false));
+        r.addView(text("── " + title + " ", 12, FG_DIM, false));
         View rule = new View(a);
         rule.setBackgroundColor(GREY0);
         r.addView(rule, new LinearLayout.LayoutParams(0, dp(1), 1));
@@ -151,7 +156,7 @@ final class Ui {
         v.setGravity(Gravity.END);
         r.addView(v, new LinearLayout.LayoutParams(dp(56), -2));
         if (tag != null) {
-            TextView t = text(tag, 10, RED, false);
+            TextView t = text(tag, 10, RED_BRIGHT, false);
             t.setGravity(Gravity.END);
             r.addView(t, new LinearLayout.LayoutParams(dp(40), -2));
         }

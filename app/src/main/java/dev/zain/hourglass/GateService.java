@@ -48,7 +48,6 @@ public class GateService extends AccessibilityService {
     private final Map<String, Integer> warned = new HashMap<>();
     private volatile String current;
     private long lastSystemUiAt = -NOTIF_WINDOW_MS;
-    private long lastReelsCheck;
 
     /** kind != null means blocked; otherwise remainingMs/used describe what's left. */
     private record Verdict(String kind, String reason, long remainingMs, float used, boolean bonus) {}
@@ -108,11 +107,10 @@ public class GateService extends AccessibilityService {
         String pkg = e.getPackageName().toString();
         int type = e.getEventType();
 
-        if (type == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
-            if (pkg.equals(Config.IG) && pkg.equals(current)) checkReels();
+        if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            if (pkg.equals(Config.IG) && pkg.equals(current)) scheduleReelsCheck();
             return;
         }
-        if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
 
         long now = SystemClock.elapsedRealtime();
         if (pkg.equals(SYSTEM_UI)) { lastSystemUiAt = now; return; }
@@ -122,7 +120,7 @@ public class GateService extends AccessibilityService {
         current = pkg;
         log(prev + " -> " + pkg);
         if (pkg.equals(getPackageName())) return;
-        if (pkg.equals(Config.IG)) lastProbe = "";
+        if (pkg.equals(Config.IG)) { lastProbe = ""; handler.removeCallbacks(reelsTick); handler.post(reelsTick); }
         warned.remove(pkg);
 
         if (TIKTOK.contains(pkg) && now >= sessionEnd) {
@@ -221,6 +219,25 @@ public class GateService extends AccessibilityService {
 
     private String lastProbe = "";
 
+    /** Re-check shortly after the last event of a burst, so the final state is always seen. */
+    private final Runnable reelsCheck = this::checkReels;
+
+    /** A playing reel sends no events, so also look every 1.5s while Instagram is in front. */
+    private final Runnable reelsTick = new Runnable() {
+        @Override
+        public void run() {
+            if (!Config.IG.equals(current)) return;
+            checkReels();
+            handler.postDelayed(this, 1500);
+        }
+    };
+
+    private void scheduleReelsCheck() {
+        handler.removeCallbacks(reelsCheck);
+        handler.postDelayed(reelsCheck, 250);
+    }
+    private long lastReelsAction = -10_000;
+
     /**
      * Blocks Instagram's Reels *tab* (a reel opened from DMs has no selected tab, so it plays).
      * Two signals, either is enough: the tab's view id ends in clips_tab, or its
@@ -229,8 +246,9 @@ public class GateService extends AccessibilityService {
      */
     private void checkReels() {
         long now = SystemClock.elapsedRealtime();
-        if (now - lastReelsCheck < 400 || !Config.blockReels(this)) return;
-        lastReelsCheck = now;
+        // after acting, give Instagram time to switch tabs before looking again (else a second
+        // action lands while the old tab still reads as selected)
+        if (now - lastReelsAction < 1500 || !Config.blockReels(this) || !Config.IG.equals(current)) return;
 
         List<AccessibilityNodeInfo> roots = new java.util.ArrayList<>();
         for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
@@ -244,6 +262,7 @@ public class GateService extends AccessibilityService {
 
         StringBuilder probe = new StringBuilder();
         boolean onReels = false;
+        AccessibilityNodeInfo home = null;
         java.util.ArrayDeque<AccessibilityNodeInfo> todo = new java.util.ArrayDeque<>(roots);
         int seen = 0;
         while (!todo.isEmpty() && seen++ < 1500) {
@@ -251,8 +270,9 @@ public class GateService extends AccessibilityService {
             String id = n.getViewIdResourceName();
             CharSequence desc = n.getContentDescription();
             String d = desc == null ? "" : desc.toString();
-            boolean tabby = (id != null && (id.contains("tab") || id.contains("clips") || id.contains("reel")))
-                    || d.equalsIgnoreCase("reels");
+            if ((id != null && id.endsWith("feed_tab")) || d.equalsIgnoreCase("home")) home = n;
+            // only the bottom bar's tabs: enough to diagnose, short enough to read
+            boolean tabby = (id != null && id.endsWith("_tab")) || d.equalsIgnoreCase("reels");
             if (tabby) {
                 String shortId = id == null ? "-" : id.substring(id.indexOf('/') + 1);
                 probe.append(shortId);
@@ -273,8 +293,14 @@ public class GateService extends AccessibilityService {
             log("ig " + (p.isEmpty() ? "(no tab/clips/reel nodes)" : p));
         }
         if (onReels) {
+            lastReelsAction = now;
+            // tap Instagram's own Home tab so you stay in the app; back would exit it when
+            // Instagram opened straight onto Reels
+            while (home != null && !home.isClickable()) home = home.getParent();
+            boolean tapped = home != null && home.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+            if (!tapped) performGlobalAction(GLOBAL_ACTION_BACK);
+            log("reels blocked via " + (tapped ? "home tab" : "back"));
             History.add(this, "reels", "instagram reels tab");
-            performGlobalAction(GLOBAL_ACTION_BACK);
             Pill.show(this, Ui.BAN, "reels blocked", Ui.RED_BRIGHT, 0, -1, false);
         }
     }
