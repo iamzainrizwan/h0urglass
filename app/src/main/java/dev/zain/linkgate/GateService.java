@@ -1,8 +1,6 @@
 package dev.zain.linkgate;
 
 import android.accessibilityservice.AccessibilityService;
-import android.content.Intent;
-import android.content.pm.ResolveInfo;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -19,46 +17,48 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Lets TikTok open only when the app in front just before it was another app
- * (a link tapped in WhatsApp, Instagram DMs, Messages...), never from the home
- * screen or recents, and sends you home 10 minutes after the link was tapped.
+ * TikTok may be in front only during a session: 10 minutes that start when
+ * LinkActivity hands it a link (or a notification is tapped, if allowed).
+ * Any other time it comes to the front, you're sent home.
  */
 public class GateService extends AccessibilityService {
     static final Set<String> TIKTOK = Set.of("com.zhiliaoapp.musically", "com.ss.android.ugc.trill");
     static final long SESSION_MS = 10 * 60_000L;
     /** A TikTok launch this soon after a System UI window counts as a notification tap. */
     static final long NOTIF_WINDOW_MS = 2_000L;
-    /** "Open with" choosers sit between the chat and TikTok; look straight through them. */
-    static final Set<String> PASSTHROUGH = Set.of(
-            "android", "com.android.intentresolver", "com.google.android.intentresolver");
     static final String SYSTEM_UI = "com.android.systemui";
 
     static final ArrayDeque<String> LOG = new ArrayDeque<>();
-    static volatile boolean running;
+    static volatile GateService instance;
+    private static volatile long sessionEnd;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Set<String> launchers = new HashSet<>();
     private final Set<String> imes = new HashSet<>();
     private String current;
-    private long sessionEnd;
     private long lastSystemUiAt = -NOTIF_WINDOW_MS;
 
     private final Runnable kick = () -> {
-        if (current != null && TIKTOK.contains(current)) {
-            sendHome("10 minutes up");
-        }
+        sessionEnd = 0;
+        if (current != null && TIKTOK.contains(current)) sendHome("10 minutes up");
     };
+
+    /** Called by LinkActivity just before it opens TikTok. */
+    static void startSession(String why) {
+        sessionEnd = SystemClock.elapsedRealtime() + SESSION_MS;
+        log("session started: " + why);
+        GateService s = instance;
+        if (s != null) {
+            s.handler.removeCallbacks(s.kick);
+            s.handler.postDelayed(s.kick, SESSION_MS);
+        }
+    }
 
     @Override
     protected void onServiceConnected() {
-        running = true;
-        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
-        for (ResolveInfo r : getPackageManager().queryIntentActivities(home, 0)) {
-            launchers.add(r.activityInfo.packageName);
-        }
+        instance = this;
         InputMethodManager imm = getSystemService(InputMethodManager.class);
         for (InputMethodInfo i : imm.getEnabledInputMethodList()) imes.add(i.getPackageName());
-        log("service on; launchers " + launchers);
+        log("service on");
     }
 
     @Override
@@ -68,28 +68,19 @@ public class GateService extends AccessibilityService {
         long now = SystemClock.elapsedRealtime();
 
         if (pkg.equals(SYSTEM_UI)) { lastSystemUiAt = now; return; }
-        if (pkg.equals(getPackageName()) || PASSTHROUGH.contains(pkg) || imes.contains(pkg)) return;
+        if (pkg.equals(getPackageName()) || imes.contains(pkg)) return;
         if (pkg.equals(current)) return;
 
         String prev = current;
         current = pkg;
-        log(prev + " -> " + pkg + " (" + e.getClassName() + ")");
-        if (!TIKTOK.contains(pkg)) return;
+        log(prev + " -> " + pkg);
+        if (!TIKTOK.contains(pkg) || now < sessionEnd) return;
 
-        if (now < sessionEnd) return; // still inside a link's 10 minutes
-
-        boolean fromNotif = now - lastSystemUiAt < NOTIF_WINDOW_MS;
-        boolean fromHome = prev == null || launchers.contains(prev);
-        if (fromNotif && !Prefs.allowNotifications(this)) {
-            sendHome("tiktok: links only (notification blocked)");
-        } else if (!fromNotif && fromHome) {
-            sendHome("tiktok: links only");
-        } else {
-            sessionEnd = now + SESSION_MS;
-            handler.removeCallbacks(kick);
-            handler.postDelayed(kick, SESSION_MS);
-            log("session started from " + (fromNotif ? "notification" : prev));
+        if (now - lastSystemUiAt < NOTIF_WINDOW_MS && Prefs.allowNotifications(this)) {
+            startSession("notification");
             Toast.makeText(this, "tiktok: 10 minutes", Toast.LENGTH_SHORT).show();
+        } else {
+            sendHome("tiktok: links only");
         }
     }
 
@@ -110,7 +101,7 @@ public class GateService extends AccessibilityService {
 
     @Override
     public void onDestroy() {
-        running = false;
+        instance = null;
         handler.removeCallbacks(kick);
         super.onDestroy();
     }

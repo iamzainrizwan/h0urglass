@@ -62,8 +62,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        boolean on = GateService.running;
-        status.setText(on ? "on: tiktok opens from links only, 10 min each" : "off: enable linkgate in accessibility settings");
+        boolean on = GateService.instance != null;
+        status.setText(on ? "on: tiktok opens from links only, 10 min each, once per link per day" : "off: enable linkgate in accessibility settings");
         status.setTextColor(on ? Color.rgb(0x5f, 0xd7, 0x5f) : Color.rgb(0xd7, 0x00, 0x00));
         synchronized (GateService.class) {
             log.setText(String.join("\n", GateService.LOG));
