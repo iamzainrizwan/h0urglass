@@ -187,11 +187,15 @@ public class MainActivity extends Activity {
         int dow = (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7; // mon=0 .. sun=6
         int weeks = 12, todayIdx = (weeks - 1) * 7 + dow;          // today's cell, counting from the first monday
         int[] reds = {0xff3a1414, 0xff6b0a1a, 0xff8b0000, Ui.RED, Ui.RED_BRIGHT};
+        long[] lo = {Long.MAX_VALUE}, hi = {0};
+        for (Usage.Day d : days) if (d.known() && d.total() > 0) { lo[0] = Math.min(lo[0], d.total()); hi[0] = Math.max(hi[0], d.total()); }
+        if (lo[0] == Long.MAX_VALUE) lo[0] = 0;
         int[] purples = {0xff2a2240, 0xff3d2d66, 0xff5b44a0, 0xff7c4dff, Ui.PURPLE_BRIGHT};
         col.addView(grid(weeks, todayIdx, i -> {
             if (i >= days.size() || !days.get(i).known()) return Ui.SELECTION;
-            long h = days.get(i).total() / 3_600_000L; // 0..1h, 1..2h, ...
-            return days.get(i).total() == 0 ? Ui.SELECTION : reds[(int) Math.min(4, h)];
+            // five shades across your own range, so 8h and 14h days look different
+            long v = days.get(i).total();
+            return v == 0 ? Ui.SELECTION : reds[(int) Math.min(4, 5 * (v - lo[0]) / Math.max(1, hi[0] - lo[0] + 1))];
         }));
         TextView lbl = ui.text("cards answered", 10, Ui.FG_DIM, false);
         lbl.setPadding(0, ui.dp(12), 0, ui.dp(6));
@@ -278,7 +282,7 @@ public class MainActivity extends Activity {
         }
         for (String p : apps) {
             if (getPackageManager().getLaunchIntentForPackage(p) == null) continue; // e.g. a regional build that isn't installed
-            long used = today.of(p);
+            long used = Math.max(0, today.of(p) - Config.linkMs(this, p)); // link time is free, as when blocking
             long lim = Config.limit(this, p) * 60_000L;
             LinearLayout r = ui.barRow(Usage.label(this, p), 120, (float) used / lim, used >= lim ? Ui.RED_BRIGHT : Ui.RED,
                     Ui.mins(used), Config.windowPaid(this, p) ? Ui.mins(lim) : "locked", true);
@@ -355,6 +359,7 @@ public class MainActivity extends Activity {
         col.addView(t);
         List<String> names = new ArrayList<>();
         for (String p : Config.distracting(this)) {
+            if (getPackageManager().getLaunchIntentForPackage(p) == null) continue;
             String l = Usage.label(this, p);
             if (!names.contains(l)) names.add(l);
         }

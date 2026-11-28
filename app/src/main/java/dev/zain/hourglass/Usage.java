@@ -207,8 +207,9 @@ final class Usage {
 
     static synchronized String category(Context c, String pkg) {
         return CATS.computeIfAbsent(pkg, p -> {
-            if (Known.TIKTOK.contains(p) || p.equals(Config.IG)) return "social";
-            if (p.equals(Config.YT)) return "video";
+            // same names android gives its own categories, so these don't split off as duplicates
+            if (Known.TIKTOK.contains(p) || p.equals(Config.IG)) return title(c, ApplicationInfo.CATEGORY_SOCIAL);
+            if (p.equals(Config.YT)) return title(c, ApplicationInfo.CATEGORY_VIDEO);
             try {
                 ApplicationInfo ai = c.getPackageManager().getApplicationInfo(p, 0);
                 CharSequence t = ApplicationInfo.getCategoryTitle(c, ai.category);
@@ -217,6 +218,11 @@ final class Usage {
                 return "other";
             }
         });
+    }
+
+    private static String title(Context c, int category) {
+        CharSequence t = ApplicationInfo.getCategoryTitle(c, category);
+        return t == null ? "other" : t.toString().toLowerCase(Locale.UK);
     }
 
     private Usage() {}

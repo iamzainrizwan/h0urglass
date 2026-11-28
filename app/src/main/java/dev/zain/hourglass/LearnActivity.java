@@ -90,7 +90,7 @@ public class LearnActivity extends Activity {
             col.addView(now);
         }
 
-        ui.section(col, "trivia");
+        ui.section(col, "flashcards");
         TextView play = ui.button("practice cards  ›", Ui.BLUE_BRIGHT);
         play.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("topic", Config.practiceTopic(this))));
         ui.addButton(col, play);

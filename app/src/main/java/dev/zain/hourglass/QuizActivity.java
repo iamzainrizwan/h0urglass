@@ -33,7 +33,7 @@ public class QuizActivity extends Activity {
     private String page;
     /** Practice only: limit cards to one topic (null = all). */
     private String topic;
-    private TextView nextBar;
+    private TextView nextBar, idkView;
     /** Morning gate: 5 right opens the day, nothing to launch after. */
     private boolean morning;
     private PageQuiz pageQuiz;
@@ -133,6 +133,7 @@ public class QuizActivity extends Activity {
         }
         // honest "don't know": shows the answer, costs nothing but the card coming back soon
         TextView idk = ui.text("idk · show me", 12, Ui.FG_DIM, false);
+        idkView = idk;
         idk.setGravity(android.view.Gravity.CENTER);
         idk.setPadding(0, ui.dp(16), 0, ui.dp(4));
         idk.setOnClickListener(v -> { answer(card, null, buttons, body); v.setVisibility(View.GONE); });
@@ -269,6 +270,7 @@ public class QuizActivity extends Activity {
 
     /** Scores an answer (picked or self-marked): progress, spaced repetition, the win, the explanation. */
     private void settle(Cards.Card card, boolean ok, boolean idk, View chosen, LinearLayout body) {
+        if (idkView != null) idkView.setVisibility(View.GONE); // answered: nothing left to skip
         // a tick for right, a double buzz for wrong; nothing for idk
         if (!idk && chosen != null) chosen.performHapticFeedback(ok ? android.view.HapticFeedbackConstants.CONFIRM : android.view.HapticFeedbackConstants.REJECT);
         if (ok) {
