@@ -567,6 +567,8 @@ public class SetupActivity extends Activity {
         toggle("downtime " + Ui.hhmm(Config.downtimeStart(this)) + "–" + Ui.hhmm(Config.downtimeEnd(this)),
                 "apps marked \"blocked in downtime\" stay shut overnight. the times are editable on the main screen.",
                 Config.downtimeOn(this), on -> Config.setDowntimeOn(this, on));
+        toggle("carry time past midnight", "unused time always rolls into the next window through the day (not for steep apps). on: it also rolls past midnight instead of starting clean.",
+                Config.carryOvernight(this), on -> Config.setCarryOvernight(this, on));
         if (!Config.linksOnlyApps(this).isEmpty()) toggle("notification taps count as links", "tapping a links-only app's notification opens it for 10 minutes, like a link.",
                 Config.allowNotifications(this), on -> Config.setAllowNotifications(this, on));
     }

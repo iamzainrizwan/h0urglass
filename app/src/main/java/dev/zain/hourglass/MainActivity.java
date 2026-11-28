@@ -283,9 +283,9 @@ public class MainActivity extends Activity {
         for (String p : apps) {
             if (getPackageManager().getLaunchIntentForPackage(p) == null) continue; // e.g. a regional build that isn't installed
             long used = Math.max(0, today.of(p) - Config.linkMs(this, p)); // link time is free, as when blocking
-            long lim = Config.limit(this, p) * 60_000L;
-            LinearLayout r = ui.barRow(Usage.label(this, p), 120, (float) used / lim, used >= lim ? Ui.RED_BRIGHT : Ui.RED,
-                    Ui.mins(used), Config.windowPaid(this, p) ? Ui.mins(lim) : "locked", true);
+            long lim = Config.allowanceMs(this, p); // banked time plus this window's limit once earned
+            LinearLayout r = ui.barRow(Usage.label(this, p), 120, (float) used / Math.max(1, lim), used >= lim ? Ui.RED_BRIGHT : Ui.RED,
+                    Ui.mins(used), lim > 0 ? Ui.mins(lim) : "locked", true);
             r.setOnClickListener(v -> appDialog(p));
             col.addView(r);
         }

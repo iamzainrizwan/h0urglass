@@ -181,10 +181,10 @@ final class Widgets {
             int[] r = ROW[i];
             if (i >= pkgs.size()) { v.setViewVisibility(r[0], View.GONE); continue; }
             String p = pkgs.get(i);
-            long lim = Config.limit(c, p) * 60_000L;
+            long lim = Config.allowanceMs(c, p); // banked time plus this window's limit once earned
             long used = win.of(p);
             used = Math.max(0, used - Config.linkMs(c, p)); // link time is free
-            boolean locked = !Config.windowPaid(c, p), out = !locked && used >= lim;
+            boolean locked = !Config.windowPaid(c, p) && used >= lim, out = !locked && used >= lim;
             sand = Math.min(sand, locked || out ? 0f : 1f - (float) used / Math.max(1, lim));
             v.setViewVisibility(r[0], View.VISIBLE);
             v.setTextViewText(r[1], Usage.label(c, p));

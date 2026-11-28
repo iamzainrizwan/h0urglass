@@ -5,6 +5,7 @@ screen time you have to earn. an android app that limits the apps you scroll, an
 ## how it works
 
 - **limits reset every 6 hours.** the midnight window is free; the 06:00, 12:00 and 18:00 windows have to be earned, per app, with 5 flashcards right or 5 minutes of reading plus 3 questions on what you read.
+- **unused time carries.** whatever a window's limit you didn't use (earned or not) rolls into the next window and can be spent before that one is earned. it starts clean at midnight unless you turn on carrying past midnight; steep apps never carry.
 - **blocked apps open a learn screen,** not your home screen: your flashcards, your notes, and what you're meant to be doing.
 - **links still work.** mark an app links-only and a link from a friend opens it for 10 minutes past its limit (once per link a day), so you don't miss what people send you.
 - **steep apps** (the ones that eat your mornings) take 10 cards to earn more time, and every wrong guess adds 2. "idk" is always free.

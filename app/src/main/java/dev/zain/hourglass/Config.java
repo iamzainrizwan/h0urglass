@@ -320,6 +320,61 @@ final class Config {
                 || p(c).getBoolean("paid_" + pkg + "_" + windowKey(), false);
     }
 
+    // ── carry-over: when a window ends, whatever of its limit wasn't used (earned or not) is
+    // banked into the next one, and banked time can be spent before the window is earned.
+    // It builds up through the day and starts clean at midnight unless carryOvernight is on.
+    // Steep apps never carry.
+
+    static boolean carryOvernight(Context c) {
+        return p(c).getBoolean("carry_overnight", false);
+    }
+
+    static void setCarryOvernight(Context c, boolean on) {
+        p(c).edit().putBoolean("carry_overnight", on).apply();
+        CARRY.clear();
+    }
+
+    private static final java.util.Map<String, Long> CARRY = new java.util.HashMap<>();
+
+    /** Start of window idx on the day dayOffset days from today (idx past the last rolls into the next day). */
+    private static long windowAt(int dayOffset, int idx) {
+        Calendar c = Calendar.getInstance();
+        c.add(Calendar.DAY_OF_YEAR, dayOffset);
+        c.set(Calendar.HOUR_OF_DAY, idx * WINDOW_HOURS);
+        c.set(Calendar.MINUTE, 0);
+        c.set(Calendar.SECOND, 0);
+        c.set(Calendar.MILLISECOND, 0);
+        return c.getTimeInMillis();
+    }
+
+    /** Time banked into the current window from earlier ones. Past windows don't change, so it's cached per window. */
+    static long carryMs(Context c, String pkg) {
+        int lim = limit(c, pkg);
+        if (lim <= 0 || steep(c, pkg)) return 0;
+        boolean overnight = carryOvernight(c);
+        String key = pkg + "@" + windowKey() + "@" + lim + "@" + overnight;
+        Long hit = CARRY.get(key);
+        if (hit != null) return hit;
+        if (CARRY.size() > 200) CARRY.clear();
+        int perDay = 24 / WINDOW_HOURS;
+        long bank = 0;
+        // overnight carry reaches back through yesterday, which itself starts clean
+        for (int i = overnight ? -perDay : 0; i < window(); i++) {
+            int day = Math.floorDiv(i, perDay), idx = Math.floorMod(i, perDay);
+            long from = windowAt(day, idx), to = windowAt(day, idx + 1);
+            long used = Usage.compute(c, from, to).of(pkg)
+                    - p(c).getLong("linkms_" + pkg + "_" + Usage.iso(from) + "_" + idx, 0); // link time is free
+            bank = Math.max(0, bank + lim * 60_000L - Math.max(0, used));
+        }
+        CARRY.put(key, bank);
+        return bank;
+    }
+
+    /** What pkg can use this window in all: banked time, plus the window's own limit once it's earned. */
+    static long allowanceMs(Context c, String pkg) {
+        return carryMs(c, pkg) + (windowPaid(c, pkg) ? limit(c, pkg) * 60_000L : 0);
+    }
+
     /** Ticking a helm block pays the current window for every app: real work beats trivia. */
     static void payAll(Context c, String how) {
         if (window() == 0 || p(c).getBoolean("paidall_" + windowKey(), false)) return;

@@ -286,21 +286,25 @@ public class GateService extends AccessibilityService {
             return new Verdict("focus", "you're meant to be on " + helm.focus().replace(" · ", ", "), 0, 1);
         }
         if (lim == 0 && catLim == 0) return null;
-        if (!Config.windowPaid(this, pkg)) {
-            return new Verdict("refresh", "the " + Ui.hhmm(Config.window() * Config.WINDOW_HOURS * 60) + " refresh isn't earned yet", 0, 1);
-        }
         long now = System.currentTimeMillis();
         Usage.Day win = Usage.compute(this, Config.windowStart(now), now);
+        long mine = Math.max(0, win.of(pkg) - Config.linkMs(this, pkg)); // link time is free
+        String refreshAt = Ui.hhmm(Config.window() * Config.WINDOW_HOURS * 60);
+        // time banked from earlier windows can be spent before this one is earned
+        boolean paid = Config.windowPaid(this, pkg);
+        long carry = lim > 0 ? Config.carryMs(this, pkg) : 0;
+        if (!paid && mine >= carry) {
+            return new Verdict("refresh", (carry > 0 ? "banked time used · " : "") + "the " + refreshAt + " refresh isn't earned yet", 0, 1);
+        }
         String next = Ui.hhmm((Config.window() + 1) * Config.WINDOW_HOURS * 60);
         long remaining = Long.MAX_VALUE;
         float used = 0;
         String reason = null;
-        long mine = Math.max(0, win.of(pkg) - Config.linkMs(this, pkg)); // link time is free
         if (lim > 0) {
-            long l = lim * 60_000L;
+            long l = Config.allowanceMs(this, pkg);
             remaining = l - mine;
-            used = (float) mine / l;
-            reason = lim + "m used this window · refreshes " + next;
+            used = (float) mine / Math.max(1, l);
+            reason = Ui.mins(l) + " used this window" + (carry > 0 ? " (" + Ui.mins(carry) + " banked)" : "") + " · refreshes " + next;
         }
         if (catLim > 0) {
             long sum = 0;
