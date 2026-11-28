@@ -12,6 +12,8 @@ import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.TableLayout;
+import android.widget.TableRow;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -225,10 +227,10 @@ public class ReaderActivity extends Activity {
                 code(code.toString().replaceAll("\\n$", ""), lang);
             } else if (l.startsWith("|")) {
                 flush(para);
-                StringBuilder table = new StringBuilder();
-                for (; i < lines.length && lines[i].startsWith("|"); i++) table.append(lines[i]).append('\n');
+                List<String> rows = new ArrayList<>();
+                for (; i < lines.length && lines[i].startsWith("|"); i++) rows.add(lines[i]);
                 i--;
-                code(table.toString().replaceAll("\\n$", ""), null);
+                table(rows);
             } else if (l.matches("#{1,4} .*")) {
                 flush(para);
                 int level = l.indexOf(' ');
@@ -279,7 +281,50 @@ public class ReaderActivity extends Activity {
         para.setLength(0);
     }
 
-    /** Code (lang != null, coloured) or a table (lang == null, plain): red edge, language tag, side-scroll. */
+    /**
+     * A markdown table as a real grid: bold header row over a rule, striped rows, cells wrap
+     * at a max width and the whole table scrolls sideways when it's wider than the screen.
+     */
+    private void table(List<String> rows) {
+        TableLayout grid = new TableLayout(this);
+        int r = 0;
+        for (String raw : rows) {
+            String line = raw.trim();
+            if (line.startsWith("|")) line = line.substring(1);
+            if (line.endsWith("|")) line = line.substring(0, line.length() - 1);
+            String[] cells = line.split("(?<!\\\\)\\|", -1);
+            boolean separator = true;
+            for (String c : cells) if (!c.trim().matches(":?-+:?")) { separator = false; break; }
+            if (separator) continue; // the |---|---| line
+            boolean header = r == 0;
+            TableRow row = new TableRow(this);
+            row.setBackgroundColor(header ? Ui.SELECTION : (r % 2 == 0 ? Ui.SURFACE : Ui.BG));
+            for (String c : cells) {
+                TextView cell = ui.text("", 12, header ? Ui.FG_BRIGHT : Ui.FG, header);
+                cell.setText(Markup.inline(c.trim().replace("\\|", "|")));
+                cell.setMaxWidth(ui.dp(220));
+                cell.setLineSpacing(0, 1.25f);
+                cell.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
+                row.addView(cell);
+            }
+            grid.addView(row);
+            if (header) {
+                View rule = new View(this);
+                rule.setBackgroundColor(Ui.RED);
+                grid.addView(rule, new TableLayout.LayoutParams(-1, ui.dp(1)));
+            }
+            r++;
+        }
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.addView(grid);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = ui.dp(6);
+        p.bottomMargin = ui.dp(12);
+        col.addView(hs, p);
+    }
+
+    /** A code block: red edge, language tag, syntax colours, side-scroll. */
     private void code(String s, String lang) {
         LinearLayout block = ui.row();
         block.setGravity(android.view.Gravity.TOP);
