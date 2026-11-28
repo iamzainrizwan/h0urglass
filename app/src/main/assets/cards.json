@@ -1,0 +1,3002 @@
+[
+ {
+  "t": "data structures",
+  "q": "Time to read arr[i] in an array?",
+  "a": "O(1)",
+  "w": [
+   "O(log n)",
+   "O(n)",
+   "O(sqrt n)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Insert at the head of a singly linked list (head pointer known)?",
+  "a": "O(1)",
+  "w": [
+   "O(n)",
+   "O(log n)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Insert into the middle of an array, shifting elements?",
+  "a": "O(n)",
+  "w": [
+   "O(1)",
+   "O(log n)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Which ordering does a stack give?",
+  "a": "LIFO",
+  "w": [
+   "FIFO",
+   "Sorted order",
+   "Random order"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Which ordering does a queue give?",
+  "a": "FIFO",
+  "w": [
+   "LIFO",
+   "Largest first",
+   "Hash order"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "A deque supports which operations in O(1)?",
+  "a": "Add/remove at both ends",
+  "w": [
+   "Add/remove at the front only",
+   "Random insert in the middle",
+   "Sorted insertion"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Average-case lookup in a hash map?",
+  "a": "O(1)",
+  "w": [
+   "O(log n)",
+   "O(n)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Hash map lookup when every key collides (chaining, plain lists)?",
+  "a": "O(n)",
+  "w": [
+   "O(1)",
+   "O(log n)",
+   "O(n^2)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Hash table load factor is?",
+  "a": "entries / buckets",
+  "w": [
+   "buckets / entries",
+   "collisions / entries",
+   "bytes used / total memory"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Java HashMap default load factor?",
+  "a": "0.75",
+  "w": [
+   "0.5",
+   "1.0",
+   "0.6667"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Cost of resizing a hash map with n entries?",
+  "a": "O(n), since every entry is rehashed",
+  "w": [
+   "O(1), only the array is copied",
+   "O(log n)",
+   "O(n^2)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Inserting into a doubling hash map is what, amortised?",
+  "a": "O(1)",
+  "w": [
+   "O(log n)",
+   "O(n)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Which is an open-addressing collision strategy?",
+  "a": "Linear probing",
+  "w": [
+   "Separate chaining",
+   "Bucket linked lists",
+   "Cuckoo trees"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Search in a balanced BST with n nodes?",
+  "a": "O(log n)",
+  "w": [
+   "O(1)",
+   "O(n)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Worst-case BST search after inserting sorted keys into a plain BST?",
+  "a": "O(n)",
+  "w": [
+   "O(log n)",
+   "O(1)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "In-order traversal of a BST visits keys in what order?",
+  "a": "Sorted ascending",
+  "w": [
+   "Level by level",
+   "Insertion order",
+   "Reverse sorted only"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "AVL tree balance rule?",
+  "a": "Subtree heights differ by at most 1",
+  "w": [
+   "Both subtrees have equal node counts",
+   "Every leaf has the same depth",
+   "Left subtree is never taller"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Red-black tree height is bounded by?",
+  "a": "2 log2(n+1)",
+  "w": [
+   "log2(n) exactly",
+   "sqrt(n)",
+   "n / 2"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Compared with red-black, AVL trees are typically?",
+  "a": "More strictly balanced, faster lookups",
+  "w": [
+   "Faster to insert and delete",
+   "Not guaranteed O(log n)",
+   "Gives O(1) lookups but slower inserts overall"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Peek at the min of a min-heap?",
+  "a": "O(1)",
+  "w": [
+   "O(log n)",
+   "O(n)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Insert into a binary heap?",
+  "a": "O(log n)",
+  "w": [
+   "O(1) worst case",
+   "O(n)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Build a binary heap from n elements via heapify?",
+  "a": "O(n)",
+  "w": [
+   "O(n log n)",
+   "O(log n)",
+   "O(n^2)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Extract-min from a binary heap?",
+  "a": "O(log n)",
+  "w": [
+   "O(1)",
+   "O(n)",
+   "O(sqrt n)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "0-based array heap: children of index i?",
+  "a": "2i+1 and 2i+2",
+  "w": [
+   "2i and 2i+1",
+   "i+1 and i+2",
+   "i/2 and i/2+1"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Searching for an arbitrary value in a binary heap?",
+  "a": "O(n)",
+  "w": [
+   "O(log n)",
+   "O(1)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Trie lookup for a word of length L?",
+  "a": "O(L)",
+  "w": [
+   "O(log n)",
+   "O(n)",
+   "O(L * n)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "A trie is best suited to?",
+  "a": "Prefix search and autocomplete",
+  "w": [
+   "Range sum queries over arrays and matrices",
+   "Shortest paths",
+   "Sorting integers"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Adjacency matrix space for V vertices?",
+  "a": "O(V^2)",
+  "w": [
+   "O(V + E)",
+   "O(E)",
+   "O(V log V)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Adjacency list space?",
+  "a": "O(V + E)",
+  "w": [
+   "O(V^2)",
+   "O(E^2)",
+   "O(V * E)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Check if edge (u,v) exists using an adjacency matrix?",
+  "a": "O(1)",
+  "w": [
+   "O(deg(u))",
+   "O(V)",
+   "O(E)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "List all neighbours of u in an adjacency list?",
+  "a": "O(deg(u))",
+  "w": [
+   "O(1)",
+   "O(V)",
+   "O(E) always"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Union-find with path compression and union by rank, per op?",
+  "a": "O(alpha(n)), near constant",
+  "w": [
+   "O(log n) amortised, no better",
+   "O(sqrt n)",
+   "O(n)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Union-find is a natural fit for?",
+  "a": "Connected components and cycle detection",
+  "w": [
+   "Weighted shortest paths with cycles",
+   "Sorted iteration",
+   "Prefix matching"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Union-find find() with no optimisations, worst case?",
+  "a": "O(n)",
+  "w": [
+   "O(1)",
+   "O(log n)",
+   "O(alpha(n))"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Classic structure combo for an LRU cache?",
+  "a": "Hash map + doubly linked list",
+  "w": [
+   "Sorted array + binary search tree",
+   "Heap + stack",
+   "Trie + queue"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "A stack is the natural tool for?",
+  "a": "Balanced-parentheses checking",
+  "w": [
+   "Level-order traversal",
+   "Shortest paths in unweighted graphs",
+   "Prefix lookups"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "A circular buffer queue is built on?",
+  "a": "Fixed array with head and tail indices",
+  "w": [
+   "Binary heap with a sift-down pointer",
+   "Hash table",
+   "Skip list"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Delete a node in a doubly linked list, given a pointer to it?",
+  "a": "O(1)",
+  "w": [
+   "O(n)",
+   "O(log n)",
+   "O(n) unless it is the head"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Find the middle of a singly linked list in one pass?",
+  "a": "Slow and fast pointers",
+  "w": [
+   "Binary search",
+   "Recursion on the head only",
+   "Reverse it first"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Detect a cycle in a linked list with O(1) extra space?",
+  "a": "Floyd tortoise and hare",
+  "w": [
+   "Store nodes in a HashSet",
+   "Sort the nodes",
+   "BFS"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Dynamic array append, amortised?",
+  "a": "O(1)",
+  "w": [
+   "O(log n)",
+   "O(n)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Why does a dynamic array grow geometrically?",
+  "a": "Keeps appends amortised O(1)",
+  "w": [
+   "Keeps memory use minimal",
+   "Makes lookups O(log n) instead of O(1)",
+   "Avoids any copying"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "A good hash function should be?",
+  "a": "Deterministic and uniformly spread",
+  "w": [
+   "Random on every call",
+   "Injective for all inputs",
+   "Reversible so keys can be recovered"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Why must equal keys have equal hashes?",
+  "a": "Otherwise they land in different buckets",
+  "w": [
+   "To make hashing faster",
+   "To allow resizing",
+   "So the table can resize without rehashing"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Why do databases favour B-trees?",
+  "a": "High fanout means few disk reads",
+  "w": [
+   "They need no rebalancing",
+   "They are binary",
+   "They store only leaves in memory"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Segment tree range query time?",
+  "a": "O(log n)",
+  "w": [
+   "O(1)",
+   "O(n)",
+   "O(sqrt n) always"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Fenwick (BIT) tree prefix-sum query and point update?",
+  "a": "O(log n) each",
+  "w": [
+   "O(1) each",
+   "O(n) each",
+   "O(log n) query, O(n) update"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "A Bloom filter can give which error?",
+  "a": "False positives only",
+  "w": [
+   "False negatives only",
+   "Both kinds equally",
+   "Neither"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Expected search time in a skip list?",
+  "a": "O(log n)",
+  "w": [
+   "O(1)",
+   "O(n)",
+   "O(sqrt n)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "A priority queue is usually implemented with?",
+  "a": "A binary heap",
+  "w": [
+   "A sorted linked list",
+   "A stack",
+   "A hash set"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Max nodes in a binary tree of height h (root height 0)?",
+  "a": "2^(h+1) - 1",
+  "w": [
+   "2^h",
+   "2^h + 2^(h-1)",
+   "2h + 1"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Height of a complete binary tree with n nodes?",
+  "a": "floor(log2 n)",
+  "w": [
+   "n / 2",
+   "ceil(log2(n)) + 1",
+   "n - 1"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "A tree with n nodes has how many edges?",
+  "a": "n - 1",
+  "w": [
+   "n",
+   "n + 1",
+   "2n"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Pre-order traversal visits nodes in what order?",
+  "a": "Root, left, right",
+  "w": [
+   "Left, root, right",
+   "Left, right, root",
+   "Right, root, left"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Post-order traversal visits nodes in what order?",
+  "a": "Left, right, root",
+  "w": [
+   "Root, left, right",
+   "Left, root, right",
+   "Root, right, left"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Level-order traversal of a tree uses which structure?",
+  "a": "A queue",
+  "w": [
+   "A stack",
+   "A min-heap",
+   "A trie"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "For a sparse graph, which representation is usually better?",
+  "a": "Adjacency list",
+  "w": [
+   "Adjacency matrix",
+   "Edge-weight table of size V^2",
+   "Incidence matrix"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Deleting a BST node with two children: replace it with?",
+  "a": "In-order successor or predecessor",
+  "w": [
+   "Its parent",
+   "The root",
+   "Its left child, then fix the heights"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "A monotonic stack solves 'next greater element' in?",
+  "a": "O(n)",
+  "w": [
+   "O(n log n)",
+   "O(n^2)",
+   "O(log n)"
+  ]
+ },
+ {
+  "t": "data structures",
+  "q": "Top-k largest of n items with a size-k min-heap?",
+  "a": "O(n log k)",
+  "w": [
+   "O(n log n)",
+   "O(k log n)",
+   "O(n)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Merge sort worst-case time?",
+  "a": "O(n log n)",
+  "w": [
+   "O(n log^2 n)",
+   "O(n^2)",
+   "O(log n)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Quicksort worst-case time?",
+  "a": "O(n^2)",
+  "w": [
+   "O(n log n)",
+   "O(n)",
+   "O(n!)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Quicksort average-case time?",
+  "a": "O(n log n)",
+  "w": [
+   "O(n^2) on random data",
+   "O(n)",
+   "O(log n)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Merge sort extra space on arrays?",
+  "a": "O(n)",
+  "w": [
+   "O(1)",
+   "O(log n)",
+   "O(n^2)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Which of these sorts is stable (typical implementation)?",
+  "a": "Merge sort",
+  "w": [
+   "Heap sort",
+   "Quicksort",
+   "Selection sort"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Heap sort properties?",
+  "a": "In-place, not stable",
+  "w": [
+   "Stable, not in-place",
+   "Stable and in-place",
+   "Neither stable nor O(n log n)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Insertion sort best case (already sorted)?",
+  "a": "O(n)",
+  "w": [
+   "O(n log n)",
+   "O(1)",
+   "O(n^2)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Best simple sort for a nearly sorted array?",
+  "a": "Insertion sort",
+  "w": [
+   "Selection sort",
+   "Heap sort",
+   "Bubble sort on reversed data"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Lower bound for comparison-based sorting?",
+  "a": "Omega(n log n)",
+  "w": [
+   "Omega(n log log n)",
+   "Omega(n^2)",
+   "Omega(log n)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Counting sort time for n items with keys in 0..k?",
+  "a": "O(n + k)",
+  "w": [
+   "O(n log k)",
+   "O(n * k)",
+   "O(k^2)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Radix sort, d digits, base k?",
+  "a": "O(d * (n + k))",
+  "w": [
+   "O(n log n)",
+   "O(d * n * log n * k)",
+   "O(n + d)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Bubble sort worst case?",
+  "a": "O(n^2)",
+  "w": [
+   "O(n log n)",
+   "O(n)",
+   "O(n^3)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Binary search requires the data to be?",
+  "a": "Sorted (or monotonic)",
+  "w": [
+   "Unique",
+   "Stored in a linked list",
+   "Of size power of two"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Binary search time?",
+  "a": "O(log n)",
+  "w": [
+   "O(n)",
+   "O(1)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Overflow-safe midpoint in binary search?",
+  "a": "lo + (hi - lo) / 2",
+  "w": [
+   "(lo + hi) / 2",
+   "hi / 2 - lo",
+   "lo * (hi - lo) / 2"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "BFS uses which structure?",
+  "a": "A queue",
+  "w": [
+   "A stack",
+   "A min-heap",
+   "A trie"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Iterative DFS uses which structure?",
+  "a": "A stack",
+  "w": [
+   "A queue",
+   "A priority queue",
+   "A deque used as FIFO"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Which finds shortest paths in an unweighted graph?",
+  "a": "BFS",
+  "w": [
+   "DFS",
+   "Topological sort",
+   "Prim"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "BFS/DFS time with an adjacency list?",
+  "a": "O(V + E)",
+  "w": [
+   "O(V * E)",
+   "O(V^2)",
+   "O(E log V)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Dijkstra requires edge weights to be?",
+  "a": "Non-negative",
+  "w": [
+   "Integers",
+   "Distinct",
+   "Positive and below 100"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Dijkstra with a binary heap?",
+  "a": "O((V + E) log V)",
+  "w": [
+   "O(V^2 log V)",
+   "O((V + E) log^2 V)",
+   "O(V * E)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Bellman-Ford time, and what it handles?",
+  "a": "O(VE), negative edges",
+  "w": [
+   "O(V + E), negative cycles",
+   "O(E log V), non-negative only",
+   "O(V^3), all pairs"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Topological sort applies to which graphs?",
+  "a": "Directed acyclic graphs",
+  "w": [
+   "Any undirected graph",
+   "Any directed graph",
+   "Trees only"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Kahn's algorithm repeatedly removes nodes with?",
+  "a": "In-degree 0",
+  "w": [
+   "Out-degree 0",
+   "Highest degree",
+   "Lowest weight"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Topological sort time?",
+  "a": "O(V + E)",
+  "w": [
+   "O(V log V)",
+   "O(V^2)",
+   "O(E log E)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Dynamic programming needs which two properties?",
+  "a": "Overlapping subproblems and optimal substructure",
+  "w": [
+   "Sorted input and greedy choice",
+   "Divide and conquer where subproblems never repeat",
+   "Recursion and a heap"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Memoization is which style?",
+  "a": "Top-down caching of results",
+  "w": [
+   "Bottom-up table filling by iteration",
+   "Pure greedy",
+   "Randomised"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Tabulation is which style?",
+  "a": "Bottom-up table filling",
+  "w": [
+   "Top-down with recursion",
+   "Backtracking",
+   "Branch and bound"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Naive recursive Fibonacci time?",
+  "a": "Exponential",
+  "w": [
+   "O(n)",
+   "O(n log n)",
+   "O(n^3) in the worst case"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Fibonacci with memoization?",
+  "a": "O(n)",
+  "w": [
+   "O(2^n)",
+   "O(log n)",
+   "O(n^2)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "0/1 knapsack DP (n items, capacity W)?",
+  "a": "O(nW)",
+  "w": [
+   "O(n log W)",
+   "O(2^n)",
+   "O(n + W)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Longest common subsequence of lengths m and n by DP?",
+  "a": "O(mn)",
+  "w": [
+   "O(m + n)",
+   "O(2^(m+n))",
+   "O(m log n)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Edit distance of strings of lengths m and n by DP?",
+  "a": "O(mn)",
+  "w": [
+   "O(m + n)",
+   "O(max(m, n))",
+   "O(m^2 n)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Min-coin change DP (amount A, k coin types)?",
+  "a": "O(A * k)",
+  "w": [
+   "O(A + k)",
+   "O(A log k)",
+   "O(k^A)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Greedy is valid when the problem has?",
+  "a": "Greedy-choice property and optimal substructure",
+  "w": [
+   "Overlapping subproblems with no greedy choice",
+   "Sorted input",
+   "Non-negative weights only"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Greedy fails for min coins with {1,3,4}, amount 6 because?",
+  "a": "Greedy gives 4+1+1, best is 3+3",
+  "w": [
+   "Greedy gives 3+3, best is 4+1+1",
+   "No solution exists",
+   "Greedy gives 4+2"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Activity selection greedy rule?",
+  "a": "Pick earliest finish time",
+  "w": [
+   "Pick earliest start time",
+   "Pick shortest duration",
+   "Pick the fewest conflicting activities"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Huffman coding repeatedly merges using a?",
+  "a": "Min-heap of frequencies",
+  "w": [
+   "Stack",
+   "Sorted array kept in place and re-sorted",
+   "Trie of letters"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Two-sum on a sorted array with two pointers?",
+  "a": "O(n)",
+  "w": [
+   "O(n log n)",
+   "O(n^2)",
+   "O(log n)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Max sum of a size-k subarray with a sliding window?",
+  "a": "O(n)",
+  "w": [
+   "O(nk)",
+   "O(n log k)",
+   "O(k)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Longest substring without repeats: technique?",
+  "a": "Sliding window with a set or map",
+  "w": [
+   "Sort the characters",
+   "Binary search on the answer length only",
+   "Two stacks"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Backtracking works by?",
+  "a": "Choosing, exploring, then undoing a choice",
+  "w": [
+   "Caching every state",
+   "Sorting candidates first",
+   "Always taking the locally best option greedily"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Number of permutations of n distinct items?",
+  "a": "n!",
+  "w": [
+   "2^n",
+   "n^2",
+   "n log n"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Number of subsets of an n-element set?",
+  "a": "2^n",
+  "w": [
+   "n!",
+   "n^2",
+   "n log n"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Kruskal's MST algorithm relies on?",
+  "a": "Union-find",
+  "w": [
+   "A queue",
+   "Topological order",
+   "A trie"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Prim's MST algorithm typically uses?",
+  "a": "A min-heap of edges",
+  "w": [
+   "Union-find",
+   "A stack",
+   "DFS finishing times"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Amortised cost means?",
+  "a": "Average per op over a worst-case sequence",
+  "w": [
+   "Average over all random inputs of one size",
+   "Best case of one op",
+   "Cost of the single slowest op"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "T(n) = 2T(n/2) + O(n) solves to?",
+  "a": "O(n log n)",
+  "w": [
+   "O(n log^2 n)",
+   "O(n^2)",
+   "O(log n)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "T(n) = T(n/2) + O(1) solves to?",
+  "a": "O(log n)",
+  "w": [
+   "O(n)",
+   "O(1)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Kadane's algorithm finds?",
+  "a": "Maximum subarray sum in O(n)",
+  "w": [
+   "Shortest path in O(V)",
+   "Median in O(1)",
+   "Longest increasing subsequence in O(n)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Quickselect (kth smallest) average time?",
+  "a": "O(n)",
+  "w": [
+   "O(n log n)",
+   "O(log n)",
+   "O(n^2)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Median-of-medians gives selection in?",
+  "a": "O(n) worst case",
+  "w": [
+   "O(n log n) worst case",
+   "O(n^2) worst case",
+   "O(log n) average"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Floyd-Warshall (all-pairs shortest paths) time?",
+  "a": "O(V^3)",
+  "w": [
+   "O(V^2)",
+   "O(VE)",
+   "O(V log V)"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "A* is guaranteed optimal when the heuristic is?",
+  "a": "Admissible",
+  "w": [
+   "Always zero",
+   "Larger than the real cost",
+   "Randomised"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Cycle in a directed graph found by DFS via?",
+  "a": "An edge to a node on the recursion stack",
+  "w": [
+   "Any edge that points to an already visited node",
+   "Two nodes with equal degree",
+   "A node with in-degree 0"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Deep recursion in Java most likely causes?",
+  "a": "StackOverflowError",
+  "w": [
+   "OutOfMemoryError: heap",
+   "NullPointerException",
+   "ArithmeticException"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Does the JVM do tail-call optimisation?",
+  "a": "No",
+  "w": [
+   "Yes, always",
+   "Only for final methods",
+   "Only since Java 17"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "Common quicksort pivot trick against worst case?",
+  "a": "Random pivot or median-of-three",
+  "w": [
+   "Always the first element of the array",
+   "Always the largest element",
+   "Always the array length"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "'Binary search on the answer' needs the check to be?",
+  "a": "Monotonic",
+  "w": [
+   "Sorted by input",
+   "Recursive",
+   "Constant time"
+  ]
+ },
+ {
+  "t": "algorithms",
+  "q": "TimSort is what?",
+  "a": "Stable hybrid of merge and insertion sort",
+  "w": [
+   "Unstable quicksort variant",
+   "Heap-based sort",
+   "Radix-sort variant for fixed-width strings"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "ArrayList.get(i) time?",
+  "a": "O(1)",
+  "w": [
+   "O(n)",
+   "O(log n)",
+   "O(i)"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "LinkedList.get(i) time?",
+  "a": "O(n)",
+  "w": [
+   "O(1)",
+   "O(log n)",
+   "O(1) at the tail only"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "ArrayList is backed by?",
+  "a": "A resizable Object[]",
+  "w": [
+   "A doubly linked list",
+   "A hash table",
+   "A red-black tree"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "ArrayList growth factor when full (OpenJDK)?",
+  "a": "About 1.5x",
+  "w": [
+   "2x",
+   "Plus 10 elements",
+   "Plus 1 element"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "ArrayList default capacity (new ArrayList<>())?",
+  "a": "10, allocated on first add",
+  "w": [
+   "16",
+   "0, then grows by one each add",
+   "8"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "HashMap default initial capacity?",
+  "a": "16",
+  "w": [
+   "10",
+   "8",
+   "32"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "HashMap converts a bucket to a tree at what chain length (Java 8+)?",
+  "a": "8 (with table capacity >= 64)",
+  "w": [
+   "4, once the table has 64 slots",
+   "16",
+   "2"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "HashMap tree bin shrinks back to a list at?",
+  "a": "6 nodes",
+  "w": [
+   "8 nodes",
+   "2 nodes",
+   "4 nodes"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "hashCode/equals contract?",
+  "a": "Equal objects must have equal hash codes",
+  "w": [
+   "Equal hash codes imply equal objects",
+   "Unequal objects must always have unequal hashes",
+   "hashCode must change per call"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Override equals but not hashCode: what breaks?",
+  "a": "HashMap/HashSet lookups may fail",
+  "w": [
+   "Compilation",
+   "String interning",
+   "Serialization of the object fails only"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "HashMap and null keys?",
+  "a": "Allows one null key",
+  "w": [
+   "Allows no null key",
+   "Allows many null keys",
+   "Throws on null values"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Is HashMap thread-safe?",
+  "a": "No; use ConcurrentHashMap",
+  "w": [
+   "Yes",
+   "Yes, for reads only",
+   "Yes, since Java 8 added treeified bins"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "HashSet is internally backed by?",
+  "a": "A HashMap",
+  "w": [
+   "A TreeMap",
+   "An ArrayList",
+   "A LinkedList"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "TreeMap is backed by and gives?",
+  "a": "Red-black tree, O(log n) ops",
+  "w": [
+   "Hash table, O(1) ops",
+   "Skip list, expected O(1) ops everywhere",
+   "AVL tree, O(1) peek"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "TreeMap iteration order?",
+  "a": "Sorted by key",
+  "w": [
+   "Insertion order",
+   "Hash order",
+   "Random but stable"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "LinkedHashMap preserves?",
+  "a": "Insertion (or access) order",
+  "w": [
+   "Sorted key order by default",
+   "Reverse order",
+   "Nothing extra"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "PriorityQueue is backed by?",
+  "a": "A binary heap",
+  "w": [
+   "A sorted array",
+   "A red-black tree",
+   "A linked list"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Default PriorityQueue order?",
+  "a": "Min-heap on natural ordering",
+  "w": [
+   "Max-heap",
+   "FIFO",
+   "Insertion order, like a FIFO queue"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "PriorityQueue iteration order?",
+  "a": "Not sorted, heap order",
+  "w": [
+   "Fully sorted when you iterate",
+   "Reverse sorted",
+   "Insertion order"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "PriorityQueue.remove(Object)?",
+  "a": "O(n)",
+  "w": [
+   "O(1)",
+   "O(log n)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Why is String immutable in Java?",
+  "a": "Safe sharing, cached hash, string pool",
+  "w": [
+   "To make appending faster than StringBuilder",
+   "To save stack space",
+   "Because char[] is final"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Concatenating with += in a loop n times costs?",
+  "a": "O(n^2) overall",
+  "w": [
+   "O(n)",
+   "O(n log n) overall",
+   "O(1)"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "StringBuffer vs StringBuilder?",
+  "a": "StringBuffer is synchronized",
+  "w": [
+   "StringBuilder is synchronized",
+   "StringBuilder is immutable",
+   "StringBuffer is faster"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "== on two object references checks?",
+  "a": "Reference identity",
+  "w": [
+   "Field-by-field value equality",
+   "Hash codes",
+   "Class type"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "new String(\"a\") == \"a\" ?",
+  "a": "false",
+  "w": [
+   "true",
+   "Compile error",
+   "Depends on hashCode"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Integer cache range (default)?",
+  "a": "-128 to 127",
+  "w": [
+   "0 to 255",
+   "-256 to 255",
+   "-127 to 128"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Integer a=127, b=127; a==b ?",
+  "a": "true",
+  "w": [
+   "false",
+   "Compile error",
+   "Unspecified"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Unboxing a null Integer throws?",
+  "a": "NullPointerException",
+  "w": [
+   "ClassCastException",
+   "NumberFormatException",
+   "Nothing, gives 0"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Which is a checked exception?",
+  "a": "IOException",
+  "w": [
+   "NullPointerException",
+   "IllegalArgumentException",
+   "ArithmeticException"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Which is unchecked?",
+  "a": "IllegalStateException",
+  "w": [
+   "FileNotFoundException",
+   "SQLException",
+   "InterruptedException"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "OutOfMemoryError extends?",
+  "a": "Error",
+  "w": [
+   "RuntimeException",
+   "Exception only",
+   "Throwable only, not Error"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Does finally run after a return in try?",
+  "a": "Yes, unless System.exit or crash",
+  "w": [
+   "No",
+   "Only when a checked exception was thrown",
+   "Only if catch ran"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "try-with-resources requires the resource to implement?",
+  "a": "AutoCloseable",
+  "w": [
+   "Serializable or Cloneable",
+   "Runnable",
+   "Comparable"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Where do local variables and objects live?",
+  "a": "Locals on stack, objects on heap",
+  "w": [
+   "Everything on heap",
+   "Everything on stack",
+   "Objects on stack, locals on heap"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Garbage collection reclaims objects that are?",
+  "a": "Unreachable from GC roots",
+  "w": [
+   "Not used recently",
+   "Older than a threshold",
+   "Larger than some configured size"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Default GC in Java 9 and later (server-class)?",
+  "a": "G1",
+  "w": [
+   "Serial",
+   "CMS",
+   "Parallel"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Generational GC hypothesis?",
+  "a": "Most objects die young",
+  "w": [
+   "Old objects die first",
+   "All objects live equally long",
+   "Large objects die young"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "A final reference variable means?",
+  "a": "It cannot be reassigned",
+  "w": [
+   "The object is immutable",
+   "The object is on the stack",
+   "The class cannot be extended"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "A final method cannot be?",
+  "a": "Overridden",
+  "w": [
+   "Overloaded",
+   "Called statically",
+   "Inherited"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Java class inheritance rule?",
+  "a": "Extend one class, implement many interfaces",
+  "w": [
+   "Extend many classes, implement one interface",
+   "Extend many classes",
+   "Implement only one interface"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Since which Java version can interfaces have default methods?",
+  "a": "Java 8",
+  "w": [
+   "Java 5",
+   "Java 7",
+   "Java 11"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Abstract class advantage over an interface?",
+  "a": "Can hold instance state and constructors",
+  "w": [
+   "Allows multiple inheritance of state",
+   "Can be instantiated",
+   "Has no abstract methods"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Generics type erasure means?",
+  "a": "Type params are removed at compile time",
+  "w": [
+   "Types are kept at runtime",
+   "Generics are slower at runtime due to casts",
+   "Only primitives are erased"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Which is illegal in Java?",
+  "a": "new T[10] with type parameter T",
+  "w": [
+   "List<String>",
+   "Map<String, List<Integer>>",
+   "Comparator<? super Integer> param"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Is List<String> a subtype of List<Object>?",
+  "a": "No",
+  "w": [
+   "Yes",
+   "Yes, if read-only",
+   "Only before Java 8"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Arrays.sort(int[]) uses?",
+  "a": "Dual-pivot quicksort",
+  "w": [
+   "TimSort",
+   "Merge sort with a temp buffer",
+   "Heap sort"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Throws when you remove from an ArrayList inside for-each?",
+  "a": "ConcurrentModificationException",
+  "w": [
+   "IndexOutOfBoundsException",
+   "NoSuchElementException",
+   "IndexOutOfBoundsException at the end"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "volatile guarantees?",
+  "a": "Visibility, not atomicity",
+  "w": [
+   "Atomic increments",
+   "Mutual exclusion",
+   "Ordering of all variables"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Java passes arguments by?",
+  "a": "Value (references are copied)",
+  "w": [
+   "Reference",
+   "Reference for objects, value for primitives",
+   "Name"
+  ]
+ },
+ {
+  "t": "java",
+  "q": "Records became a standard feature in?",
+  "a": "Java 16",
+  "w": [
+   "Java 8",
+   "Java 11",
+   "Java 21"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "list.append amortised time?",
+  "a": "O(1)",
+  "w": [
+   "O(n)",
+   "O(log n)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "list.insert(0, x) time?",
+  "a": "O(n)",
+  "w": [
+   "O(1)",
+   "O(log n)",
+   "O(1) amortised"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "`x in my_list` time?",
+  "a": "O(n)",
+  "w": [
+   "O(1)",
+   "O(log n)",
+   "O(log n) if sorted, automatically"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "`x in my_set` average time?",
+  "a": "O(1)",
+  "w": [
+   "O(n)",
+   "O(log n)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "Which can be a dict key?",
+  "a": "A tuple of ints",
+  "w": [
+   "A list of strings",
+   "A set",
+   "A dict"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "`def f(x=[])`: what is the pitfall?",
+  "a": "The default list is shared across calls",
+  "w": [
+   "It raises SyntaxError at definition time",
+   "The list is copied per call",
+   "x is read-only"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "`a=[1]; b=a; b.append(2)`: a is?",
+  "a": "[1, 2]",
+  "w": [
+   "[1]",
+   "[2]",
+   "Error: b is a copy"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "deque.popleft() vs list.pop(0)?",
+  "a": "O(1) vs O(n)",
+  "w": [
+   "O(n) vs O(1)",
+   "Both O(1)",
+   "Both O(n)"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "heapq in Python is a?",
+  "a": "Min-heap",
+  "w": [
+   "Max-heap",
+   "Sorted list",
+   "Balanced BST"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "Simple max-heap trick with heapq?",
+  "a": "Push negated values",
+  "w": [
+   "Call heapq.maxify",
+   "Reverse the list after",
+   "Use reverse=True in heappush"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "heapq.heapify(list) time?",
+  "a": "O(n)",
+  "w": [
+   "O(n log n)",
+   "O(log n)",
+   "O(1)"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "A generator function uses what keyword?",
+  "a": "yield",
+  "w": [
+   "return",
+   "emit",
+   "lazy"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "Why use a generator over a list?",
+  "a": "Lazy values, low memory",
+  "w": [
+   "Faster random access",
+   "It is automatically sortable too",
+   "It is thread-safe"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "The CPython GIL means?",
+  "a": "One thread runs bytecode at a time",
+  "w": [
+   "Only one process may run",
+   "Threads cannot be created at all",
+   "Lists are immutable"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "To speed up CPU-bound Python (classic CPython build)?",
+  "a": "multiprocessing",
+  "w": [
+   "More threads",
+   "asyncio",
+   "A bigger thread pool"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "`is` vs `==` in Python?",
+  "a": "Identity vs value equality",
+  "w": [
+   "Value equality vs identity",
+   "They are identical",
+   "Type vs value"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "Dict ordering guarantee?",
+  "a": "Insertion order (guaranteed since 3.7)",
+  "w": [
+   "Sorted by key then insertion order",
+   "Random",
+   "Hash order"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "`lst[::-1]` does what?",
+  "a": "Returns a reversed copy, O(n)",
+  "w": [
+   "Reverses the list in place, O(1)",
+   "Reverses in O(1)",
+   "Raises an error"
+  ]
+ },
+ {
+  "t": "python",
+  "q": "Is sorted() stable?",
+  "a": "Yes, it uses Timsort",
+  "w": [
+   "No",
+   "Only for ints and strings",
+   "Only with key="
+  ]
+ },
+ {
+  "t": "python",
+  "q": "Python int overflow?",
+  "a": "No, ints are arbitrary precision",
+  "w": [
+   "Wraps around at 2^31 like C int",
+   "Wraps at 2^63",
+   "Raises OverflowError at 2^63"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "A C++ reference differs from a pointer how?",
+  "a": "Cannot be null or reseated",
+  "w": [
+   "Can be reseated to another object",
+   "Can be null",
+   "Needs delete"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "RAII means?",
+  "a": "Resource lifetime tied to object lifetime",
+  "w": [
+   "Reference-counted allocation of heap memory",
+   "Run-time array initialisation",
+   "Read-after-invalidation"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "std::unique_ptr ownership?",
+  "a": "Sole owner, not copyable",
+  "w": [
+   "Shared ownership by counting",
+   "Non-owning",
+   "Copyable and shared"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "std::shared_ptr tracks ownership by?",
+  "a": "Reference counting",
+  "w": [
+   "Garbage collection",
+   "Single owner",
+   "Arena allocation"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "std::weak_ptr is mainly for?",
+  "a": "Breaking shared_ptr cycles",
+  "w": [
+   "Faster allocation than make_shared",
+   "Sole ownership",
+   "Thread locking"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "std::vector push_back is, amortised?",
+  "a": "O(1)",
+  "w": [
+   "O(n)",
+   "O(log n)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "vector::reserve(n) helps by?",
+  "a": "Avoiding reallocations during pushes",
+  "w": [
+   "Shrinking capacity",
+   "Setting size to n and zero-filling",
+   "Making it sorted"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "vector reallocation does what to iterators?",
+  "a": "Invalidates them",
+  "w": [
+   "Keeps them valid",
+   "Moves them to the new buffer",
+   "Resets them to begin()"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "Move vs copy semantics?",
+  "a": "Resources transferred; source valid but unspecified",
+  "w": [
+   "Move duplicates the data and keeps both",
+   "Move frees the source",
+   "Copy is always cheaper"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "std::move actually does?",
+  "a": "Casts to an rvalue reference",
+  "w": [
+   "Moves the data to a new address",
+   "Copies the object",
+   "Deletes the source"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "A virtual function call is resolved?",
+  "a": "At runtime via vtable",
+  "w": [
+   "At compile time",
+   "At link time",
+   "At load time via name lookup"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "Why make a base destructor virtual?",
+  "a": "Safe delete through a base pointer",
+  "w": [
+   "Faster destruction of derived objects",
+   "To forbid inheritance",
+   "To allow overloading"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "A pure virtual function is declared with?",
+  "a": "= 0",
+  "w": [
+   "= delete",
+   "= default",
+   "virtual final"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "A const member function promises to?",
+  "a": "Not modify the object's state",
+  "w": [
+   "Return a constant reference only",
+   "Run at compile time",
+   "Be inline"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "`const int* p` vs `int* const p`?",
+  "a": "Pointee const vs pointer const",
+  "w": [
+   "Pointer const vs pointee const",
+   "Identical",
+   "Both pointee const"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "Rule of five covers?",
+  "a": "Dtor, copy ctor/assign, move ctor/assign",
+  "w": [
+   "Five constructors for five arg counts",
+   "Five virtual functions",
+   "Five template args"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "new vs malloc?",
+  "a": "new calls constructors",
+  "w": [
+   "malloc calls constructors",
+   "new returns void*",
+   "They are identical"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "A dangling pointer is one that?",
+  "a": "Points to freed or out-of-scope memory",
+  "w": [
+   "Is null",
+   "Is const",
+   "Points to heap memory that is still live"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "std::map vs std::unordered_map?",
+  "a": "Tree O(log n) vs hash O(1) average",
+  "w": [
+   "Hash O(1) vs tree O(log n)",
+   "Both are hash tables",
+   "Both are tree-based with O(1) worst case"
+  ]
+ },
+ {
+  "t": "c++",
+  "q": "Object slicing happens when?",
+  "a": "A derived object is copied into a base object",
+  "w": [
+   "A vector is split",
+   "A string is sliced with substr in the middle",
+   "A pointer is cast to a base class type"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Process vs thread?",
+  "a": "Threads share an address space",
+  "w": [
+   "Processes share memory by default",
+   "Threads have separate heaps",
+   "Processes are lighter than threads"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Which is NOT a Coffman deadlock condition?",
+  "a": "Preemption",
+  "w": [
+   "Mutual exclusion",
+   "Hold and wait",
+   "Circular wait"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Break deadlock by global lock ordering removes?",
+  "a": "Circular wait",
+  "w": [
+   "Mutual exclusion",
+   "Hold and wait",
+   "No preemption"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Virtual memory maps virtual to physical addresses with?",
+  "a": "Page tables",
+  "w": [
+   "Hash buckets",
+   "Inodes",
+   "Stack frames"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "A page fault happens when?",
+  "a": "The page is not in physical memory",
+  "w": [
+   "The CPU overheats and throttles itself",
+   "A stack overflows",
+   "A syscall is denied"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "The TLB is?",
+  "a": "Cache of page table entries",
+  "w": [
+   "Disk cache",
+   "Thread-local buffer of stack frames",
+   "Network buffer"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Context switch cost includes?",
+  "a": "Saving registers and losing cache warmth",
+  "w": [
+   "Rebooting the process",
+   "Copying all heap memory to disk",
+   "Recompiling code"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Thrashing means?",
+  "a": "Constant paging, little real work",
+  "w": [
+   "Too many cache hits in a row",
+   "CPU idle at zero load",
+   "Threads exiting"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Mutex vs semaphore?",
+  "a": "Mutex has an owner; semaphore counts permits",
+  "w": [
+   "Semaphore has an owner thread; mutex does not",
+   "They are identical",
+   "Mutex counts permits"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "A race condition is?",
+  "a": "Outcome depends on unsynchronised timing",
+  "w": [
+   "A faster algorithm using more threads",
+   "A deadlock",
+   "A scheduling policy"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Each thread has its own?",
+  "a": "Stack",
+  "w": [
+   "Heap",
+   "Global variables",
+   "Code segment"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "fork() in Unix does what?",
+  "a": "Creates a child process copy",
+  "w": [
+   "Creates a thread in the same process",
+   "Kills a process",
+   "Loads a new binary"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Starvation means?",
+  "a": "A process never gets resources",
+  "w": [
+   "All processes deadlock",
+   "The CPU is overloaded with processes",
+   "Memory is full"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "LRU page replacement evicts?",
+  "a": "The least recently used page",
+  "w": [
+   "The oldest page loaded into memory",
+   "The largest page",
+   "A random page"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "TCP vs UDP?",
+  "a": "TCP is reliable and ordered; UDP is not",
+  "w": [
+   "UDP is reliable and ordered; TCP is not",
+   "TCP is connectionless",
+   "UDP guarantees order"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "TCP three-way handshake?",
+  "a": "SYN, SYN-ACK, ACK",
+  "w": [
+   "SYN, ACK, FIN",
+   "ACK, SYN, ACK",
+   "HELLO, KEY, FINISH, DONE"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "DNS does what?",
+  "a": "Maps names to IP addresses",
+  "w": [
+   "Encrypts traffic",
+   "Routes packets",
+   "Assigns MAC addresses to hosts"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "A DNS CNAME record?",
+  "a": "Aliases one name to another",
+  "w": [
+   "Maps a name to IPv4",
+   "Points to a mail server host",
+   "Holds a TXT policy"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "HTTP 404 means?",
+  "a": "Not found",
+  "w": [
+   "Forbidden",
+   "Server error",
+   "Moved permanently"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "HTTP 401 vs 403?",
+  "a": "Unauthenticated vs not permitted",
+  "w": [
+   "Not permitted vs unauthenticated",
+   "Both server errors",
+   "Redirect vs gone"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "HTTP 301 means?",
+  "a": "Moved permanently",
+  "w": [
+   "Created",
+   "Bad request",
+   "Temporary redirect"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "HTTP 429 means?",
+  "a": "Too many requests",
+  "w": [
+   "Gateway timed out upstream",
+   "Teapot",
+   "Conflict"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "HTTP 503 means?",
+  "a": "Service unavailable",
+  "w": [
+   "Bad gateway",
+   "Not implemented",
+   "Internal server error"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "HTTP 201 means?",
+  "a": "Created",
+  "w": [
+   "Accepted but ignored",
+   "No content",
+   "OK"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "TLS provides?",
+  "a": "Encryption, integrity, authentication",
+  "w": [
+   "Compression and caching of HTTP responses",
+   "Load balancing",
+   "Name resolution"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "TLS typically uses asymmetric crypto to?",
+  "a": "Agree a symmetric session key",
+  "w": [
+   "Encrypt all the bulk data directly",
+   "Compress headers",
+   "Sign every packet"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "HTTP/3 runs over?",
+  "a": "QUIC on UDP",
+  "w": [
+   "TCP",
+   "SCTP over IP",
+   "ICMP"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Default HTTPS port?",
+  "a": "443",
+  "w": [
+   "80",
+   "8080",
+   "22"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Which HTTP method is idempotent?",
+  "a": "PUT",
+  "w": [
+   "POST",
+   "PATCH always",
+   "CONNECT"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "A database index mostly speeds up?",
+  "a": "Reads, at a cost to writes",
+  "w": [
+   "Writes",
+   "Both reads and writes equally",
+   "Backups"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "ACID stands for?",
+  "a": "Atomicity, Consistency, Isolation, Durability",
+  "w": [
+   "Availability, Consistency, Isolation, Delay",
+   "Atomicity, Concurrency, Integrity, Durability",
+   "Access, Control, Integrity, Data"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Dirty read means reading?",
+  "a": "Uncommitted data from another transaction",
+  "w": [
+   "Corrupted disk blocks after a crash",
+   "Stale data returned from a cache",
+   "A row deleted by a committed transaction"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "A phantom read is?",
+  "a": "New rows appearing in a repeated range query",
+  "w": [
+   "Reading a deleted row",
+   "Reading uncommitted data from another transaction",
+   "A torn page read"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Strongest standard isolation level?",
+  "a": "Serializable",
+  "w": [
+   "Read committed",
+   "Repeatable read",
+   "Read uncommitted"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "3NF aims to?",
+  "a": "Remove transitive dependencies",
+  "w": [
+   "Add redundancy to speed up reads",
+   "Remove all foreign keys",
+   "Merge all tables"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "A foreign key does what?",
+  "a": "References a key in another table",
+  "w": [
+   "Uniquely identifies its own row in a table",
+   "Encrypts data",
+   "Orders rows"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "A common reason to pick NoSQL?",
+  "a": "Flexible schema or horizontal scale",
+  "w": [
+   "Stronger ACID everywhere",
+   "Multi-table joins are always faster",
+   "SQL is not supported by anything"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Write-ahead log (WAL) provides?",
+  "a": "Durability and crash recovery",
+  "w": [
+   "Faster reads",
+   "Schema evolution",
+   "Query planning and join ordering"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Write-through cache?",
+  "a": "Writes go to cache and store together",
+  "w": [
+   "Writes only to the store, cache filled later",
+   "Writes bypass the cache",
+   "Writes only to cache"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Write-back cache risk?",
+  "a": "Data loss if cache dies before flush",
+  "w": [
+   "Slower writes than write-through",
+   "Always stale reads from the replica",
+   "No eviction"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "LRU cache eviction removes?",
+  "a": "Least recently used entry",
+  "w": [
+   "Most recently used entry in the cache",
+   "Smallest entry",
+   "Random entry"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Round-robin load balancing?",
+  "a": "Cycles through servers in order",
+  "w": [
+   "Picks the fastest server",
+   "Picks the least loaded server each time",
+   "Hashes the client IP"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "CAP theorem under a partition forces a choice between?",
+  "a": "Consistency and availability",
+  "w": [
+   "Latency and cost of the network",
+   "Speed and security",
+   "Durability and isolation"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Sharding means?",
+  "a": "Splitting data across nodes by key",
+  "w": [
+   "Copying all data to extra replicas",
+   "Compressing tables",
+   "Caching in memory"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Consistent hashing helps by?",
+  "a": "Few keys move when nodes change",
+  "w": [
+   "Sorting keys",
+   "Encrypting keys",
+   "Removing all hash collisions entirely"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "An idempotent operation?",
+  "a": "Repeating it has the same effect as once",
+  "w": [
+   "Never fails even under network errors",
+   "Runs only once",
+   "Runs in constant time"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "A CDN reduces latency by?",
+  "a": "Serving content from edge locations",
+  "w": [
+   "Compressing the database before queries",
+   "Adding replicas of the primary DB",
+   "Using UDP"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "Token bucket is used for?",
+  "a": "Rate limiting",
+  "w": [
+   "Load balancing",
+   "Sharding",
+   "Leader election"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "SLO vs SLA?",
+  "a": "Internal target vs contractual promise",
+  "w": [
+   "Contract vs internal target",
+   "Both identical",
+   "Latency of reads vs throughput of writes"
+  ]
+ },
+ {
+  "t": "systems",
+  "q": "p99 latency means?",
+  "a": "99% of requests were at or below it",
+  "w": [
+   "Average latency of the slowest 1% of requests",
+   "99% of requests are slower",
+   "Maximum latency"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "`for i in 0..n` doing O(1) work: time?",
+  "a": "O(n)",
+  "w": [
+   "O(1)",
+   "O(log n)",
+   "O(n^2)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Two nested loops, both 0..n?",
+  "a": "O(n^2)",
+  "w": [
+   "O(n)",
+   "O(2n)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "`for (i=1; i<n; i*=2)`?",
+  "a": "O(log n)",
+  "w": [
+   "O(n)",
+   "O(sqrt n)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "`for i<n: for j<i`?",
+  "a": "O(n^2)",
+  "w": [
+   "O(n)",
+   "O(n log n)",
+   "O(n^3)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "A loop over n, then a separate loop over n?",
+  "a": "O(n)",
+  "w": [
+   "O(n^2)",
+   "O(n log n)",
+   "O(2^n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Three nested loops each 0..n?",
+  "a": "O(n^3)",
+  "w": [
+   "O(n^2)",
+   "O(3n)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Outer loop n, inner `j*=2` up to n?",
+  "a": "O(n log n)",
+  "w": [
+   "O(n^2 log n)",
+   "O(n)",
+   "O(log n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "`while (n > 0) n /= 2;`?",
+  "a": "O(log n)",
+  "w": [
+   "O(n)",
+   "O(1)",
+   "O(sqrt n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "f(n) = f(n-1) + O(1)?",
+  "a": "O(n)",
+  "w": [
+   "O(log n)",
+   "O(2^n)",
+   "O(n^2)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "f(n) = 2 f(n-1) + O(1)?",
+  "a": "O(2^n)",
+  "w": [
+   "O(n)",
+   "O(n^2)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Recursive binary search?",
+  "a": "O(log n)",
+  "w": [
+   "O(n)",
+   "O(1)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Sort an array, then scan it once?",
+  "a": "O(n log n)",
+  "w": [
+   "O(n log^2 n)",
+   "O(n^2)",
+   "O(log n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Outer loop n, inner loop fixed 5 iterations?",
+  "a": "O(n)",
+  "w": [
+   "O(n^2)",
+   "O(5^n)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "`for (i=1; i*i<=n; i++)`?",
+  "a": "O(sqrt n)",
+  "w": [
+   "O(n)",
+   "O(log n)",
+   "O(n / log n) iterations"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Insert n items into a HashMap (average)?",
+  "a": "O(n)",
+  "w": [
+   "O(n log n)",
+   "O(n^2)",
+   "O(log n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Insert n items into a TreeMap?",
+  "a": "O(n log n)",
+  "w": [
+   "O(n)",
+   "O(n log^2 n)",
+   "O(log n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Java: build a string of n chars with += per char?",
+  "a": "O(n^2)",
+  "w": [
+   "O(n)",
+   "O(n log n)",
+   "O(1)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Generate all subsets of an n-element set?",
+  "a": "O(n * 2^n)",
+  "w": [
+   "O(n^2)",
+   "O(2^n * n^2)",
+   "O(n!)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Generate all permutations of n items?",
+  "a": "O(n * n!)",
+  "w": [
+   "O(2^n)",
+   "O(n^2)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Merge sorted arrays of sizes m and n?",
+  "a": "O(m + n)",
+  "w": [
+   "O(m * n)",
+   "O(log(m + n))",
+   "O(max(m, n) log n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "`for i in 1..n: for (j=i; j<=n; j+=i)`?",
+  "a": "O(n log n)",
+  "w": [
+   "O(n^2)",
+   "O(n)",
+   "O(n sqrt n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "`list.add(0, x)` on an ArrayList, n times?",
+  "a": "O(n^2)",
+  "w": [
+   "O(n)",
+   "O(n log n)",
+   "O(1)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Build a heap from n items (heapify)?",
+  "a": "O(n)",
+  "w": [
+   "O(n log n)",
+   "O(log n)",
+   "O(n^2)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Push n items one by one onto a heap?",
+  "a": "O(n log n)",
+  "w": [
+   "O(n)",
+   "O(log n)",
+   "O(n^2 log n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "DFS on an r x c grid?",
+  "a": "O(r * c)",
+  "w": [
+   "O(r + c)",
+   "O((r * c)^2)",
+   "O(r * c * log(r * c))"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Recursive DFS space on a path-shaped tree of n nodes?",
+  "a": "O(n)",
+  "w": [
+   "O(log n)",
+   "O(1)",
+   "O(n^2)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Recursion stack of DFS on a balanced binary tree?",
+  "a": "O(log n)",
+  "w": [
+   "O(n)",
+   "O(1)",
+   "O(n log n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Space of an n x n matrix?",
+  "a": "O(n^2)",
+  "w": [
+   "O(n)",
+   "O(2n)",
+   "O(log n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Iterative Fibonacci using two variables, space?",
+  "a": "O(1)",
+  "w": [
+   "O(n)",
+   "O(log n)",
+   "O(n^2)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Which grows faster?",
+  "a": "n!",
+  "w": [
+   "2^n",
+   "n^3",
+   "n log n"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Which is asymptotically larger?",
+  "a": "n^2",
+  "w": [
+   "n log n",
+   "n",
+   "sqrt n * n"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Is O(2n) the same class as O(n)?",
+  "a": "Yes, constants drop",
+  "w": [
+   "No, it is twice as slow",
+   "Only for n > 2",
+   "Only in the average case"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "O(n + n^2) simplifies to?",
+  "a": "O(n^2)",
+  "w": [
+   "O(n)",
+   "O(n^3)",
+   "O(2n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Check duplicates with pairwise comparison?",
+  "a": "O(n^2)",
+  "w": [
+   "O(n)",
+   "O(n log n)",
+   "O(n!)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Check duplicates with a HashSet?",
+  "a": "O(n) time, O(n) space",
+  "w": [
+   "O(n log n) time, O(1) space",
+   "O(n^2) time",
+   "O(1) time"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Sort n strings of length L each by comparison?",
+  "a": "O(L * n log n)",
+  "w": [
+   "O(n log n)",
+   "O(n^2 * L * log n)",
+   "O(n + L)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "n binary searches on a sorted array of n?",
+  "a": "O(n log n)",
+  "w": [
+   "O(n)",
+   "O(log n)",
+   "O(n^2 log n)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "Naive multiplication of two n x n matrices?",
+  "a": "O(n^3)",
+  "w": [
+   "O(n^2)",
+   "O(n log n)",
+   "O(n^4)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "T(n) = 2T(n/2) + O(1)?",
+  "a": "O(n)",
+  "w": [
+   "O(log n)",
+   "O(n log n)",
+   "O(n^2)"
+  ]
+ },
+ {
+  "t": "complexity",
+  "q": "`n &= n - 1` loop counting bits, cost?",
+  "a": "O(set bits)",
+  "w": [
+   "O(n)",
+   "O(log n) always",
+   "O(log^2 n)"
+  ]
+ }
+]

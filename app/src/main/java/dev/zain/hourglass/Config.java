@@ -1,0 +1,194 @@
+package dev.zain.hourglass;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import java.util.Calendar;
+import java.util.HashSet;
+import java.util.Set;
+
+/** Limits, downtime and override state, all in one SharedPreferences file. */
+final class Config {
+    static final String IG = "com.instagram.android", YT = "com.google.android.youtube";
+
+    /** An override unlocks this long after it's requested... */
+    static final long OVERRIDE_DELAY_MS = 6 * 3600_000L;
+    /** ...stays claimable for a day after that... */
+    static final long OVERRIDE_EXPIRY_MS = 24 * 3600_000L;
+    /** ...and, like a quiz, buys this much time. */
+    static final long GRANT_MS = 30 * 60_000L;
+    static final int QUIZ_CARDS = 5;
+    static final int QUIZ_PER_APP_PER_DAY = 2;
+
+    static final int[] LIMIT_CHOICES = {0, 5, 10, 15, 20, 30, 45, 60, 90, 120};
+
+    private static SharedPreferences p(Context c) {
+        return c.getSharedPreferences("config", Context.MODE_PRIVATE);
+    }
+
+    static void seedDefaults(Context c) {
+        SharedPreferences p = p(c);
+        if (p.getBoolean("seeded", false)) return;
+        Set<String> distracting = new HashSet<>(GateService.TIKTOK);
+        distracting.add(IG);
+        distracting.add(YT);
+        p.edit()
+                .putInt("limit_" + IG, 30)
+                .putInt("limit_" + YT, 15)
+                .putStringSet("distracting", distracting)
+                .putBoolean("downtime_on", true)
+                .putInt("downtime_start", 60)
+                .putInt("downtime_end", 600)
+                .putBoolean("block_reels", true)
+                .putBoolean("seeded", true)
+                .apply();
+    }
+
+    // limits (minutes, 0 = none)
+    static int limit(Context c, String pkg) {
+        return p(c).getInt("limit_" + pkg, 0);
+    }
+
+    static void setLimit(Context c, String pkg, int min) {
+        p(c).edit().putInt("limit_" + pkg, min).apply();
+    }
+
+    static int categoryLimit(Context c, String cat) {
+        return p(c).getInt("catlimit_" + cat, 0);
+    }
+
+    static void setCategoryLimit(Context c, String cat, int min) {
+        p(c).edit().putInt("catlimit_" + cat, min).apply();
+    }
+
+    static Set<String> limitedApps(Context c) {
+        Set<String> out = new HashSet<>();
+        for (var e : p(c).getAll().entrySet()) {
+            if (e.getKey().startsWith("limit_") && e.getValue() instanceof Integer i && i > 0) out.add(e.getKey().substring(6));
+        }
+        return out;
+    }
+
+    static Set<String> limitedCategories(Context c) {
+        Set<String> out = new HashSet<>();
+        for (var e : p(c).getAll().entrySet()) {
+            if (e.getKey().startsWith("catlimit_") && e.getValue() instanceof Integer i && i > 0) out.add(e.getKey().substring(9));
+        }
+        return out;
+    }
+
+    // downtime
+    static Set<String> distracting(Context c) {
+        return new HashSet<>(p(c).getStringSet("distracting", Set.of()));
+    }
+
+    static void setDistracting(Context c, String pkg, boolean on) {
+        Set<String> s = distracting(c);
+        if (on) s.add(pkg); else s.remove(pkg);
+        p(c).edit().putStringSet("distracting", s).apply();
+    }
+
+    static boolean downtimeOn(Context c) {
+        return p(c).getBoolean("downtime_on", false);
+    }
+
+    static void setDowntimeOn(Context c, boolean on) {
+        p(c).edit().putBoolean("downtime_on", on).apply();
+    }
+
+    static int downtimeStart(Context c) {
+        return p(c).getInt("downtime_start", 60);
+    }
+
+    static int downtimeEnd(Context c) {
+        return p(c).getInt("downtime_end", 600);
+    }
+
+    static void setDowntime(Context c, int start, int end) {
+        p(c).edit().putInt("downtime_start", start).putInt("downtime_end", end).apply();
+    }
+
+    static boolean inDowntime(Context c) {
+        if (!downtimeOn(c)) return false;
+        Calendar now = Calendar.getInstance();
+        int m = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        int s = downtimeStart(c), e = downtimeEnd(c);
+        return s <= e ? m >= s && m < e : m >= s || m < e;
+    }
+
+    // toggles
+    static boolean blockReels(Context c) {
+        return p(c).getBoolean("block_reels", true);
+    }
+
+    static void setBlockReels(Context c, boolean on) {
+        p(c).edit().putBoolean("block_reels", on).apply();
+    }
+
+    static boolean allowNotifications(Context c) {
+        return p(c).getBoolean("allow_notifications", false);
+    }
+
+    static void setAllowNotifications(Context c, boolean on) {
+        p(c).edit().putBoolean("allow_notifications", on).apply();
+    }
+
+    // overrides and quiz grants
+    enum Override { NONE, PENDING, READY }
+
+    /** Wall-clock time until which pkg is let through regardless of limits and downtime. */
+    static long grantedUntil(Context c, String pkg) {
+        return p(c).getLong("until_" + pkg, 0);
+    }
+
+    static boolean granted(Context c, String pkg) {
+        return System.currentTimeMillis() < grantedUntil(c, pkg);
+    }
+
+    static void grant(Context c, String pkg) {
+        p(c).edit().putLong("until_" + pkg, System.currentTimeMillis() + GRANT_MS).apply();
+    }
+
+    static long requestedAt(Context c, String pkg) {
+        return p(c).getLong("req_" + pkg, 0);
+    }
+
+    static Override override(Context c, String pkg) {
+        long req = requestedAt(c, pkg), now = System.currentTimeMillis();
+        if (req == 0) return Override.NONE;
+        if (now < req + OVERRIDE_DELAY_MS) return Override.PENDING;
+        if (now < req + OVERRIDE_DELAY_MS + OVERRIDE_EXPIRY_MS) return Override.READY;
+        p(c).edit().remove("req_" + pkg).apply();
+        return Override.NONE;
+    }
+
+    static void requestOverride(Context c, String pkg) {
+        p(c).edit().putLong("req_" + pkg, System.currentTimeMillis()).apply();
+    }
+
+    static void cancelOverride(Context c, String pkg) {
+        p(c).edit().remove("req_" + pkg).apply();
+    }
+
+    static void useOverride(Context c, String pkg) {
+        p(c).edit().remove("req_" + pkg).apply();
+        grant(c, pkg);
+    }
+
+    static Set<String> overridePackages(Context c) {
+        Set<String> out = new HashSet<>();
+        for (String k : p(c).getAll().keySet()) if (k.startsWith("req_")) out.add(k.substring(4));
+        return out;
+    }
+
+    static int quizzesToday(Context c, String pkg) {
+        return p(c).getInt("quiz_" + pkg + "_" + Usage.iso(System.currentTimeMillis()), 0);
+    }
+
+    static void countQuiz(Context c, String pkg) {
+        String k = "quiz_" + pkg + "_" + Usage.iso(System.currentTimeMillis());
+        p(c).edit().putInt(k, p(c).getInt(k, 0) + 1).apply();
+    }
+
+    private Config() {}
+}

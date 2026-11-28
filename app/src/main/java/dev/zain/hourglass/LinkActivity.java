@@ -1,4 +1,4 @@
-package dev.zain.linkgate;
+package dev.zain.hourglass;
 
 import android.app.Activity;
 import android.content.Intent;
