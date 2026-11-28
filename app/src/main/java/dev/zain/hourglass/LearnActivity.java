@@ -20,7 +20,8 @@ import java.util.concurrent.Executors;
  */
 public class LearnActivity extends Activity {
     private Ui ui;
-    private LinearLayout col;
+    private LinearLayout col; // whichever box is being built
+    private LinearLayout pageCol, top, helmBox, mid, readBox;
     private String pkg, kind, reason;
     private boolean animate;
     private MatrixRain rain;
@@ -31,13 +32,13 @@ public class LearnActivity extends Activity {
         ui = new Ui(this);
         Config.seedDefaults(this);
         if (!Config.setupDone(this)) { startActivity(new Intent(this, SetupActivity.class)); finish(); return; }
-        col = ui.column();
+        pageCol = ui.column();
         // a faint red rain behind the page, shown only while something is blocked
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.setBackgroundColor(Ui.BG);
         rain = new MatrixRain(this);
         root.addView(rain, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        android.widget.ScrollView page = ui.page(col);
+        android.widget.ScrollView page = ui.page(pageCol);
         page.setBackgroundColor(0);
         root.addView(page, new android.widget.FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
@@ -66,23 +67,35 @@ public class LearnActivity extends Activity {
         if ("morning".equals(kind) && !Config.morningActive(this)) { pkg = null; kind = null; }
         if (pkg != null && Config.granted(this, pkg)) { pkg = null; kind = null; } // quiz or override bought time since
         if ("focus".equals(kind) && (Helm.cached() == null || Helm.cached().focus() == null)) { pkg = null; kind = null; }
-        render(Helm.cached(), null, -1);
-        String p = pkg;
+        long used = pkg == null ? -1 : Usage.compute(this, Config.windowStart(System.currentTimeMillis()), System.currentTimeMillis()).of(pkg);
+        render(Helm.cached(), null, used, true);
         Executors.newSingleThreadExecutor().execute(() -> {
             Helm.Status h = Helm.fetch(this);
             List<Notes.Note> notes = Notes.list(this);
-            long used = p == null ? -1 : Usage.compute(this, Config.windowStart(System.currentTimeMillis()), System.currentTimeMillis()).of(p);
-            runOnUiThread(() -> render(h, notes, used));
+            runOnUiThread(() -> render(h, notes, used, false));
         });
     }
 
-    private void render(Helm.Status helm, List<Notes.Note> notes, long used) {
-        col.removeAllViews();
-        rain.setVisibility(pkg != null && !"morning".equals(kind) ? android.view.View.VISIBLE : android.view.View.GONE);
-        if ("morning".equals(kind)) morning(helm);
-        else if (pkg != null) blocked(used);
-        else header();
-
+    /**
+     * full builds the whole page; the later pass (once helm and notes load) only rebuilds the helm
+     * and reading boxes, so a tap on an earn button isn't lost to the page being rebuilt under it.
+     */
+    private void render(Helm.Status helm, List<Notes.Note> notes, long used, boolean full) {
+        if (full) {
+            pageCol.removeAllViews();
+            top = ui.column(); helmBox = ui.column(); mid = ui.column(); readBox = ui.column();
+            for (LinearLayout box : new LinearLayout[]{top, helmBox, mid, readBox}) pageCol.addView(box, new LinearLayout.LayoutParams(-1, -2));
+            rain.setVisibility(pkg != null && !"morning".equals(kind) ? android.view.View.VISIBLE : android.view.View.GONE);
+        }
+        if (full || "morning".equals(kind)) {
+            top.removeAllViews();
+            col = top;
+            if ("morning".equals(kind)) morning(helm);
+            else if (pkg != null) blocked(used);
+            else header();
+        }
+        helmBox.removeAllViews();
+        col = helmBox;
         if (helm != null && helm.now() != null) {
             ui.section(col, "helm");
             TextView now = ui.text(helm.now().replace(" · ", "\n"), 13, Ui.FG_BRIGHT, false);
@@ -90,6 +103,18 @@ public class LearnActivity extends Activity {
             col.addView(now);
         }
 
+        if (full) flashcards();
+        readBox.removeAllViews();
+        col = readBox;
+        reading(notes);
+        if (full && animate) {
+            animate = false;
+            Ui.stagger(pageCol, ui.dp(10), 20);
+        }
+    }
+
+    private void flashcards() {
+        col = mid;
         ui.section(col, "flashcards");
         TextView play = ui.button("practice cards  ›", Ui.BLUE_BRIGHT);
         play.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("topic", Config.practiceTopic(this))));
@@ -122,13 +147,11 @@ public class LearnActivity extends Activity {
                 + Math.round(100f * p[1] / p[0]) + "% right"), 11, Ui.FG_DIM, false);
         deck.setPadding(0, ui.dp(8), 0, 0);
         col.addView(deck);
+    }
 
-        // no helm notes set up (or none found): no reading section at all
-        boolean readable = Notes.any(this);
-        if (!readable) {
-            if (animate && notes != null) { animate = false; Ui.stagger(col, ui.dp(10), 20); }
-            return;
-        }
+    private void reading(List<Notes.Note> notes) {
+        // no notes set up (or none found): no reading section at all
+        if (!Notes.any(this)) return;
         TextView right = ui.section(col, "read");
         boolean earning = pkg != null && "refresh".equals(kind);
         if (earning) {
@@ -149,10 +172,6 @@ public class LearnActivity extends Activity {
                 r.setOnClickListener(v -> startActivity(new Intent(this, ReaderActivity.class).putExtra("path", n.path()).putExtra("pkg", readFor)));
                 col.addView(r);
             }
-        }
-        if (notes != null && animate) {
-            animate = false;
-            Ui.stagger(col, ui.dp(10), 20);
         }
     }
 

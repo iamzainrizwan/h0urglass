@@ -28,6 +28,8 @@ public class QuizActivity extends Activity {
     private LinearLayout col;
     private String pkg;
     private int right, asked, streak;
+    private TextView scoreView;
+    private LinearLayout segView;
     private boolean answered, justScored, refresh, steep;
     /** Page mode: questions made from this note after reading it (Config.PAGE_QUESTIONS right pays the window). */
     private String page;
@@ -111,7 +113,9 @@ public class QuizActivity extends Activity {
                 14, Ui.PURPLE_BRIGHT, true);
         head.addView(score);
         col.addView(head);
-        if (!practice) col.addView(segments());
+        scoreView = score;
+        segView = practice ? null : segments();
+        if (segView != null) col.addView(segView);
 
         LinearLayout body = ui.column();
         TextView topic = ui.text(card.topic(), 11, Ui.RED_BRIGHT, false);
@@ -143,11 +147,6 @@ public class QuizActivity extends Activity {
         col.addView(body);
 
         Ui.stagger(body, ui.dp(10), 45);
-        if (justScored) {
-            score.setScaleX(1.4f);
-            score.setScaleY(1.4f);
-            score.animate().scaleX(1).scaleY(1).setDuration(350).setInterpolator(new OvershootInterpolator(2)).start();
-        }
     }
 
     /** A photo card: the front, then "show answer" reveals the back, then you mark it yourself. */
@@ -287,6 +286,18 @@ public class QuizActivity extends Activity {
             streak = ok ? streak + 1 : 0;
             Config.countPractice(this, ok);
         }
+        // the score and bar move as soon as the answer lands, not on the next card
+        if (scoreView != null) scoreView.setText(segView == null ? (streak > 0 ? streak + " in a row" : "") : right + " / " + target());
+        if (segView != null) {
+            int at = col.indexOfChild(segView);
+            if (at >= 0) { col.removeViewAt(at); segView = segments(); col.addView(segView, at); }
+        }
+        if (ok && scoreView != null) {
+            scoreView.setScaleX(1.4f);
+            scoreView.setScaleY(1.4f);
+            scoreView.animate().scaleX(1).scaleY(1).setDuration(350).setInterpolator(new OvershootInterpolator(2)).start();
+        }
+        justScored = false;
         if ((pkg != null || morning) && right >= target()) {
             if (morning) {
                 Config.morningDone(this, right + "/" + asked + " cards");

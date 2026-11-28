@@ -162,7 +162,9 @@ public class SetupActivity extends Activity {
     private void permissions() {
         title("permissions", "two switches in android settings");
         boolean acc = GateService.instance != null, usage = Usage.hasAccess(this);
-        perm("accessibility", "sees which app is open, to enforce limits. on android 13+, if the switch is greyed out: app info → ⋮ → allow restricted settings first.",
+        // the restricted-settings hint only applies on android 13+, and only until it's on
+        String restricted = !acc && android.os.Build.VERSION.SDK_INT >= 33 ? " if the switch is greyed out: app info → ⋮ → allow restricted settings first." : "";
+        perm("accessibility", "sees which app is open, to enforce limits." + restricted,
                 acc, () -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
         perm("usage access", "reads how long each app has been open today (android's own screen-time records).",
                 usage, () -> startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
@@ -565,7 +567,7 @@ public class SetupActivity extends Activity {
         toggle("downtime " + Ui.hhmm(Config.downtimeStart(this)) + "–" + Ui.hhmm(Config.downtimeEnd(this)),
                 "apps marked \"blocked in downtime\" stay shut overnight. the times are editable on the main screen.",
                 Config.downtimeOn(this), on -> Config.setDowntimeOn(this, on));
-        toggle("notification taps count as links", "tapping a links-only app's notification opens it for 10 minutes, like a link.",
+        if (!Config.linksOnlyApps(this).isEmpty()) toggle("notification taps count as links", "tapping a links-only app's notification opens it for 10 minutes, like a link.",
                 Config.allowNotifications(this), on -> Config.setAllowNotifications(this, on));
     }
 
