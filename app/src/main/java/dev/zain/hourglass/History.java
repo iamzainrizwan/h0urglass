@@ -45,7 +45,7 @@ final class History {
 
     static int color(String type) {
         return switch (type) {
-            case "link", "quiz", "read" -> Ui.BLUE_BRIGHT;
+            case "link", "quiz", "read", "refresh" -> Ui.BLUE_BRIGHT;
             case "blocked", "reused", "limit", "downtime", "reels" -> Ui.RED_BRIGHT;
             case "kicked" -> Ui.RED;
             case "override", "request" -> Ui.PURPLE_BRIGHT;

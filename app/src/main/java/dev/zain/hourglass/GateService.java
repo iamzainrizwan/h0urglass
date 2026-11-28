@@ -7,11 +7,13 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -23,8 +25,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Watches which app is in front and enforces everything: TikTok links-only
- * sessions, daily app and category limits, downtime, and the Instagram Reels tab.
+ * Watches which app is in front and enforces everything: TikTok links-only sessions,
+ * per-window app and category limits (four 6-hour windows; all but midnight's must be
+ * earned), downtime, and the Instagram Reels tab. Anything blocked lands on the learn screen.
  */
 public class GateService extends AccessibilityService {
     static final Set<String> TIKTOK = Set.of("com.zhiliaoapp.musically", "com.ss.android.ugc.trill");
@@ -33,7 +36,7 @@ public class GateService extends AccessibilityService {
     static final long NOTIF_WINDOW_MS = 2_000L;
     /** How often the app in front is re-checked against its limits. */
     static final long WATCH_MS = 20_000L;
-    /** Warn when this much time is left (largest first). */
+    /** Warn when this much of the window's allowance is left (largest first). */
     static final long[] WARN_AT = {5 * 60_000L, 60_000L};
     static final String SYSTEM_UI = "com.android.systemui";
 
@@ -44,19 +47,21 @@ public class GateService extends AccessibilityService {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
     private final Set<String> imes = new HashSet<>();
-    /** How many WARN_AT thresholds have been announced for each app since it was opened. */
+    /** How many WARN_AT thresholds have been announced per app, per window. */
     private final Map<String, Integer> warned = new HashMap<>();
     private volatile String current;
     private long lastSystemUiAt = -NOTIF_WINDOW_MS;
+    private String lastProbe = "";
+    private long lastReelsAction = -10_000;
 
-    /** kind != null means blocked; otherwise remainingMs/used describe what's left. */
-    private record Verdict(String kind, String reason, long remainingMs, float used, boolean bonus) {}
+    /** kind != null means blocked; otherwise remainingMs/used describe what's left in the window. */
+    private record Verdict(String kind, String reason, long remainingMs, float used) {}
 
     private final Runnable kick = () -> {
         sessionEnd = 0;
         if (current != null && TIKTOK.contains(current)) {
             History.add(this, "kicked", "tiktok · 10 minutes up");
-            sendHome(Ui.HOURGLASS_END, "tiktok · 10 minutes up");
+            toLearn(current, "links", "10 minutes up · tap another link to watch it");
         }
     };
 
@@ -66,6 +71,19 @@ public class GateService extends AccessibilityService {
             String p = current;
             if (p != null) enforce(p, false);
             handler.postDelayed(this, WATCH_MS);
+        }
+    };
+
+    /** Re-check shortly after the last event of a burst, so the final state is always seen. */
+    private final Runnable reelsCheck = this::checkReels;
+
+    /** A playing reel sends no events, so also look every 1.5s while Instagram is in front. */
+    private final Runnable reelsTick = new Runnable() {
+        @Override
+        public void run() {
+            if (!Config.IG.equals(current)) return;
+            checkReels();
+            handler.postDelayed(this, 1500);
         }
     };
 
@@ -115,13 +133,18 @@ public class GateService extends AccessibilityService {
         long now = SystemClock.elapsedRealtime();
         if (pkg.equals(SYSTEM_UI)) { lastSystemUiAt = now; return; }
         if (imes.contains(pkg) || pkg.equals(current)) return;
+        // our own banners are windows too: only our activities count as "being in h0urglass",
+        // otherwise every banner made the app underneath look freshly opened
+        if (pkg.equals(getPackageName())) {
+            CharSequence cls = e.getClassName();
+            if (cls == null || !cls.toString().endsWith("Activity")) return;
+        }
 
         String prev = current;
         current = pkg;
         log(prev + " -> " + pkg);
         if (pkg.equals(getPackageName())) return;
         if (pkg.equals(Config.IG)) { lastProbe = ""; handler.removeCallbacks(reelsTick); handler.post(reelsTick); }
-        warned.remove(pkg);
 
         if (TIKTOK.contains(pkg) && now >= sessionEnd) {
             if (now - lastSystemUiAt < NOTIF_WINDOW_MS && Config.allowNotifications(this)) {
@@ -129,7 +152,7 @@ public class GateService extends AccessibilityService {
                 startSession("notification");
             } else {
                 History.add(this, "blocked", "tiktok · opened from " + prev);
-                sendHome(Ui.LINK, "tiktok · links only");
+                toLearn(pkg, "links", "links only · tap one in a chat to watch it");
                 return;
             }
         }
@@ -146,112 +169,93 @@ public class GateService extends AccessibilityService {
     }
 
     private void act(String pkg, Verdict v, boolean opened) {
-        String label = Usage.label(this, pkg);
         if (v.kind() != null) {
-            block(pkg, v, !opened);
+            log("blocked " + pkg + ": " + v.reason());
+            History.add(this, v.kind(), Usage.label(this, pkg) + " · " + v.reason());
+            toLearn(pkg, v.kind(), v.reason());
             return;
         }
-        int accent = v.bonus() ? Ui.PURPLE_BRIGHT : Ui.RED;
-        if (opened) {
-            String text = label + " · " + Ui.mins(v.remainingMs()) + (v.bonus() ? " of extra time" : " left today");
-            Pill.show(this, Ui.HOURGLASS_HALF, text, accent, 0, v.bonus() ? -1 : v.used(), true);
-            return;
-        }
-        int done = warned.getOrDefault(pkg, 0);
-        for (int i = done; i < WARN_AT.length; i++) {
+        // only speak up when time is actually running out, once per threshold per window
+        String key = pkg + "@" + Config.windowKey();
+        int done = warned.getOrDefault(key, 0);
+        for (int i = WARN_AT.length - 1; i >= done; i--) {
             if (v.remainingMs() <= WARN_AT[i]) {
-                warned.put(pkg, i + 1);
-                if (i + 1 < WARN_AT.length && v.remainingMs() <= WARN_AT[i + 1]) continue; // skip straight to the tighter one
-                Pill.show(this, Ui.HOURGLASS_END, label + " · " + Ui.mins(v.remainingMs()) + " left", Ui.RED_BRIGHT,
-                        v.used(), v.used(), true);
+                warned.put(key, i + 1);
+                Pill.show(this, Ui.HOURGLASS_END, Usage.label(this, pkg) + " · " + Ui.mins(v.remainingMs()) + " left",
+                        Ui.RED_BRIGHT, v.used(), v.used(), false);
                 return;
             }
         }
     }
 
-    /** null when pkg has no restrictions at all. */
+    /** null when pkg has no restrictions, or is allowed with no limit to count down. */
     private Verdict check(String pkg) {
-        long until = Config.grantedUntil(this, pkg);
-        if (System.currentTimeMillis() < until) return new Verdict(null, null, until - System.currentTimeMillis(), 0, true);
+        if (Config.granted(this, pkg)) return null;
         if (Config.distracting(this).contains(pkg) && Config.inDowntime(this)) {
-            return new Verdict("downtime", "downtime until " + Ui.hhmm(Config.downtimeEnd(this)), 0, 1, false);
+            return new Verdict("downtime", "downtime until " + Ui.hhmm(Config.downtimeEnd(this)), 0, 1);
         }
         int lim = Config.limit(this, pkg);
         String cat = Usage.category(this, pkg);
         int catLim = Config.categoryLimit(this, cat);
         if (lim == 0 && catLim == 0) return null;
-        Usage.Day today = Usage.today(this);
+        if (!Config.windowPaid(this)) {
+            return new Verdict("refresh", "the " + Ui.hhmm(Config.window() * Config.WINDOW_HOURS * 60) + " refresh isn't earned yet", 0, 1);
+        }
+        long now = System.currentTimeMillis();
+        Usage.Day win = Usage.compute(this, Config.windowStart(now), now);
+        String next = Ui.hhmm((Config.window() + 1) * Config.WINDOW_HOURS * 60);
         long remaining = Long.MAX_VALUE;
         float used = 0;
         String reason = null;
         if (lim > 0) {
             long l = lim * 60_000L;
-            remaining = l - today.of(pkg);
-            used = (float) today.of(pkg) / l;
-            reason = lim + "m daily limit reached";
+            remaining = l - win.of(pkg);
+            used = (float) win.of(pkg) / l;
+            reason = lim + "m used this window · refreshes " + next;
         }
         if (catLim > 0) {
             long sum = 0;
-            for (var e : today.perApp().entrySet()) if (Usage.category(this, e.getKey()).equals(cat)) sum += e.getValue();
+            for (var e : win.perApp().entrySet()) if (Usage.category(this, e.getKey()).equals(cat)) sum += e.getValue();
             long l = catLim * 60_000L;
             if (l - sum < remaining) {
                 remaining = l - sum;
                 used = (float) sum / l;
-                reason = cat + " apps: " + catLim + "m daily limit reached";
+                reason = cat + " apps: " + catLim + "m used this window · refreshes " + next;
             }
         }
-        if (remaining <= 0) return new Verdict("limit", reason, 0, 1, false);
-        return new Verdict(null, null, remaining, used, false);
+        if (remaining <= 0) return new Verdict("limit", reason, 0, 1);
+        return new Verdict(null, null, remaining, used);
     }
 
-    private void block(String pkg, Verdict v, boolean live) {
-        log("blocked " + pkg + ": " + v.reason() + (live ? " (live)" : ""));
-        History.add(this, v.kind(), Usage.label(this, pkg) + " · " + v.reason());
+    /** Sends whatever was blocked to the learn screen, with why. */
+    void toLearn(String pkg, String kind, String reason) {
         try {
-            startActivity(new Intent(this, BlockActivity.class)
-                    .putExtra("pkg", pkg).putExtra("reason", v.reason()).putExtra("live", live)
-                    .putExtra("downtime", "downtime".equals(v.kind()))
+            startActivity(new Intent(this, LearnActivity.class)
+                    .putExtra("pkg", pkg).putExtra("kind", kind).putExtra("reason", reason)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         } catch (RuntimeException ex) {
-            sendHome(Ui.LOCK, v.reason());
+            performGlobalAction(GLOBAL_ACTION_HOME);
         }
+        Pill.show(this, "links".equals(kind) ? Ui.LINK : Ui.LOCK, Usage.label(this, pkg) + " · blocked", Ui.RED_BRIGHT, 0, -1, false);
     }
-
-    private String lastProbe = "";
-
-    /** Re-check shortly after the last event of a burst, so the final state is always seen. */
-    private final Runnable reelsCheck = this::checkReels;
-
-    /** A playing reel sends no events, so also look every 1.5s while Instagram is in front. */
-    private final Runnable reelsTick = new Runnable() {
-        @Override
-        public void run() {
-            if (!Config.IG.equals(current)) return;
-            checkReels();
-            handler.postDelayed(this, 1500);
-        }
-    };
 
     private void scheduleReelsCheck() {
         handler.removeCallbacks(reelsCheck);
         handler.postDelayed(reelsCheck, 250);
     }
-    private long lastReelsAction = -10_000;
 
     /**
      * Blocks Instagram's Reels *tab* (a reel opened from DMs has no selected tab, so it plays).
-     * Two signals, either is enough: the tab's view id ends in clips_tab, or its
-     * accessibility label is "Reels"; and it's selected. Every distinct tab-bar state is
-     * written to the debug log so a changed Instagram layout can be diagnosed from the phone.
+     * The tab is id clips_tab or labelled "Reels", and selected. Every distinct tab-bar state
+     * goes to the debug log so a changed Instagram layout can be diagnosed from the phone.
      */
     private void checkReels() {
         long now = SystemClock.elapsedRealtime();
-        // after acting, give Instagram time to switch tabs before looking again (else a second
-        // action lands while the old tab still reads as selected)
+        // after acting, give Instagram time to switch tabs before looking again
         if (now - lastReelsAction < 1500 || !Config.blockReels(this) || !Config.IG.equals(current)) return;
 
-        List<AccessibilityNodeInfo> roots = new java.util.ArrayList<>();
-        for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
+        List<AccessibilityNodeInfo> roots = new ArrayList<>();
+        for (AccessibilityWindowInfo w : getWindows()) {
             AccessibilityNodeInfo r = w.getRoot();
             if (r != null && r.getPackageName() != null && Config.IG.contentEquals(r.getPackageName())) roots.add(r);
         }
@@ -263,7 +267,7 @@ public class GateService extends AccessibilityService {
         StringBuilder probe = new StringBuilder();
         boolean onReels = false;
         AccessibilityNodeInfo home = null;
-        java.util.ArrayDeque<AccessibilityNodeInfo> todo = new java.util.ArrayDeque<>(roots);
+        ArrayDeque<AccessibilityNodeInfo> todo = new ArrayDeque<>(roots);
         int seen = 0;
         while (!todo.isEmpty() && seen++ < 1500) {
             AccessibilityNodeInfo n = todo.poll();
@@ -271,11 +275,8 @@ public class GateService extends AccessibilityService {
             CharSequence desc = n.getContentDescription();
             String d = desc == null ? "" : desc.toString();
             if ((id != null && id.endsWith("feed_tab")) || d.equalsIgnoreCase("home")) home = n;
-            // only the bottom bar's tabs: enough to diagnose, short enough to read
-            boolean tabby = (id != null && id.endsWith("_tab")) || d.equalsIgnoreCase("reels");
-            if (tabby) {
-                String shortId = id == null ? "-" : id.substring(id.indexOf('/') + 1);
-                probe.append(shortId);
+            if ((id != null && id.endsWith("_tab")) || d.equalsIgnoreCase("reels")) {
+                probe.append(id == null ? "-" : id.substring(id.indexOf('/') + 1));
                 if (!d.isEmpty()) probe.append('"').append(d.length() > 14 ? d.substring(0, 14) : d).append('"');
                 if (n.isSelected()) probe.append('*');
                 probe.append(' ');
@@ -290,12 +291,11 @@ public class GateService extends AccessibilityService {
         String p = probe.toString().trim();
         if (!p.equals(lastProbe)) {
             lastProbe = p;
-            log("ig " + (p.isEmpty() ? "(no tab/clips/reel nodes)" : p));
+            log("ig " + (p.isEmpty() ? "(no tab nodes)" : p));
         }
         if (onReels) {
             lastReelsAction = now;
-            // tap Instagram's own Home tab so you stay in the app; back would exit it when
-            // Instagram opened straight onto Reels
+            // tap Instagram's own Home tab so you stay in the app
             while (home != null && !home.isClickable()) home = home.getParent();
             boolean tapped = home != null && home.performAction(AccessibilityNodeInfo.ACTION_CLICK);
             if (!tapped) performGlobalAction(GLOBAL_ACTION_BACK);
@@ -303,12 +303,6 @@ public class GateService extends AccessibilityService {
             History.add(this, "reels", "instagram reels tab");
             Pill.show(this, Ui.BAN, "reels blocked", Ui.RED_BRIGHT, 0, -1, false);
         }
-    }
-
-    private void sendHome(String glyph, String why) {
-        log("home: " + why);
-        performGlobalAction(GLOBAL_ACTION_HOME);
-        Pill.show(this, glyph, why, Ui.RED_BRIGHT, 0, -1, false);
     }
 
     static synchronized void log(String line) {

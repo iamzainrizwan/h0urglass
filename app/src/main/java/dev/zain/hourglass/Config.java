@@ -202,5 +202,54 @@ final class Config {
                 .putInt("practice_ok_" + d, p(c).getInt("practice_ok_" + d, 0) + (ok ? 1 : 0)).apply();
     }
 
+    // ── 6-hour windows: limits count per window; midnight's is free, the rest are earned
+    static final int WINDOW_HOURS = 6;
+    /** Reading this long in one window pays for it, same as a quiz. */
+    static final long READ_TO_EARN_MS = 5 * 60_000L;
+
+    static int window() {
+        return Calendar.getInstance().get(Calendar.HOUR_OF_DAY) / WINDOW_HOURS;
+    }
+
+    static long windowStart(long now) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(now);
+        c.set(Calendar.HOUR_OF_DAY, c.get(Calendar.HOUR_OF_DAY) / WINDOW_HOURS * WINDOW_HOURS);
+        c.set(Calendar.MINUTE, 0);
+        c.set(Calendar.SECOND, 0);
+        c.set(Calendar.MILLISECOND, 0);
+        return c.getTimeInMillis();
+    }
+
+    static String windowKey() {
+        return Usage.iso(System.currentTimeMillis()) + "_" + window();
+    }
+
+    static String windowLabel() {
+        return Ui.hhmm(window() * WINDOW_HOURS * 60);
+    }
+
+    static boolean windowPaid(Context c) {
+        return window() == 0 || p(c).getBoolean("paid_" + windowKey(), false);
+    }
+
+    static void payWindow(Context c, String how) {
+        if (windowPaid(c)) return;
+        p(c).edit().putBoolean("paid_" + windowKey(), true).apply();
+        History.add(c, "refresh", windowLabel() + " refresh earned · " + how);
+        GateService.pill(Ui.UNLOCK, windowLabel() + " refresh earned", Ui.BLUE_BRIGHT);
+    }
+
+    static long readThisWindow(Context c) {
+        return p(c).getLong("read_" + windowKey(), 0);
+    }
+
+    /** Adds reading time; reading long enough earns the window. */
+    static void addRead(Context c, long ms) {
+        long total = readThisWindow(c) + ms;
+        p(c).edit().putLong("read_" + windowKey(), total).apply();
+        if (total >= READ_TO_EARN_MS) payWindow(c, "read " + Ui.mins(total));
+    }
+
     private Config() {}
 }

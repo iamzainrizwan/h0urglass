@@ -36,7 +36,9 @@ public class LinkActivity extends Activity {
             ed.apply();
             GateService.log("link reused, blocked: " + key);
             History.add(this, "reused", uri.toString());
-            GateService.pill(Ui.BAN, "already watched this link today", Ui.RED_BRIGHT);
+            startActivity(new Intent(this, LearnActivity.class).putExtra("pkg", "com.zhiliaoapp.musically")
+                    .putExtra("kind", "links").putExtra("reason", "already watched this link today")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return;
         }
         ed.putLong(key, now).apply();

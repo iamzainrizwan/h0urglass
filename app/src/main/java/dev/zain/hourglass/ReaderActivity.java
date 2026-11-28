@@ -1,21 +1,14 @@
 package dev.zain.hourglass;
 
 import android.app.Activity;
-import android.graphics.Typeface;
 import android.os.Bundle;
-import android.text.SpannableStringBuilder;
-import android.text.Spanned;
-import android.text.style.ForegroundColorSpan;
-import android.text.style.StyleSpan;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.concurrent.Executors;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
-/** A small markdown reader: headings, paragraphs, lists, code blocks (side-scrolling), **bold**, `code`. */
+/** A small markdown reader: headings, paragraphs, lists, code blocks (side-scrolling), plus Markup inline. */
 public class ReaderActivity extends Activity {
     private Ui ui;
     private LinearLayout col;
@@ -37,10 +30,26 @@ public class ReaderActivity extends Activity {
         });
     }
 
+    private long resumedAt, readMs;
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        resumedAt = System.currentTimeMillis();
+    }
+
+    /** Only time with the note on screen counts, towards both the history and the window refresh. */
+    @Override
+    protected void onPause() {
+        long ms = System.currentTimeMillis() - resumedAt;
+        readMs += ms;
+        Config.addRead(this, ms);
+        super.onPause();
+    }
+
     @Override
     protected void onDestroy() {
-        long secs = (System.currentTimeMillis() - opened) / 1000;
-        if (secs >= 20) History.add(this, "read", Notes.title(path) + " · " + Ui.mins(secs * 1000));
+        if (readMs >= 20_000) History.add(this, "read", Notes.title(path) + " · " + Ui.mins(readMs));
         super.onDestroy();
     }
 
@@ -65,7 +74,7 @@ public class ReaderActivity extends Activity {
                 flush(para);
                 int level = l.indexOf(' ');
                 TextView h = ui.text("", level == 1 ? 22 : level == 2 ? 17 : 15, level == 1 ? Ui.FG_BRIGHT : Ui.RED_BRIGHT, true);
-                h.setText(inline(l.substring(level + 1)));
+                h.setText(Markup.inline(l.substring(level + 1)));
                 h.setPadding(0, ui.dp(level == 1 ? 18 : 26), 0, ui.dp(10));
                 h.setLineSpacing(0, 1.2f);
                 col.addView(h);
@@ -84,7 +93,7 @@ public class ReaderActivity extends Activity {
                 r.setPadding(ui.dp(4 + indent.length() * 6), ui.dp(3), 0, ui.dp(3));
                 r.addView(ui.text(marker, 14, Ui.RED_BRIGHT, false), new LinearLayout.LayoutParams(ui.dp(marker.length() > 1 ? 26 : 18), -2));
                 TextView t = ui.text("", 14, Ui.FG, false);
-                t.setText(inline(body));
+                t.setText(Markup.inline(body));
                 t.setLineSpacing(0, 1.3f);
                 r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
                 col.addView(r);
@@ -101,7 +110,7 @@ public class ReaderActivity extends Activity {
     private void flush(StringBuilder para) {
         if (para.length() == 0) return;
         TextView t = ui.text("", 14, Ui.FG, false);
-        t.setText(inline(para.toString()));
+        t.setText(Markup.inline(para.toString()));
         t.setLineSpacing(0, 1.35f);
         t.setPadding(0, ui.dp(4), 0, ui.dp(8));
         t.setTextIsSelectable(true);
@@ -123,33 +132,4 @@ public class ReaderActivity extends Activity {
         col.addView(hs, p);
     }
 
-    private static final Pattern INLINE = Pattern.compile("\\*\\*(.+?)\\*\\*|`([^`]+)`|\\[\\[([^\\]|]+)(?:\\|([^\\]]+))?]]|\\[([^\\]]+)]\\([^)]*\\)");
-
-    /** **bold** -> bold white, `code` -> blue, [[link]] and [text](url) -> their text. */
-    private CharSequence inline(String s) {
-        SpannableStringBuilder out = new SpannableStringBuilder();
-        Matcher m = INLINE.matcher(s);
-        int last = 0;
-        while (m.find()) {
-            out.append(s, last, m.start());
-            int start = out.length();
-            if (m.group(1) != null) {
-                out.append(m.group(1));
-                out.setSpan(new StyleSpan(Typeface.BOLD), start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                out.setSpan(new ForegroundColorSpan(Ui.FG_BRIGHT), start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            } else if (m.group(2) != null) {
-                out.append(m.group(2));
-                out.setSpan(new ForegroundColorSpan(Ui.BLUE_BRIGHT), start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            } else if (m.group(3) != null) {
-                out.append(m.group(4) != null ? m.group(4) : m.group(3).replace('-', ' '));
-                out.setSpan(new ForegroundColorSpan(Ui.PURPLE_BRIGHT), start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            } else {
-                out.append(m.group(5));
-                out.setSpan(new ForegroundColorSpan(Ui.PURPLE_BRIGHT), start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            }
-            last = m.end();
-        }
-        out.append(s, last, s.length());
-        return out;
-    }
 }

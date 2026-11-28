@@ -214,8 +214,13 @@ public class MainActivity extends Activity {
         col.addView(note);
     }
 
-    private void limits(Usage.Day today) {
-        ui.section(col, "limits");
+    private void limits(Usage.Day dayUsage) {
+        TextView right = ui.section(col, "limits · this window");
+        boolean paid = Config.windowPaid(this);
+        right.setText(paid ? "refreshes " + Ui.hhmm((Config.window() + 1) * Config.WINDOW_HOURS * 60) : Config.windowLabel() + " locked");
+        right.setTextColor(paid ? Ui.FG_DIM : Ui.RED_BRIGHT);
+        long now = System.currentTimeMillis();
+        Usage.Day today = Usage.compute(this, Config.windowStart(now), now);
         Set<String> apps = Config.limitedApps(this);
         Set<String> cats = Config.limitedCategories(this);
         if (apps.isEmpty() && cats.isEmpty()) {
@@ -389,8 +394,10 @@ public class MainActivity extends Activity {
                 Config.allowNotifications(this), on -> Config.setAllowNotifications(this, on));
         check("block instagram reels tab", "dms, stories and the feed still work",
                 Config.blockReels(this), on -> Config.setBlockReels(this, on));
-        TextView deck = ui.text(Cards.size(this) + " trivia cards · " + Config.QUIZ_CARDS + " right = "
-                + Ui.mins(Config.GRANT_MS) + " · override unlocks after 6h", 10, Ui.FG_DIM, false);
+        TextView deck = ui.text("limits reset every 6h: midnight free, 06:00 / 12:00 / 18:00 earned with "
+                + Config.QUIZ_CARDS + " cards or " + Ui.mins(Config.READ_TO_EARN_MS) + " reading · when out, "
+                + Config.QUIZ_CARDS + " cards = +" + Ui.mins(Config.GRANT_MS) + " · overrides unlock after 6h", 10, Ui.FG_DIM, false);
+        deck.setLineSpacing(0, 1.2f);
         deck.setPadding(0, ui.dp(16), 0, 0);
         col.addView(deck);
     }
@@ -430,7 +437,7 @@ public class MainActivity extends Activity {
 
     private String[] limitLabels() {
         String[] out = new String[Config.LIMIT_CHOICES.length];
-        for (int i = 0; i < out.length; i++) out[i] = Config.LIMIT_CHOICES[i] == 0 ? "no limit" : Config.LIMIT_CHOICES[i] + " min a day";
+        for (int i = 0; i < out.length; i++) out[i] = Config.LIMIT_CHOICES[i] == 0 ? "no limit" : Config.LIMIT_CHOICES[i] + " min per 6h";
         return out;
     }
 
@@ -444,7 +451,7 @@ public class MainActivity extends Activity {
         boolean dt = Config.distracting(this).contains(pkg);
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle(Usage.label(this, pkg))
-                .setItems(new String[]{"daily limit: " + (lim == 0 ? "none" : lim + "m"),
+                .setItems(new String[]{"limit: " + (lim == 0 ? "none" : lim + "m per 6h"),
                         dt ? "downtime: blocked (tap to allow)" : "downtime: allowed (tap to block)"}, (d, which) -> {
                     if (which == 0) {
                         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)

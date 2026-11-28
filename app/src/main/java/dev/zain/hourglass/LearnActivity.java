@@ -7,14 +7,22 @@ import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.Executors;
 
-/** Something useful to do instead of scrolling: trivia practice and the interview-prep notes. */
+/**
+ * Where every blocked open lands, and its own home-screen icon. With a blocked app it
+ * leads with why and how to earn time; below that, always: helm, trivia practice, notes.
+ * Extras: pkg, kind (links | refresh | limit | downtime), reason.
+ */
 public class LearnActivity extends Activity {
     private Ui ui;
     private LinearLayout col;
-    private boolean animated;
+    private String pkg, kind, reason;
+    private boolean animate;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -22,32 +30,41 @@ public class LearnActivity extends Activity {
         ui = new Ui(this);
         col = ui.column();
         setContentView(ui.page(col));
+        take(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        take(i);
+    }
+
+    private void take(Intent i) {
+        pkg = i.getStringExtra("pkg");
+        kind = i.getStringExtra("kind");
+        reason = i.getStringExtra("reason");
+        animate = true;
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        render(Helm.cached(), null);
+        // a block that's since been paid for (quiz, reading, override) no longer applies
+        if (pkg != null && "refresh".equals(kind) && Config.windowPaid(this)) { pkg = null; kind = null; }
+        render(Helm.cached(), null, -1);
+        String p = pkg;
         Executors.newSingleThreadExecutor().execute(() -> {
             Helm.Status h = Helm.fetch();
             List<Notes.Note> notes = Notes.list(this);
-            runOnUiThread(() -> render(h, notes));
+            long used = p == null ? -1 : Usage.compute(this, Config.windowStart(System.currentTimeMillis()), System.currentTimeMillis()).of(p);
+            runOnUiThread(() -> render(h, notes, used));
         });
     }
 
-    private void render(Helm.Status helm, List<Notes.Note> notes) {
+    private void render(Helm.Status helm, List<Notes.Note> notes, long used) {
         col.removeAllViews();
-        LinearLayout head = ui.row();
-        head.addView(ui.text("learn", 22, Ui.FG_BRIGHT, true), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView dash = ui.text("screen time ›", 12, Ui.FG_DIM, false);
-        dash.setOnClickListener(v -> startActivity(new Intent(this, MainActivity.class)));
-        head.addView(dash);
-        col.addView(head);
-        int[] p = Config.practiceToday(this);
-        TextView sub = ui.text(p[0] == 0 ? "a few cards beats a few reels"
-                : p[0] + " cards today · " + Math.round(100f * p[1] / p[0]) + "% right", 11, Ui.FG_DIM, false);
-        sub.setPadding(0, ui.dp(6), 0, 0);
-        col.addView(sub);
+        if (pkg != null) blocked(used); else header();
 
         if (helm != null && helm.now() != null) {
             ui.section(col, "helm");
@@ -60,21 +77,24 @@ public class LearnActivity extends Activity {
         TextView play = ui.button("practice cards  ›", Ui.BLUE_BRIGHT);
         play.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class)));
         ui.addButton(col, play);
-        TextView deck = ui.text(Cards.size(this) + " cards: data structures, algorithms, java, python, c++, systems, big-o",
-                10, Ui.FG_DIM, false);
+        int[] p = Config.practiceToday(this);
+        TextView deck = ui.text(Cards.size(this) + " cards" + (p[0] == 0 ? "" : " · " + p[0] + " today, "
+                + Math.round(100f * p[1] / p[0]) + "% right"), 11, Ui.FG_DIM, false);
         deck.setPadding(0, ui.dp(8), 0, 0);
-        deck.setLineSpacing(0, 1.2f);
         col.addView(deck);
 
-        ui.section(col, "read");
+        TextView right = ui.section(col, "read");
+        if (!Config.windowPaid(this)) {
+            right.setText(Ui.mins(Config.readThisWindow(this)) + " / " + Ui.mins(Config.READ_TO_EARN_MS) + " to earn");
+            right.setTextColor(Ui.BLUE_BRIGHT);
+        }
         if (notes == null) {
             col.addView(ui.text("loading…", 12, Ui.FG_DIM, false));
         } else {
             for (Notes.Note n : notes) {
                 LinearLayout r = ui.row();
                 r.setPadding(0, ui.dp(11), 0, ui.dp(11));
-                TextView t = ui.text(n.title(), 14, Ui.FG, false);
-                r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+                r.addView(ui.text(n.title(), 14, Ui.FG, false), new LinearLayout.LayoutParams(0, -2, 1));
                 TextView arrow = ui.text("›", 14, Ui.FG_DIM, false);
                 arrow.setGravity(Gravity.END);
                 r.addView(arrow);
@@ -82,9 +102,106 @@ public class LearnActivity extends Activity {
                 col.addView(r);
             }
         }
-        if (notes != null && !animated) {
-            animated = true;
-            Ui.stagger(col, ui.dp(10), 25);
+        if (notes != null && animate) {
+            animate = false;
+            Ui.stagger(col, ui.dp(10), 20);
         }
+    }
+
+    private void header() {
+        LinearLayout head = ui.row();
+        head.addView(ui.text("learn", 22, Ui.FG_BRIGHT, true), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView dash = ui.text("screen time ›", 12, Ui.FG_DIM, false);
+        dash.setOnClickListener(v -> startActivity(new Intent(this, MainActivity.class)));
+        head.addView(dash);
+        col.addView(head);
+        String sub = Config.windowPaid(this) ? "a few cards beats a few reels"
+                : "the " + Config.windowLabel() + " refresh is locked: 5 cards or 5 min reading earns it";
+        TextView s = ui.text(sub, 11, Config.windowPaid(this) ? Ui.FG_DIM : Ui.BLUE_BRIGHT, false);
+        s.setPadding(0, ui.dp(6), 0, 0);
+        s.setLineSpacing(0, 1.2f);
+        col.addView(s);
+    }
+
+    /** Why it's blocked and the ways out, by kind. */
+    private void blocked(long used) {
+        String label = Usage.label(this, pkg);
+        String glyph = "downtime".equals(kind) ? Ui.MOON : "links".equals(kind) ? Ui.LINK : Ui.LOCK;
+        LinearLayout head = ui.row();
+        TextView g = ui.text(glyph, 22, "downtime".equals(kind) ? Ui.PURPLE_BRIGHT : Ui.RED, false);
+        g.setPadding(0, 0, ui.dp(12), 0);
+        head.addView(g);
+        head.addView(ui.text(label, 26, Ui.FG_BRIGHT, true));
+        col.addView(head);
+        TextView why = ui.text(reason == null ? "" : reason, 13, Ui.RED_BRIGHT, false);
+        why.setPadding(0, ui.dp(10), 0, 0);
+        why.setLineSpacing(0, 1.2f);
+        col.addView(why);
+        if (used >= 0 && !"links".equals(kind)) {
+            TextView u = ui.text("this window: " + Ui.mins(used), 11, Ui.FG_DIM, false);
+            u.setPadding(0, ui.dp(6), 0, 0);
+            col.addView(u);
+        }
+        if ("links".equals(kind)) return; // tiktok: no buying your way in
+
+        ui.section(col, "earn time");
+        if ("refresh".equals(kind)) {
+            TextView quiz = ui.button("earn the " + Config.windowLabel() + " refresh · " + Config.QUIZ_CARDS + " cards", Ui.BLUE_BRIGHT);
+            quiz.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("pkg", pkg).putExtra("refresh", true)));
+            ui.addButton(col, quiz);
+            hint("or read any note below for " + Ui.mins(Config.READ_TO_EARN_MS) + " (" + Ui.mins(Config.readThisWindow(this)) + " so far)");
+            return;
+        }
+        int left = Config.QUIZ_PER_APP_PER_DAY - Config.quizzesToday(this, pkg);
+        if ("limit".equals(kind) && left > 0) {
+            TextView quiz = ui.button("+" + Ui.mins(Config.GRANT_MS) + " · get " + Config.QUIZ_CARDS + " cards right", Ui.BLUE_BRIGHT);
+            quiz.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("pkg", pkg)));
+            ui.addButton(col, quiz);
+            hint(left + " of " + Config.QUIZ_PER_APP_PER_DAY + " left today for " + label);
+        }
+        SimpleDateFormat hm = new SimpleDateFormat("HH:mm", Locale.UK);
+        switch (Config.override(this, pkg)) {
+            case NONE -> {
+                TextView req = ui.button("request override · unlocks in 6h", Ui.PURPLE_BRIGHT);
+                req.setOnClickListener(v -> {
+                    Config.requestOverride(this, pkg);
+                    History.add(this, "request", label + " · override ready in 6h");
+                    onResume();
+                });
+                ui.addButton(col, req);
+            }
+            case PENDING -> {
+                long ready = Config.requestedAt(this, pkg) + Config.OVERRIDE_DELAY_MS;
+                TextView t = ui.button("override ready " + hm.format(new Date(ready)) + " · tap to cancel", Ui.FG_MID);
+                t.setOnClickListener(v -> { Config.cancelOverride(this, pkg); onResume(); });
+                ui.addButton(col, t);
+            }
+            case READY -> {
+                TextView use = ui.button("use override · " + Ui.mins(Config.GRANT_MS), Ui.PURPLE_BRIGHT);
+                use.setOnClickListener(v -> {
+                    Config.useOverride(this, pkg);
+                    History.add(this, "override", label + " · " + Ui.mins(Config.GRANT_MS));
+                    Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
+                    if (launch != null) startActivity(launch);
+                    finish();
+                });
+                ui.addButton(col, use);
+            }
+        }
+    }
+
+    private void hint(String s) {
+        TextView t = ui.text(s, 11, Ui.FG_DIM, false);
+        t.setPadding(0, ui.dp(8), 0, 0);
+        t.setLineSpacing(0, 1.2f);
+        col.addView(t);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (pkg == null) { super.onBackPressed(); return; }
+        startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        finish();
     }
 }

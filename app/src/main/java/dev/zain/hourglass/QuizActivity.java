@@ -12,6 +12,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -19,14 +20,15 @@ import java.util.List;
 
 /**
  * Get QUIZ_CARDS trivia cards right (wrong ones don't count) to earn time on one app,
- * or, started without a package, endless practice from the learn screen.
+ * or, started without a package, endless practice from the learn screen. After every
+ * answer the card's explanation shows and you tap next, so a guess still teaches something.
  */
 public class QuizActivity extends Activity {
     private Ui ui;
     private LinearLayout col;
     private String pkg;
     private int right, asked, streak;
-    private boolean answered, justScored;
+    private boolean answered, justScored, refresh;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     @Override
@@ -35,6 +37,7 @@ public class QuizActivity extends Activity {
         ui = new Ui(this);
         getWindow().setWindowAnimations(android.R.style.Animation_Toast);
         pkg = getIntent().getStringExtra("pkg");
+        refresh = getIntent().getBooleanExtra("refresh", false);
         col = ui.column();
         setContentView(ui.page(col));
         next();
@@ -46,10 +49,12 @@ public class QuizActivity extends Activity {
         answered = false;
         asked++;
         col.removeAllViews();
+        ((ScrollView) col.getParent()).scrollTo(0, 0);
 
         boolean practice = pkg == null;
         LinearLayout head = ui.row();
         String title = practice ? "practice · " + Config.practiceToday(this)[0] + " cards today"
+                : refresh ? "earn the " + Config.windowLabel() + " refresh"
                 : "earn " + Ui.mins(Config.GRANT_MS) + " of " + Usage.label(this, pkg);
         head.addView(ui.text(title, 12, Ui.FG_DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
         TextView score = ui.text(practice ? (streak > 0 ? streak + " in a row" : "") : right + " / " + Config.QUIZ_CARDS,
@@ -60,25 +65,23 @@ public class QuizActivity extends Activity {
 
         LinearLayout body = ui.column();
         TextView topic = ui.text(card.topic(), 11, Ui.RED_BRIGHT, false);
-        topic.setPadding(0, ui.dp(36), 0, ui.dp(10));
+        topic.setPadding(0, ui.dp(32), 0, ui.dp(10));
         body.addView(topic);
-        TextView q = ui.text(card.question(), 19, Ui.FG_BRIGHT, false);
-        q.setLineSpacing(0, 1.25f);
-        q.setPadding(0, 0, 0, ui.dp(24));
+        TextView q = ui.text("", 19, Ui.FG_BRIGHT, false);
+        q.setText(Markup.inline(card.question()));
+        q.setLineSpacing(0, 1.3f);
+        q.setPadding(0, 0, 0, ui.dp(20));
         body.addView(q);
 
         List<TextView> buttons = new ArrayList<>();
         for (String opt : card.options()) {
             TextView o = option(opt);
-            o.setOnClickListener(v -> answer(card, opt, (TextView) v, buttons));
+            o.setOnClickListener(v -> answer(card, (TextView) v, buttons, body));
             buttons.add(o);
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
             p.topMargin = ui.dp(10);
             body.addView(o, p);
         }
-        TextView tally = ui.text(asked == 1 ? "" : right + " right of " + (asked - 1) + " so far", 11, Ui.FG_DIM, false);
-        tally.setPadding(0, ui.dp(24), 0, 0);
-        body.addView(tally);
         col.addView(body);
 
         Ui.stagger(body, ui.dp(10), 45);
@@ -111,9 +114,11 @@ public class QuizActivity extends Activity {
     }
 
     private TextView option(String s) {
-        TextView o = ui.text(s, 14, Ui.FG, false);
+        TextView o = ui.text("", 14, Ui.FG, false);
+        o.setText(Markup.inline(s));
+        o.setTag(s);
         box(o, 1, Ui.GREY0);
-        o.setLineSpacing(0, 1.2f);
+        o.setLineSpacing(0, 1.25f);
         o.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16));
         return o;
     }
@@ -125,19 +130,18 @@ public class QuizActivity extends Activity {
         o.setBackground(box);
     }
 
-    private void answer(Cards.Card card, String picked, TextView chosen, List<TextView> buttons) {
+    private void answer(Cards.Card card, TextView chosen, List<TextView> buttons, LinearLayout body) {
         if (answered) return;
         answered = true;
+        String picked = (String) chosen.getTag();
         boolean ok = picked.equals(card.answer());
         for (TextView b : buttons) {
-            String t = b.getText().toString();
+            String t = (String) b.getTag();
             if (t.equals(card.answer())) { box(b, 2, Ui.BLUE_BRIGHT); b.setTextColor(Ui.FG_BRIGHT); }
             else if (t.equals(picked)) { box(b, 2, Ui.RED_BRIGHT); b.setTextColor(Ui.RED_BRIGHT); }
             else b.animate().alpha(.35f).setDuration(200).start();
         }
         if (ok) {
-            chosen.animate().scaleX(1.03f).scaleY(1.03f).setDuration(120)
-                    .withEndAction(() -> chosen.animate().scaleX(1).scaleY(1).setDuration(160).start()).start();
             right++;
         } else {
             Ui.shake(chosen, ui.dp(8));
@@ -146,21 +150,56 @@ public class QuizActivity extends Activity {
         if (pkg == null) {
             streak = ok ? streak + 1 : 0;
             Config.countPractice(this, ok);
-            handler.postDelayed(this::next, ok ? 750 : 2200);
+        }
+        if (pkg != null && right >= Config.QUIZ_CARDS) {
+            if (refresh) {
+                Config.payWindow(this, right + "/" + asked + " cards");
+            } else {
+                Config.countQuiz(this, pkg);
+                Config.grant(this, pkg);
+                History.add(this, "quiz", Usage.label(this, pkg) + " · " + right + "/" + asked + " right, +" + Ui.mins(Config.GRANT_MS));
+            }
+            explain(card, ok, body, null);
+            handler.postDelayed(this::won, 2200);
             return;
         }
-        if (right >= Config.QUIZ_CARDS) {
-            Config.countQuiz(this, pkg);
-            Config.grant(this, pkg);
-            History.add(this, "quiz", Usage.label(this, pkg) + " · " + right + "/" + asked + " right, +" + Ui.mins(Config.GRANT_MS));
-            handler.postDelayed(this::won, 500);
-        } else {
-            // a wrong answer stays on screen longer so the right one sinks in
-            handler.postDelayed(this::next, ok ? 750 : 2200);
-        }
+        explain(card, ok, body, v -> next());
     }
 
-    /** Full-screen "+30m": hourglass flips, the number pops, then the app opens. */
+    /** The why, in a red- or blue-edged box, then a next button (nothing auto-advances). */
+    private void explain(Cards.Card card, boolean ok, LinearLayout body, View.OnClickListener onNext) {
+        LinearLayout box = ui.row();
+        box.setGravity(Gravity.TOP);
+        box.setBackgroundColor(Ui.SURFACE);
+        View edge = new View(this);
+        edge.setBackgroundColor(ok ? Ui.BLUE_BRIGHT : Ui.RED_BRIGHT);
+        box.addView(edge, new LinearLayout.LayoutParams(ui.dp(2), -1));
+        LinearLayout text = ui.column();
+        text.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(14));
+        text.addView(ui.text(ok ? "right" : "the answer: " + card.answer(), 12, ok ? Ui.BLUE_BRIGHT : Ui.RED_BRIGHT, true));
+        if (!card.why().isEmpty()) {
+            TextView why = ui.text("", 14, Ui.FG, false);
+            why.setText(Markup.inline(card.why()));
+            why.setLineSpacing(0, 1.35f);
+            why.setPadding(0, ui.dp(8), 0, 0);
+            text.addView(why);
+        }
+        box.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
+        bp.topMargin = ui.dp(20);
+        body.addView(box, bp);
+        if (onNext != null) {
+            TextView next = ui.button("next  ›", Ui.FG_MID);
+            next.setOnClickListener(onNext);
+            ui.addButton(body, next);
+        }
+        box.setAlpha(0);
+        box.animate().alpha(1).setDuration(200).start();
+        // bring the explanation into view on small screens
+        handler.post(() -> ((ScrollView) col.getParent()).smoothScrollTo(0, body.getBottom()));
+    }
+
+    /** Full-screen "+30m", then the app opens. */
     private void won() {
         col.removeAllViews();
         col.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -168,23 +207,17 @@ public class QuizActivity extends Activity {
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-2, -2);
         ip.topMargin = ui.dp(160);
         col.addView(icon, ip);
-        TextView plus = ui.text("+" + Ui.mins(Config.GRANT_MS), 56, Ui.FG_BRIGHT, true);
+        TextView plus = ui.text(refresh ? Config.windowLabel() : "+" + Ui.mins(Config.GRANT_MS), 56, Ui.FG_BRIGHT, true);
         plus.setPadding(0, ui.dp(24), 0, ui.dp(8));
         col.addView(plus);
-        col.addView(ui.text(Usage.label(this, pkg) + " unlocked · " + right + "/" + asked + " right", 12, Ui.FG_MID, false));
-
+        col.addView(ui.text((refresh ? "refresh earned" : Usage.label(this, pkg) + " unlocked") + " · " + right + "/" + asked + " right", 12, Ui.FG_MID, false));
         Ui.flip(icon, 0);
-        plus.setScaleX(.6f);
-        plus.setScaleY(.6f);
-        plus.setAlpha(0);
-        plus.animate().scaleX(1).scaleY(1).alpha(1).setStartDelay(200).setDuration(450)
-                .setInterpolator(new OvershootInterpolator(2.2f)).start();
         handler.postDelayed(() -> {
-            GateService.pill(Ui.UNLOCK, Usage.label(this, pkg) + " · +" + Ui.mins(Config.GRANT_MS), Ui.BLUE_BRIGHT);
+            if (!refresh) GateService.pill(Ui.UNLOCK, Usage.label(this, pkg) + " · +" + Ui.mins(Config.GRANT_MS), Ui.BLUE_BRIGHT);
             Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
             if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             finish();
-        }, 1500);
+        }, 1300);
     }
 
     @Override

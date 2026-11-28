@@ -12,9 +12,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
-/** The CS trivia deck in assets/cards.json: {t topic, q question, a answer, w [3 wrong]}. */
+/** The CS trivia deck in assets/cards.json: {t topic, q question, a answer, w [3 wrong], x why}. */
 final class Cards {
-    record Card(String topic, String question, String answer, List<String> options) {}
+    record Card(String topic, String question, String answer, List<String> options, String why) {}
 
     private static List<JSONObject> deck;
     private static final Random RNG = new Random();
@@ -35,7 +35,7 @@ final class Cards {
             JSONArray w = o.getJSONArray("w");
             for (int i = 0; i < w.length(); i++) opts.add(w.getString(i));
             Collections.shuffle(opts, RNG);
-            return new Card(o.optString("t"), o.getString("q"), o.getString("a"), opts);
+            return new Card(o.optString("t"), o.getString("q"), o.getString("a"), opts, o.optString("x", ""));
         } catch (Exception e) {
             return null;
         }
