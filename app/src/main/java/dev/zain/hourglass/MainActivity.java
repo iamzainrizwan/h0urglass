@@ -429,6 +429,13 @@ public class MainActivity extends Activity {
             log.setText(String.join("\n", GateService.LOG));
         }
         col.addView(log);
+        String crashes = Crash.read();
+        if (!crashes.isEmpty()) {
+            TextView c = ui.text("crashes\n" + crashes, 10, Ui.RED_BRIGHT, false);
+            c.setTextIsSelectable(true);
+            c.setPadding(0, ui.dp(16), 0, 0);
+            col.addView(c);
+        }
     }
 
     // ── dialogs

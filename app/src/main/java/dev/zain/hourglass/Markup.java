@@ -22,18 +22,35 @@ import java.util.regex.Pattern;
  * **bold**, and [[wikilinks]] / [text](url) as their text.
  */
 final class Markup {
-    private static final Pattern INLINE = Pattern.compile(
-            "`([^`]+)`"                                  // 1 code
-                    + "|\\$([^$]+)\\$"                   // 2 latex
-                    + "|\\*\\*(.+?)\\*\\*"               // 3 bold
-                    + "|\\[\\[([^\\]|]+)(?:\\|([^\\]]+))?]]" // 4,5 wikilink
-                    + "|\\[([^\\]]+)]\\([^)]*\\)"        // 6 link
-                    + "|\\^(\\([^)]*\\)|[A-Za-z0-9]+)"); // 7 exponent
+    /**
+     * Patterns live in holder classes so one that fails to compile fails inside inline()'s
+     * try, not at class load. Every bracket and brace is escaped: Android's ICU regex is
+     * stricter than the JDK's.
+     */
+    private static final class P {
+        static final Pattern INLINE = Pattern.compile(
+                "`([^`]+)`"                                              // 1 code
+                        + "|\\$([^\\$]+)\\$"                             // 2 latex
+                        + "|\\*\\*(.+?)\\*\\*"                           // 3 bold
+                        + "|\\[\\[([^\\]\\|]+)(?:\\|([^\\]]+))?\\]\\]"   // 4,5 wikilink
+                        + "|\\[([^\\]]+)\\]\\([^\\)]*\\)"                // 6 link
+                        + "|\\^(\\([^\\)]*\\)|[A-Za-z0-9]+)");           // 7 exponent
+    }
 
+    /** Never throws: anything unexpected falls back to the plain text (and is noted). */
     static CharSequence inline(String s) {
+        try {
+            return format(s);
+        } catch (Throwable e) {
+            Crash.note("markup", e);
+            return s;
+        }
+    }
+
+    private static CharSequence format(String s) {
         s = s.replace("\\$", "\u0000"); // escaped \$ is money, not maths
         SpannableStringBuilder out = new SpannableStringBuilder();
-        Matcher m = INLINE.matcher(s);
+        Matcher m = P.INLINE.matcher(s);
         int last = 0;
         while (m.find()) {
             out.append(s, last, m.start());
@@ -77,18 +94,20 @@ final class Markup {
             Map.entry("\\theta", "θ"), Map.entry("\\Theta", "Θ"), Map.entry("\\Omega", "Ω"), Map.entry("\\mod", "mod"),
             Map.entry("\\{", "{"), Map.entry("\\}", "}"), Map.entry("\\,", " "), Map.entry("\\;", " "), Map.entry("\\!", ""));
 
-    private static final Pattern LATEX = Pattern.compile(
-            "\\\\frac\\{([^{}]*)}\\{([^{}]*)}"     // 1,2
-                    + "|\\\\sqrt\\{([^{}]*)}"          // 3
-                    + "|\\\\(?:text|mathrm|mathbf|operatorname)\\{([^{}]*)}" // 4
-                    + "|\\^\\{([^{}]*)}|\\^(\\w)"      // 5,6 superscript
-                    + "|_\\{([^{}]*)}|_(\\w)"          // 7,8 subscript
-                    + "|(\\\\[A-Za-z]+|\\\\[{},;!])"); // 9 symbol
+    private static final class L {
+        static final Pattern LATEX = Pattern.compile(
+                "\\\\frac\\{([^\\{\\}]*)\\}\\{([^\\{\\}]*)\\}"                   // 1,2
+                        + "|\\\\sqrt\\{([^\\{\\}]*)\\}"                          // 3
+                        + "|\\\\(?:text|mathrm|mathbf|operatorname)\\{([^\\{\\}]*)\\}" // 4
+                        + "|\\^\\{([^\\{\\}]*)\\}|\\^(\\w)"                      // 5,6 superscript
+                        + "|_\\{([^\\{\\}]*)\\}|_(\\w)"                          // 7,8 subscript
+                        + "|(\\\\[A-Za-z]+|\\\\[\\{\\},;!])");                   // 9 symbol
+    }
 
     /** Small LaTeX subset to readable unicode with real super/subscripts. */
     static CharSequence latex(String s) {
         SpannableStringBuilder out = new SpannableStringBuilder();
-        Matcher m = LATEX.matcher(s);
+        Matcher m = L.LATEX.matcher(s);
         int last = 0;
         while (m.find()) {
             out.append(s, last, m.start());
