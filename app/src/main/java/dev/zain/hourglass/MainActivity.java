@@ -396,6 +396,53 @@ public class MainActivity extends Activity {
         deck.setLineSpacing(0, 1.2f);
         deck.setPadding(0, ui.dp(16), 0, 0);
         col.addView(deck);
+
+        ui.section(col, "backup");
+        String last = getSharedPreferences("config", MODE_PRIVATE).getString("backup_day", null);
+        TextView info = ui.text("saved nightly to Downloads/" + Backup.NAME + (last == null ? "" : " · last " + last)
+                + ". it survives an uninstall: import it after reinstalling.", 11, Ui.FG_DIM, false);
+        info.setLineSpacing(0, 1.2f);
+        col.addView(info);
+        LinearLayout row = ui.row();
+        TextView exp = ui.button("export now", Ui.FG_MID);
+        exp.setOnClickListener(v -> bg.execute(() -> {
+            boolean ok = Backup.export(this);
+            runOnUiThread(() -> { android.widget.Toast.makeText(this, ok ? "saved to Downloads" : "export failed", android.widget.Toast.LENGTH_SHORT).show(); rerender(); });
+        }));
+        TextView imp = ui.button("import backup", Ui.FG_MID);
+        imp.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json"), IMPORT));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+        lp.rightMargin = ui.dp(6);
+        row.addView(exp, lp);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -2, 1);
+        rp.leftMargin = ui.dp(6);
+        row.addView(imp, rp);
+        LinearLayout.LayoutParams rowp = new LinearLayout.LayoutParams(-1, -2);
+        rowp.topMargin = ui.dp(12);
+        col.addView(row, rowp);
+    }
+
+    private static final int IMPORT = 41;
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != IMPORT || res != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        bg.execute(() -> {
+            String msg;
+            try {
+                Backup.restore(this, uri);
+                msg = "backup restored";
+            } catch (Exception e) {
+                Crash.note("backup import", e);
+                msg = "couldn't read that file";
+            }
+            String m = msg;
+            runOnUiThread(() -> { android.widget.Toast.makeText(this, m, android.widget.Toast.LENGTH_SHORT).show(); rerender(); });
+        });
     }
 
     private interface Toggle { void set(boolean on); }

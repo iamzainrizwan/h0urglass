@@ -115,6 +115,7 @@ public class GateService extends AccessibilityService {
         @Override
         public void run() {
             bg.execute(() -> {
+                Backup.daily(GateService.this);
                 Helm.Status s = Helm.fetch();
                 if (s == null) return;
                 Set<Integer> fresh = Config.newTicks(GateService.this, s.done());
