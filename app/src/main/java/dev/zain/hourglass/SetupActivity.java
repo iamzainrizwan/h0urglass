@@ -444,7 +444,12 @@ public class SetupActivity extends Activity {
             result.setText("checking…");
             bg.execute(() -> {
                 Helm.Status h = Helm.fetch(this);
-                String r = Config.helmBases(this).length == 0 ? "no address set" : h == null ? "✗ couldn't reach it (or it's before 5am)" : "✓ plan ok";
+                // android only resolves .local names from 12 on
+                boolean mdns = android.os.Build.VERSION.SDK_INT < 31 && String.join(",", Config.helmBases(this)).contains(".local");
+                String r = Config.helmBases(this).length == 0 ? "no address set"
+                        : h != null ? "✓ plan ok"
+                        : mdns ? "✗ couldn't reach it: this phone can't look up .local names (android 12+ only), so use the server's ip"
+                        : "✗ couldn't reach it (or it's before 5am)";
                 runOnUiThread(() -> { result.setText(r); result.setTextColor(r.startsWith("✓") ? Ui.BLUE_BRIGHT : Ui.RED_BRIGHT); });
             });
         });
