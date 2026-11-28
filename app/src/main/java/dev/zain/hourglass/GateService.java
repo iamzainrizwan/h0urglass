@@ -49,7 +49,6 @@ public class GateService extends AccessibilityService {
     private volatile String current;
     private long lastSystemUiAt = -NOTIF_WINDOW_MS;
     private long lastReelsCheck;
-    private boolean reelsProbed;
 
     /** kind != null means blocked; otherwise remainingMs/used describe what's left. */
     private record Verdict(String kind, String reason, long remainingMs, float used, boolean bonus) {}
@@ -123,7 +122,7 @@ public class GateService extends AccessibilityService {
         current = pkg;
         log(prev + " -> " + pkg);
         if (pkg.equals(getPackageName())) return;
-        if (pkg.equals(Config.IG)) reelsProbed = false;
+        if (pkg.equals(Config.IG)) lastProbe = "";
         warned.remove(pkg);
 
         if (TIKTOK.contains(pkg) && now >= sessionEnd) {
@@ -220,22 +219,63 @@ public class GateService extends AccessibilityService {
         }
     }
 
-    /** Instagram's Reels tab is a bottom-bar tab with this view id; DMs and the feed stay usable. */
+    private String lastProbe = "";
+
+    /**
+     * Blocks Instagram's Reels *tab* (a reel opened from DMs has no selected tab, so it plays).
+     * Two signals, either is enough: the tab's view id ends in clips_tab, or its
+     * accessibility label is "Reels"; and it's selected. Every distinct tab-bar state is
+     * written to the debug log so a changed Instagram layout can be diagnosed from the phone.
+     */
     private void checkReels() {
         long now = SystemClock.elapsedRealtime();
-        if (now - lastReelsCheck < 500 || !Config.blockReels(this)) return;
+        if (now - lastReelsCheck < 400 || !Config.blockReels(this)) return;
         lastReelsCheck = now;
-        AccessibilityNodeInfo root = getRootInActiveWindow();
-        if (root == null) return;
-        List<AccessibilityNodeInfo> tabs = root.findAccessibilityNodeInfosByViewId(Config.IG + ":id/clips_tab");
-        if (!reelsProbed) { log("reels probe: clips_tab nodes " + tabs.size()); reelsProbed = true; }
-        for (AccessibilityNodeInfo n : tabs) {
-            if (n.isSelected()) {
-                History.add(this, "reels", "instagram reels tab");
-                performGlobalAction(GLOBAL_ACTION_BACK);
-                Pill.show(this, Ui.BAN, "reels blocked", Ui.RED_BRIGHT, 0, -1, false);
-                return;
+
+        List<AccessibilityNodeInfo> roots = new java.util.ArrayList<>();
+        for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
+            AccessibilityNodeInfo r = w.getRoot();
+            if (r != null && r.getPackageName() != null && Config.IG.contentEquals(r.getPackageName())) roots.add(r);
+        }
+        if (roots.isEmpty()) {
+            AccessibilityNodeInfo r = getRootInActiveWindow();
+            if (r != null) roots.add(r);
+        }
+
+        StringBuilder probe = new StringBuilder();
+        boolean onReels = false;
+        java.util.ArrayDeque<AccessibilityNodeInfo> todo = new java.util.ArrayDeque<>(roots);
+        int seen = 0;
+        while (!todo.isEmpty() && seen++ < 1500) {
+            AccessibilityNodeInfo n = todo.poll();
+            String id = n.getViewIdResourceName();
+            CharSequence desc = n.getContentDescription();
+            String d = desc == null ? "" : desc.toString();
+            boolean tabby = (id != null && (id.contains("tab") || id.contains("clips") || id.contains("reel")))
+                    || d.equalsIgnoreCase("reels");
+            if (tabby) {
+                String shortId = id == null ? "-" : id.substring(id.indexOf('/') + 1);
+                probe.append(shortId);
+                if (!d.isEmpty()) probe.append('"').append(d.length() > 14 ? d.substring(0, 14) : d).append('"');
+                if (n.isSelected()) probe.append('*');
+                probe.append(' ');
+                boolean reelsTab = (id != null && id.endsWith("clips_tab")) || d.equalsIgnoreCase("reels");
+                if (reelsTab && n.isSelected()) onReels = true;
             }
+            for (int i = 0; i < n.getChildCount(); i++) {
+                AccessibilityNodeInfo c = n.getChild(i);
+                if (c != null) todo.add(c);
+            }
+        }
+        String p = probe.toString().trim();
+        if (!p.equals(lastProbe)) {
+            lastProbe = p;
+            log("ig " + (p.isEmpty() ? "(no tab/clips/reel nodes)" : p));
+        }
+        if (onReels) {
+            History.add(this, "reels", "instagram reels tab");
+            performGlobalAction(GLOBAL_ACTION_BACK);
+            Pill.show(this, Ui.BAN, "reels blocked", Ui.RED_BRIGHT, 0, -1, false);
         }
     }
 
