@@ -52,6 +52,13 @@ final class Widgets {
      * only, so the two headline numbers are images; everything small stays real text.
      */
     static android.graphics.Bitmap big(Context c, String s, float sp) {
+        // dot-matrix, to sit with the Nothing launcher's type and the music widget
+        float pitch = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp * 0.12f, c.getResources().getDisplayMetrics());
+        return DotFont.draw(s, pitch, Ui.FG_BRIGHT);
+    }
+
+    /** BlexMono bold as a bitmap (kept for anything that shouldn't be dots). */
+    static android.graphics.Bitmap bigMono(Context c, String s, float sp) {
         android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
         android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.SUBPIXEL_TEXT_FLAG);
         p.setTypeface(Ui.font(c, true));
