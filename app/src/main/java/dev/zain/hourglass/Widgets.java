@@ -57,6 +57,51 @@ final class Widgets {
         return DotFont.draw(s, pitch, Ui.FG_BRIGHT);
     }
 
+    /** A small hourglass: sand in the top bulb = left (0..1), the rest piled in the bottom. */
+    static android.graphics.Bitmap hourglass(Context c, float left) {
+        float d = c.getResources().getDisplayMetrics().density;
+        int w = Math.round(16 * d), h = Math.round(24 * d);
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas cv = new android.graphics.Canvas(b);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        float cap = 2 * d, top = cap + d, bot = h - cap - d, mid = h / 2f, inset = 2 * d, neck = 1.2f * d;
+        float cx = w / 2f, half = w / 2f - inset;
+        left = Math.max(0, Math.min(1, left));
+        // top sand: the lower part of the top bulb, down to the neck
+        p.setColor(left > 0.15f ? Ui.RED : Ui.RED_BRIGHT);
+        if (left > 0) {
+            float level = mid - (mid - top) * left;
+            float hw = neck + (half - neck) * (mid - level) / (mid - top);
+            android.graphics.Path s = new android.graphics.Path();
+            s.moveTo(cx - hw, level); s.lineTo(cx + hw, level); s.lineTo(cx + neck, mid); s.lineTo(cx - neck, mid); s.close();
+            cv.drawPath(s, p);
+        }
+        // bottom pile grows with what's been used, plus the falling stream while it's running
+        float ph = (bot - mid) * (1 - left) * 0.85f;
+        if (ph > 0) {
+            android.graphics.Path pile = new android.graphics.Path();
+            pile.moveTo(cx - half, bot); pile.lineTo(cx + half, bot); pile.lineTo(cx, bot - ph); pile.close();
+            cv.drawPath(pile, p);
+        }
+        if (left > 0 && left < 1) {
+            p.setStrokeWidth(d);
+            cv.drawLine(cx, mid, cx, bot - ph, p);
+        }
+        // glass and caps
+        p.setStyle(android.graphics.Paint.Style.STROKE);
+        p.setStrokeWidth(1.2f * d);
+        p.setColor(Ui.FG_DIM);
+        android.graphics.Path g = new android.graphics.Path();
+        g.moveTo(cx - half, top); g.lineTo(cx - neck, mid); g.lineTo(cx - half, bot);
+        g.moveTo(cx + half, top); g.lineTo(cx + neck, mid); g.lineTo(cx + half, bot);
+        cv.drawPath(g, p);
+        p.setStrokeWidth(2 * d);
+        p.setColor(Ui.FG_MID);
+        cv.drawLine(d, cap, w - d, cap, p);
+        cv.drawLine(d, h - cap, w - d, h - cap, p);
+        return b;
+    }
+
     /** BlexMono bold as a bitmap (kept for anything that shouldn't be dots). */
     static android.graphics.Bitmap bigMono(Context c, String s, float sp) {
         android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
@@ -124,6 +169,7 @@ final class Widgets {
             if (c.getPackageManager().getLaunchIntentForPackage(p) != null) apps.put(Usage.label(c, p), p);
         }
         List<String> pkgs = new ArrayList<>(apps.values());
+        float sand = 1f; // tightest remaining fraction across limited apps
         for (int i = 0; i < ROW.length; i++) {
             int[] r = ROW[i];
             if (i >= pkgs.size()) { v.setViewVisibility(r[0], View.GONE); continue; }
@@ -132,6 +178,7 @@ final class Widgets {
             long used = win.of(p);
             if (GateService.TIKTOK.contains(p)) used = Math.max(0, used - Config.linkMsThisWindow(c));
             boolean locked = !Config.windowPaid(c, p), out = !locked && used >= lim;
+            sand = Math.min(sand, locked || out ? 0f : 1f - (float) used / Math.max(1, lim));
             v.setViewVisibility(r[0], View.VISIBLE);
             v.setTextViewText(r[1], Usage.label(c, p));
             v.setTextViewText(r[2], locked ? "locked" : out ? "out" : Ui.mins(lim - used) + " left");
@@ -140,6 +187,7 @@ final class Widgets {
             v.setViewVisibility(r[4], locked || out ? View.VISIBLE : View.GONE);
             v.setProgressBar(r[3], 1000, (int) Math.min(1000, 1000 * used / Math.max(1, lim)), false);
         }
+        v.setImageViewBitmap(R.id.glass, hourglass(c, pkgs.isEmpty() ? 1f : sand));
         v.setOnClickPendingIntent(R.id.root, open(c, new Intent(c, MainActivity.class), 2));
         return v;
     }
