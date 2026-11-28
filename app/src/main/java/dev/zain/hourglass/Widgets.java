@@ -47,6 +47,23 @@ final class Widgets {
         });
     }
 
+    /**
+     * Big white BlexMono bold text as a bitmap. Launchers draw widget text with system fonts
+     * only, so the two headline numbers are images; everything small stays real text.
+     */
+    static android.graphics.Bitmap big(Context c, String s, float sp) {
+        android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.SUBPIXEL_TEXT_FLAG);
+        p.setTypeface(Ui.font(c, true));
+        p.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, dm));
+        p.setColor(Ui.FG_BRIGHT);
+        android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
+        int w = (int) Math.ceil(p.measureText(s)) + 2, h = (int) Math.ceil(fm.descent - fm.ascent);
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(Math.max(1, w), Math.max(1, h), android.graphics.Bitmap.Config.ARGB_8888);
+        new android.graphics.Canvas(b).drawText(s, 0, -fm.ascent, p);
+        return b;
+    }
+
     private static int[] ids(Context c, AppWidgetManager m, Class<?> cls) {
         return m.getAppWidgetIds(new ComponentName(c, cls));
     }
@@ -60,7 +77,7 @@ final class Widgets {
 
     static RemoteViews hero(Context c) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_hero);
-        v.setTextViewText(R.id.date, new SimpleDateFormat("EEE d MMM", Locale.UK).format(new Date()).toLowerCase(Locale.UK));
+        v.setImageViewBitmap(R.id.date, big(c, new SimpleDateFormat("EEE d MMM", Locale.UK).format(new Date()).toLowerCase(Locale.UK), 24));
         Helm.Status h = Helm.recent(4 * 60_000L);
         int nowMin = Config.minutesOfDay(System.currentTimeMillis());
         if (h != null && h.nowLabel() != null && h.nowTo() > nowMin) {
@@ -90,7 +107,7 @@ final class Widgets {
     static RemoteViews time(Context c) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_time);
         long now = System.currentTimeMillis();
-        v.setTextViewText(R.id.total, Ui.mins(Usage.today(c).total()));
+        v.setImageViewBitmap(R.id.total, big(c, Ui.mins(Usage.today(c).total()), 22));
         v.setTextViewText(R.id.refresh, "refresh " + Ui.hhmm((Config.window() + 1) * Config.WINDOW_HOURS * 60 % (24 * 60)));
         Usage.Day win = Usage.compute(c, Config.windowStart(now), now);
 
