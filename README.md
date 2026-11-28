@@ -54,3 +54,7 @@ everything stays on the phone. no accounts, no analytics, no network calls excep
 ```
 
 release builds are signed from `~/.android/h0urglass-release.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) when it exists. plain java, no androidx, no kotlin.
+
+## licence
+
+MIT
