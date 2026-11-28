@@ -60,6 +60,10 @@ public class GateService extends AccessibilityService {
         }
     };
 
+    static long sessionRemainingMs() {
+        return Math.max(0, sessionEnd - SystemClock.elapsedRealtime());
+    }
+
     /** Called by LinkActivity just before it opens TikTok. */
     static void startSession(String why) {
         sessionEnd = SystemClock.elapsedRealtime() + SESSION_MS;

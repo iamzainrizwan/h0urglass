@@ -5,7 +5,7 @@
         <package android:name="com.zhiliaoapp.musically" />
         <package android:name="com.ss.android.ugc.trill" />
     </queries>
-    <application android:label="linkgate" android:theme="@android:style/Theme.DeviceDefault">
+    <application android:label="linkgate" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
