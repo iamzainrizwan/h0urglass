@@ -324,9 +324,10 @@ public class SetupActivity extends Activity {
         TextView paste = ui.button("paste cards  ›", Ui.FG_MID);
         paste.setOnClickListener(v -> pasteBox("paste cards", "deck name", "one card per line: question :: answer\n(or paste a quizlet copy, csv or json)", (name, body) -> {
             String msg;
-            try { msg = "added " + Decks.importText(this, name, body); } catch (Exception e) { msg = e.getMessage(); }
+            try { msg = "added " + Decks.importText(this, name, body); } catch (Exception e) { return e.getMessage(); }
             Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
             draw();
+            return null;
         }));
         ui.addButton(col, paste);
         TextView photos = ui.button("add photo cards  ›", Ui.FG_MID);
@@ -346,13 +347,16 @@ public class SetupActivity extends Activity {
             if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) picked.add(data.getClipData().getItemAt(i).getUri());
             else if (data.getData() != null) picked.add(data.getData());
             ui.menu(picked.size() + " photos", new String[]{"each photo is one card (I'll flip the real card)", "they go front, back, front, back…"}, -1,
-                    mode -> pasteBox("photo cards", "deck name", null, (name, unused) -> bg.execute(() -> {
-                        String msg;
-                        try { msg = "added " + Decks.importPhotos(this, name, picked, mode == 1); }
-                        catch (Exception e) { Crash.note("photo deck", e); msg = e.getMessage() == null ? "couldn't add those photos" : e.getMessage(); }
-                        String m = msg;
-                        runOnUiThread(() -> { Toast.makeText(this, m, Toast.LENGTH_LONG).show(); draw(); });
-                    })));
+                    mode -> pasteBox("photo cards", "deck name", null, (name, unused) -> {
+                        bg.execute(() -> {
+                            String msg;
+                            try { msg = "added " + Decks.importPhotos(this, name, picked, mode == 1); }
+                            catch (Exception e) { Crash.note("photo deck", e); msg = e.getMessage() == null ? "couldn't add those photos" : e.getMessage(); }
+                            String m = msg;
+                            runOnUiThread(() -> { Toast.makeText(this, m, Toast.LENGTH_LONG).show(); draw(); });
+                        });
+                        return null;
+                    }));
             return;
         }
         if (data.getData() == null) return;
@@ -407,16 +411,18 @@ public class SetupActivity extends Activity {
         gh.setOnClickListener(v -> pasteBox("github repo", "owner/name (optionally /folder)", null, (repo, unused) -> {
             String r = repo.trim().replaceFirst("^https?://github.com/", "").replaceAll("/$", "");
             String[] parts = r.split("/", 3);
-            if (parts.length < 2) { Toast.makeText(this, "use owner/name", Toast.LENGTH_SHORT).show(); return; }
+            if (parts.length < 2) return "use owner/name";
             Notes.add(this, "github", parts[1], parts[0] + "/" + parts[1], parts.length > 2 ? parts[2] : "");
             draw();
+            return null;
         }));
         ui.addButton(col, gh);
         TextView paste = ui.button("paste a note  ›", Ui.FG_MID);
         paste.setOnClickListener(v -> pasteBox("paste a note", "title", "paste the text (markdown works: **bold** terms become questions)", (title, body) -> {
             try { Notes.addPasted(this, title, body); Toast.makeText(this, "saved", Toast.LENGTH_SHORT).show(); }
-            catch (Exception e) { Toast.makeText(this, "couldn't save that", Toast.LENGTH_SHORT).show(); }
+            catch (Exception e) { return "couldn't save that"; }
             draw();
+            return null;
         }));
         ui.addButton(col, paste);
         TextView photos = ui.button("add photo cards  ›", Ui.FG_MID);
@@ -450,12 +456,14 @@ public class SetupActivity extends Activity {
                 String sub = folder.trim().isEmpty() ? "" : folder.trim().replaceAll("/?$", "/");
                 Notes.add(this, "helm", "helm notes", "", sub);
                 Toast.makeText(this, "added", Toast.LENGTH_SHORT).show();
+                return null;
             }));
             ui.addButton(col, notes);
         }
     }
 
-    private interface Pasted { void take(String name, String body); }
+    /** Returns an error to show in the box (which then stays open with the text kept), or null when done. */
+    private interface Pasted { String take(String name, String body); }
 
     /** A small rice-styled form: a one-line name and, if bodyHint isn't null, a big text box. */
     private void pasteBox(String title, String nameHint, String bodyHint, Pasted done) {
@@ -481,9 +489,19 @@ public class SetupActivity extends Activity {
             bp.topMargin = ui.dp(8);
             card.addView(body, bp);
         }
+        TextView err = ui.text("", 12, Ui.RED_BRIGHT, false);
+        err.setVisibility(View.GONE);
+        LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(-1, -2);
+        ep.topMargin = ui.dp(8);
+        card.addView(err, ep);
         TextView ok = ui.button("add", Ui.BLUE_BRIGHT);
         EditText b = body;
-        ok.setOnClickListener(v -> { d.dismiss(); done.take(name.getText().toString(), b == null ? "" : b.getText().toString()); });
+        ok.setOnClickListener(v -> {
+            String problem = done.take(name.getText().toString(), b == null ? "" : b.getText().toString());
+            if (problem == null) { d.dismiss(); return; }
+            err.setText(problem);
+            err.setVisibility(View.VISIBLE);
+        });
         LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(-1, -2);
         op.topMargin = ui.dp(12);
         card.addView(ok, op);
