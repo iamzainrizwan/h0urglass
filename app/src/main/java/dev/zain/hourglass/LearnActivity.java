@@ -143,16 +143,26 @@ public class LearnActivity extends Activity {
             col.addView(u);
         }
         ui.section(col, "earn time");
+        boolean tiktok = GateService.TIKTOK.contains(pkg);
         if ("links".equals(kind)) {
-            // tiktok: a steep way in, once per window
-            if (Config.tiktokBought(this)) {
-                hint("this window's 10 minutes are used · next chance at " + Ui.hhmm((Config.window() + 1) * Config.WINDOW_HOURS * 60));
-            } else {
-                TextView buy = ui.button("10 min · get " + Config.TIKTOK_CARDS + " cards right", Ui.BLUE_BRIGHT);
-                buy.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("pkg", pkg)));
-                ui.addButton(col, buy);
-                hint("each miss adds " + Config.TIKTOK_MISS_COST + " more cards · once per 6h window");
+            hint("links from chats still get 10 minutes each, even when tiktok's own time is used up");
+            return;
+        }
+        if (tiktok) {
+            // steep, and never by reading: TIKTOK_CARDS right, each miss adds more
+            String next = Ui.hhmm((Config.window() + 1) * Config.WINDOW_HOURS * 60);
+            if ("refresh".equals(kind)) {
+                TextView b = ui.button("earn tiktok's " + Config.windowLabel() + " refresh · " + Config.TIKTOK_CARDS + " cards", Ui.BLUE_BRIGHT);
+                b.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("pkg", pkg).putExtra("refresh", true)));
+                ui.addButton(col, b);
+            } else if ("limit".equals(kind) && !Config.tiktokBought(this)) {
+                TextView b = ui.button("+10m · get " + Config.TIKTOK_CARDS + " cards right", Ui.BLUE_BRIGHT);
+                b.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("pkg", pkg)));
+                ui.addButton(col, b);
+            } else if ("limit".equals(kind)) {
+                hint("this window's extra 10m is used · back at " + next);
             }
+            hint("each miss adds " + Config.TIKTOK_MISS_COST + " cards · links from chats always work (10m each)");
             return;
         }
         if ("refresh".equals(kind)) {

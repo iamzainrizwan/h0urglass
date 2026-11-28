@@ -44,7 +44,7 @@ public class QuizActivity extends Activity {
         getWindow().setWindowAnimations(android.R.style.Animation_Toast);
         pkg = getIntent().getStringExtra("pkg");
         refresh = getIntent().getBooleanExtra("refresh", false);
-        tiktok = pkg != null && GateService.TIKTOK.contains(pkg) && !refresh;
+        tiktok = pkg != null && GateService.TIKTOK.contains(pkg); // tiktok's quizzes are always the steep kind
         col = ui.column();
         setContentView(ui.page(col));
         next();
@@ -61,7 +61,8 @@ public class QuizActivity extends Activity {
         boolean practice = pkg == null;
         LinearLayout head = ui.row();
         String title = practice ? "practice · " + Config.practiceToday(this)[0] + " cards today"
-                : tiktok ? "10 min of tiktok · misses add " + Config.TIKTOK_MISS_COST
+                : tiktok && refresh ? "tiktok's " + Config.windowLabel() + " refresh · misses add " + Config.TIKTOK_MISS_COST
+                : tiktok ? "10 more min of tiktok · misses add " + Config.TIKTOK_MISS_COST
                 : refresh ? "earn the " + Config.windowLabel() + " refresh"
                 : "earn " + Ui.mins(Config.GRANT_MS) + " of " + Usage.label(this, pkg);
         head.addView(ui.text(title, 12, Ui.FG_DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
@@ -161,12 +162,12 @@ public class QuizActivity extends Activity {
             Config.countPractice(this, ok);
         }
         if (pkg != null && right >= target()) {
-            if (tiktok) {
-                Config.buyTiktok(this);
-                History.add(this, "quiz", "tiktok · " + right + "/" + asked + " right, 10m session");
-                GateService.startSession("bought with " + right + " cards");
-            } else if (refresh) {
+            if (refresh) {
                 Config.payWindow(this, pkg, right + "/" + asked + " cards");
+            } else if (tiktok) {
+                Config.buyTiktok(this);
+                Config.grant(this, pkg, Config.TIKTOK_EXTRA_MS);
+                History.add(this, "quiz", "tiktok · " + right + "/" + asked + " right, +10m");
             } else {
                 Config.countQuiz(this, pkg);
                 Config.grant(this, pkg);
@@ -220,13 +221,13 @@ public class QuizActivity extends Activity {
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-2, -2);
         ip.topMargin = ui.dp(160);
         col.addView(icon, ip);
-        TextView plus = ui.text(tiktok ? "10m" : refresh ? Config.windowLabel() : "+" + Ui.mins(Config.GRANT_MS), 56, Ui.FG_BRIGHT, true);
+        TextView plus = ui.text(refresh ? Config.windowLabel() : "+" + Ui.mins(tiktok ? Config.TIKTOK_EXTRA_MS : Config.GRANT_MS), 56, Ui.FG_BRIGHT, true);
         plus.setPadding(0, ui.dp(24), 0, ui.dp(8));
         col.addView(plus);
         col.addView(ui.text((refresh ? "refresh earned" : Usage.label(this, pkg) + " unlocked") + " · " + right + "/" + asked + " right", 12, Ui.FG_MID, false));
         Ui.flip(icon, 0);
         handler.postDelayed(() -> {
-            if (!refresh && !tiktok) GateService.pill(Ui.UNLOCK, Usage.label(this, pkg) + " · +" + Ui.mins(Config.GRANT_MS), Ui.BLUE_BRIGHT);
+            if (!refresh) GateService.pill(Ui.UNLOCK, Usage.label(this, pkg) + " · +" + Ui.mins(tiktok ? Config.TIKTOK_EXTRA_MS : Config.GRANT_MS), Ui.BLUE_BRIGHT);
             Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
             if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             finish();

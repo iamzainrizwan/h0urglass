@@ -31,6 +31,7 @@ final class Config {
         if (p.getBoolean("seeded", false)) {
             // v2: downtime off by default (nights are YouTube on the iPad, not this phone)
             if (!p.getBoolean("seeded_v2", false)) p.edit().putBoolean("downtime_on", false).putBoolean("seeded_v2", true).apply();
+            if (!p.getBoolean("seeded_v3", false)) seedTiktokLimit(p);
             return;
         }
         Set<String> distracting = new HashSet<>(GateService.TIKTOK);
@@ -47,6 +48,7 @@ final class Config {
                 .putBoolean("block_reels", true)
                 .putBoolean("seeded", true)
                 .apply();
+        seedTiktokLimit(p);
     }
 
     // limits (minutes, 0 = none)
@@ -151,7 +153,11 @@ final class Config {
     }
 
     static void grant(Context c, String pkg) {
-        p(c).edit().putLong("until_" + pkg, System.currentTimeMillis() + GRANT_MS).apply();
+        grant(c, pkg, GRANT_MS);
+    }
+
+    static void grant(Context c, String pkg, long ms) {
+        p(c).edit().putLong("until_" + pkg, System.currentTimeMillis() + ms).apply();
     }
 
     static long requestedAt(Context c, String pkg) {
@@ -262,6 +268,24 @@ final class Config {
     // ── TikTok's steep way in: TIKTOK_CARDS right, each miss adds TIKTOK_MISS_COST more,
     // for one 10-minute session, once per window
     static final int TIKTOK_CARDS = 10, TIKTOK_MISS_COST = 2;
+
+    /** TikTok: 30m per window like other apps; links override it (v3). */
+    private static void seedTiktokLimit(SharedPreferences p) {
+        SharedPreferences.Editor e = p.edit().putBoolean("seeded_v3", true);
+        for (String t : GateService.TIKTOK) e.putInt("limit_" + t, 30);
+        e.apply();
+    }
+
+    static final long TIKTOK_EXTRA_MS = 10 * 60_000L;
+
+    /** TikTok time watched from links this window; it doesn't count against the limit. */
+    static long linkMsThisWindow(Context c) {
+        return p(c).getLong("linkms_" + windowKey(), 0);
+    }
+
+    static void addLinkMs(Context c, long ms) {
+        if (ms > 0) p(c).edit().putLong("linkms_" + windowKey(), linkMsThisWindow(c) + ms).apply();
+    }
 
     static boolean tiktokBought(Context c) {
         return p(c).getBoolean("tiktok_" + windowKey(), false);

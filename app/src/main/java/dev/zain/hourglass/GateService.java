@@ -25,7 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Watches which app is in front and enforces everything: TikTok links-only sessions,
+ * Watches which app is in front and enforces everything: TikTok link sessions (which override its limit),
  * per-window app and category limits (four 6-hour windows; all but midnight's must be
  * earned), downtime, and the Instagram Reels tab. Anything blocked lands on the learn screen.
  */
@@ -57,11 +57,22 @@ public class GateService extends AccessibilityService {
     /** kind != null means blocked; otherwise remainingMs/used describe what's left in the window. */
     private record Verdict(String kind, String reason, long remainingMs, float used) {}
 
+    /** Wall-clock start of TikTok being on screen during a link session (that time is free). */
+    private long linkFgStart;
+
+    private void flushLinkTime() {
+        if (linkFgStart == 0) return;
+        Config.addLinkMs(this, System.currentTimeMillis() - linkFgStart);
+        linkFgStart = 0;
+    }
+
     private final Runnable kick = () -> {
         sessionEnd = 0;
+        flushLinkTime();
         if (current != null && TIKTOK.contains(current)) {
-            History.add(this, "kicked", "tiktok · 10 minutes up");
-            toLearn(current, "links", "10 minutes up · tap another link to watch it");
+            History.add(this, "kicked", "tiktok · link's 10 minutes up");
+            Pill.show(this, Ui.HOURGLASS_END, "tiktok · link time over", Ui.RED_BRIGHT, 0, -1, false);
+            enforce(current, false); // back on the normal allowance
         }
     };
 
@@ -143,18 +154,16 @@ public class GateService extends AccessibilityService {
         String prev = current;
         current = pkg;
         log(prev + " -> " + pkg);
+        if (prev != null && TIKTOK.contains(prev)) flushLinkTime();
         if (pkg.equals(getPackageName())) return;
         if (pkg.equals(Config.IG)) { lastProbe = ""; handler.removeCallbacks(reelsTick); handler.post(reelsTick); }
 
-        if (TIKTOK.contains(pkg) && now >= sessionEnd) {
-            if (now - lastSystemUiAt < NOTIF_WINDOW_MS && Config.allowNotifications(this)) {
+        if (TIKTOK.contains(pkg)) {
+            if (now >= sessionEnd && now - lastSystemUiAt < NOTIF_WINDOW_MS && Config.allowNotifications(this)) {
                 History.add(this, "session", "tiktok · from notification");
                 startSession("notification");
-            } else {
-                History.add(this, "blocked", "tiktok · opened from " + prev);
-                toLearn(pkg, "links", "links only · tap one in a chat to watch it");
-                return;
             }
+            if (now < sessionEnd) { linkFgStart = System.currentTimeMillis(); return; } // a link: limit doesn't apply
         }
         enforce(pkg, true);
     }
@@ -191,6 +200,7 @@ public class GateService extends AccessibilityService {
     /** null when pkg has no restrictions, or is allowed with no limit to count down. */
     private Verdict check(String pkg) {
         if (Config.granted(this, pkg)) return null;
+        if (TIKTOK.contains(pkg) && sessionRemainingMs() > 0) return null;
         if (Config.distracting(this).contains(pkg) && Config.inDowntime(this)) {
             return new Verdict("downtime", "downtime until " + Ui.hhmm(Config.downtimeEnd(this)), 0, 1);
         }
@@ -207,10 +217,12 @@ public class GateService extends AccessibilityService {
         long remaining = Long.MAX_VALUE;
         float used = 0;
         String reason = null;
+        long mine = win.of(pkg);
+        if (TIKTOK.contains(pkg)) mine = Math.max(0, mine - Config.linkMsThisWindow(this)); // link time is free
         if (lim > 0) {
             long l = lim * 60_000L;
-            remaining = l - win.of(pkg);
-            used = (float) win.of(pkg) / l;
+            remaining = l - mine;
+            used = (float) mine / l;
             reason = lim + "m used this window · refreshes " + next;
         }
         if (catLim > 0) {
