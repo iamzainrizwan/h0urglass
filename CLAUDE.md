@@ -1,0 +1,33 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+h0urglass: an Android app (package `dev.zain.hourglass`) that limits scrolling apps and makes you earn time back with flashcards or reading. See README.md for the user-facing rules.
+
+## Commands
+
+```sh
+./gradlew assembleDebug                      # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest lintRelease      # unit tests + lint (keep lint clean)
+./gradlew testDebugUnitTest --tests dev.zain.hourglass.PageQuizTest   # one test class
+./gradlew assembleRelease                    # signed if ~/.android/h0urglass-release.properties exists
+```
+
+adb is at `~/Android/Sdk/platform-tools/adb` (not on PATH). Prefs on the phone: `adb shell run-as dev.zain.hourglass cat shared_prefs/config.xml`.
+
+## Constraints
+
+- Plain Java 17, platform APIs only: no androidx, no Kotlin, no libraries (JUnit for tests only). Views are built in code (`Ui`), not XML layouts.
+- minSdk 26: Android 8 must work. Android's regex engine is ICU, so escape braces and similar in patterns (past crashes came from this).
+- No hardcoded personal data or server addresses in code; everything personal comes from setup. Bump `versionCode` in `app/build.gradle` for a release.
+
+## Architecture
+
+- `GateService` (accessibility service) is the enforcer: watches the foreground app/window and applies links-only sessions, per-window limits, the morning gate, helm focus blocks, downtime and blocked sections (`Sections`: Reels, Shorts). Anything blocked is sent to `LearnActivity`.
+- `Config` holds all state in the `config` SharedPreferences: per-app rules, limit windows (four 6-hour windows; midnight free, the rest earned per app), carry-over, earned time. Upgrade migrations live at the top of `Config` as `seeded_vN` flags; add a new flag rather than editing an old one, since migrations that already ran on a phone never run again.
+- Earning: `QuizActivity` (cards from `Decks`/`Cards`, spaced repetition) and `ReaderActivity` (notes from `Notes`, with reading checks from `PageQuiz`). `LearnActivity` is the hub a block lands on.
+- `Notes` lists notes from configured sources (phone folder via SAF, GitHub repo, pasted, helm file API), caching each source's listing in `index.txt` as an offline fallback. `Markup`/`Highlight`/`Docx` render content.
+- `Helm` fetches today's plan from an optional self-hosted helm server (`<base>/plan`, bases tried in order from `Config.helmBases`); returns null before 05:00. Ticking a helm block pays the current window.
+- `Usage` reads Android's usage stats; `History` logs events; `Backup` writes the nightly `Downloads/h0urglass-backup.json` and handles import.
+- Widgets: `HeroWidget`, `TimeWidget`, `LearnWidget` share drawing in `Widgets`; headline text is drawn as bitmaps (`DotFont`). `Crash` is the Application class that records crashes.
+- `SetupActivity` is the first-run flow and the settings screen (apps, decks, notes, helm address).
