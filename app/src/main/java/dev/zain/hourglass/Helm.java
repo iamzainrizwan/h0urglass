@@ -55,6 +55,18 @@ final class Helm {
         return null;
     }
 
+    /** Blocking connection test, whatever the time: the first base whose /plan parses, or null. */
+    static String reachable(android.content.Context c) {
+        for (String base : Config.helmBases(c)) {
+            try {
+                new JSONArray(get(base + "/plan"));
+                return base;
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
     private static String get(String url) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(2500);
