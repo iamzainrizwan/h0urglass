@@ -7,20 +7,24 @@ import java.util.Calendar;
 import java.util.HashSet;
 import java.util.Set;
 
-/** Limits, downtime and override state, all in one SharedPreferences file. */
+/**
+ * All settings and earned-time state, in one SharedPreferences file. The rules: every limited
+ * app (or the short-form bucket, see {@link Budget}) has a bank of minutes that empties at
+ * midnight. Each 6-hour window offers one refresh (a quiz, or reading plus a check) that adds
+ * the budget's allowance; the midnight window's refresh is free. Boosts add a bigger chunk a
+ * couple of times a day. Steep budgets cost extra cards per miss and their bank empties at
+ * the end of every window.
+ */
 final class Config {
     static final String IG = "com.instagram.android", YT = "com.google.android.youtube";
 
-    /** An override unlocks this long after it's requested... */
-    static final long OVERRIDE_DELAY_MS = 6 * 3600_000L;
-    /** ...stays claimable for a day after that... */
-    static final long OVERRIDE_EXPIRY_MS = 24 * 3600_000L;
-    /** ...and, like a quiz, buys this much time. */
-    static final long GRANT_MS = 30 * 60_000L;
-    static final int QUIZ_CARDS = 5;
-    static final int QUIZ_PER_APP_PER_DAY = 2;
-
     static final int[] LIMIT_CHOICES = {0, 5, 10, 15, 20, 30, 45, 60, 90, 120};
+    static final int[] CATEGORY_CHOICES = {0, 30, 60, 90, 120, 180, 240, 300, 360};
+    static final int[] CARD_CHOICES = {3, 5, 8, 10, 15, 20};
+    static final int[] MISS_CHOICES = {0, 1, 2, 3, 5};
+
+    static final int DEFAULT_CARDS = 5, STEEP_CARDS = 10, STEEP_MISS = 2;
+    static final int BOOST_CARDS = 10, BOOSTS_PER_DAY = 2, BOOST_MIN = 30;
 
     private static SharedPreferences p(Context c) {
         return c.getSharedPreferences("config", Context.MODE_PRIVATE);
@@ -31,8 +35,8 @@ final class Config {
         if (!p.getBoolean("seeded", false)) {
             // a fresh install: nothing is limited until the setup flow says so
             p.edit().putBoolean("seeded", true).putBoolean("seeded_v2", true).putBoolean("seeded_v3", true)
-                    .putBoolean("seeded_v4", true).putBoolean("seeded_v5", true).putBoolean("downtime_on", false)
-                    .putInt("downtime_start", 60).putInt("downtime_end", 600).apply();
+                    .putBoolean("seeded_v4", true).putBoolean("seeded_v5", true).putBoolean("seeded_v6", true)
+                    .putBoolean("downtime_on", false).putInt("downtime_start", 60).putInt("downtime_end", 600).apply();
             return;
         }
         // an install from before the setup flow: keep its behaviour exactly
@@ -55,8 +59,37 @@ final class Config {
             p.edit().putBoolean("seeded_v4", true).putBoolean("setup_done", true)
                     .putStringSet("links_only", new HashSet<>(Known.TIKTOK)).putStringSet("steep", new HashSet<>(Known.TIKTOK))
                     .putBoolean("section_ig_reels", p.getBoolean("block_reels", true))
-                    .putStringSet("decks_on", Set.of("cs-interview")).putBoolean("morning_on", true).apply();
+                    .putStringSet("decks_on", Set.of("cs-interview")).apply();
         }
+        if (!p.getBoolean("seeded_v6", false)) migrateToBanks(p);
+    }
+
+    /**
+     * v6: per-6h limits become allowances per refresh; tiktok's limit and the reels/shorts
+     * blocks become the short-form bucket (steep); steep becomes per-budget numbers; the
+     * downtime list, morning gate, overrides and carry-past-midnight go.
+     */
+    private static void migrateToBanks(SharedPreferences p) {
+        SharedPreferences.Editor e = p.edit().putBoolean("seeded_v6", true);
+        Set<String> steep = p.getStringSet("steep", Set.of());
+        int shortMin = 0;
+        for (var en : p.getAll().entrySet()) {
+            String k = en.getKey();
+            if (k.startsWith("limit_") && en.getValue() instanceof Integer i) {
+                String pkg = k.substring(6);
+                if (Known.TIKTOK.contains(pkg)) shortMin = Math.max(shortMin, i);
+                else if (i > 0) {
+                    e.putInt("allow_" + pkg, i);
+                    if (steep.contains(pkg)) e.putInt("cards_" + pkg, STEEP_CARDS).putInt("miss_" + pkg, STEEP_MISS);
+                }
+            }
+            if (k.startsWith("limit_") || k.startsWith("req_") || k.startsWith("until_") || k.startsWith("section_")
+                    || k.startsWith("morning_") || k.startsWith("quiz_") || k.startsWith("extra_") || k.startsWith("paid_")) e.remove(k);
+        }
+        boolean sections = p.getBoolean("section_ig_reels", false) || p.getBoolean("section_yt_shorts", false);
+        if (shortMin == 0 && sections) shortMin = 10;
+        if (shortMin > 0) e.putInt("allow_" + SHORT, shortMin).putInt("cards_" + SHORT, STEEP_CARDS).putInt("miss_" + SHORT, STEEP_MISS);
+        e.remove("steep").remove("distracting").remove("carry_overnight").remove("screen_off").remove("block_reels").apply();
     }
 
     // ── setup and per-app rules
@@ -91,23 +124,6 @@ final class Config {
         return new HashSet<>(p(c).getStringSet("links_only", Set.of()));
     }
 
-    /** Earning time for this app takes the steep quiz: STEEP_CARDS right, misses add more. */
-    static boolean steep(Context c, String pkg) {
-        return inSet(c, "steep", pkg);
-    }
-
-    static void setSteep(Context c, String pkg, boolean on) {
-        putInSet(c, "steep", pkg, on);
-    }
-
-    static boolean sectionOn(Context c, String id) {
-        return p(c).getBoolean("section_" + id, false);
-    }
-
-    static void setSection(Context c, String id, boolean on) {
-        p(c).edit().putBoolean("section_" + id, on).apply();
-    }
-
     /** helm's API base URLs, tried in order (comma-separated); empty = no helm. */
     static String[] helmBases(Context c) {
         String s = p(c).getString("helm_url", "").trim();
@@ -128,29 +144,93 @@ final class Config {
         p(c).edit().putString("notes_root", r).apply();
     }
 
-    // limits (minutes, 0 = none)
-    static int limit(Context c, String pkg) {
-        return p(c).getInt("limit_" + pkg, 0);
+    // ── budgets: an app's package, or SHORT
+
+    /** The short-form bucket: tiktok, instagram reels and youtube shorts share one budget. */
+    static final String SHORT = "short";
+
+    /** Minutes one refresh adds to the bank (0 = not limited). */
+    static int allowance(Context c, String id) {
+        return p(c).getInt("allow_" + id, 0);
     }
 
-    static void setLimit(Context c, String pkg, int min) {
-        p(c).edit().putInt("limit_" + pkg, min).apply();
+    static void setAllowance(Context c, String id, int min) {
+        p(c).edit().putInt("allow_" + id, min).apply();
     }
 
+    static boolean shortOn(Context c) {
+        return allowance(c, SHORT) > 0;
+    }
+
+    /** Which budget an app's time comes out of. */
+    static String budgetOf(Context c, String pkg) {
+        return Known.TIKTOK.contains(pkg) && shortOn(c) ? SHORT : pkg;
+    }
+
+    static String label(Context c, String id) {
+        if (id.startsWith("cat:")) return id.substring(4) + " apps";
+        return SHORT.equals(id) ? "short form" : Usage.label(c, id);
+    }
+
+    /** Every limited budget (apps and short form). */
+    static Set<String> limited(Context c) {
+        Set<String> out = new HashSet<>();
+        for (var e : p(c).getAll().entrySet()) {
+            if (e.getKey().startsWith("allow_") && e.getValue() instanceof Integer i && i > 0) out.add(e.getKey().substring(6));
+        }
+        return out;
+    }
+
+    /** Cards right needed for a refresh. */
+    static int cards(Context c, String id) {
+        return p(c).getInt("cards_" + id, DEFAULT_CARDS);
+    }
+
+    /** Extra cards each wrong guess costs; above 0 makes the budget steep. */
+    static int missCost(Context c, String id) {
+        return p(c).getInt("miss_" + id, 0);
+    }
+
+    static boolean steep(Context c, String id) {
+        return missCost(c, id) > 0;
+    }
+
+    static void setCards(Context c, String id, int n) {
+        p(c).edit().putInt("cards_" + id, n).apply();
+    }
+
+    static void setMissCost(Context c, String id, int n) {
+        p(c).edit().putInt("miss_" + id, n).apply();
+    }
+
+    /** Steep on: STEEP_CARDS and STEEP_MISS; off: DEFAULT_CARDS and no miss cost. */
+    static void setSteep(Context c, String id, boolean on) {
+        p(c).edit().putInt("cards_" + id, on ? STEEP_CARDS : DEFAULT_CARDS).putInt("miss_" + id, on ? STEEP_MISS : 0).apply();
+    }
+
+    static int boostCards(Context c) {
+        return p(c).getInt("boost_cards", BOOST_CARDS);
+    }
+
+    static int boostMinutes(Context c) {
+        return p(c).getInt("boost_min", BOOST_MIN);
+    }
+
+    static int boostsPerDay(Context c) {
+        return p(c).getInt("boosts_per_day", BOOSTS_PER_DAY);
+    }
+
+    static void setBoost(Context c, int cards, int min, int perDay) {
+        p(c).edit().putInt("boost_cards", cards).putInt("boost_min", min).putInt("boosts_per_day", perDay).apply();
+    }
+
+    // category caps: minutes a day across every app in an android category
     static int categoryLimit(Context c, String cat) {
         return p(c).getInt("catlimit_" + cat, 0);
     }
 
     static void setCategoryLimit(Context c, String cat, int min) {
         p(c).edit().putInt("catlimit_" + cat, min).apply();
-    }
-
-    static Set<String> limitedApps(Context c) {
-        Set<String> out = new HashSet<>();
-        for (var e : p(c).getAll().entrySet()) {
-            if (e.getKey().startsWith("limit_") && e.getValue() instanceof Integer i && i > 0) out.add(e.getKey().substring(6));
-        }
-        return out;
     }
 
     static Set<String> limitedCategories(Context c) {
@@ -161,17 +241,7 @@ final class Config {
         return out;
     }
 
-    // downtime
-    static Set<String> distracting(Context c) {
-        return new HashSet<>(p(c).getStringSet("distracting", Set.of()));
-    }
-
-    static void setDistracting(Context c, String pkg, boolean on) {
-        Set<String> s = distracting(c);
-        if (on) s.add(pkg); else s.remove(pkg);
-        p(c).edit().putStringSet("distracting", s).apply();
-    }
-
+    // downtime: every limited app is shut between these times
     static boolean downtimeOn(Context c) {
         return p(c).getBoolean("downtime_on", false);
     }
@@ -209,67 +279,6 @@ final class Config {
         p(c).edit().putBoolean("allow_notifications", on).apply();
     }
 
-    // overrides and quiz grants
-    enum Override { NONE, PENDING, READY }
-
-    /** Wall-clock time until which pkg is let through regardless of limits and downtime. */
-    static long grantedUntil(Context c, String pkg) {
-        return p(c).getLong("until_" + pkg, 0);
-    }
-
-    static boolean granted(Context c, String pkg) {
-        return System.currentTimeMillis() < grantedUntil(c, pkg);
-    }
-
-    static void grant(Context c, String pkg) {
-        grant(c, pkg, GRANT_MS);
-    }
-
-    static void grant(Context c, String pkg, long ms) {
-        p(c).edit().putLong("until_" + pkg, System.currentTimeMillis() + ms).apply();
-    }
-
-    static long requestedAt(Context c, String pkg) {
-        return p(c).getLong("req_" + pkg, 0);
-    }
-
-    static Override override(Context c, String pkg) {
-        long req = requestedAt(c, pkg), now = System.currentTimeMillis();
-        if (req == 0) return Override.NONE;
-        if (now < req + OVERRIDE_DELAY_MS) return Override.PENDING;
-        if (now < req + OVERRIDE_DELAY_MS + OVERRIDE_EXPIRY_MS) return Override.READY;
-        p(c).edit().remove("req_" + pkg).apply();
-        return Override.NONE;
-    }
-
-    static void requestOverride(Context c, String pkg) {
-        p(c).edit().putLong("req_" + pkg, System.currentTimeMillis()).apply();
-    }
-
-    static void cancelOverride(Context c, String pkg) {
-        p(c).edit().remove("req_" + pkg).apply();
-    }
-
-    static void useOverride(Context c, String pkg) {
-        p(c).edit().remove("req_" + pkg).apply();
-        grant(c, pkg);
-    }
-
-    static Set<String> overridePackages(Context c) {
-        Set<String> out = new HashSet<>();
-        for (String k : p(c).getAll().keySet()) if (k.startsWith("req_")) out.add(k.substring(4));
-        return out;
-    }
-
-    static int quizzesToday(Context c, String pkg) {
-        return p(c).getInt("quiz_" + pkg + "_" + Usage.iso(System.currentTimeMillis()), 0);
-    }
-
-    static void countQuiz(Context c, String pkg) {
-        String k = "quiz_" + pkg + "_" + Usage.iso(System.currentTimeMillis());
-        p(c).edit().putInt(k, p(c).getInt(k, 0) + 1).apply();
-    }
-
     /** {answered, right} on the learn screen today. */
     static int[] practiceToday(Context c) {
         String d = Usage.iso(System.currentTimeMillis());
@@ -287,10 +296,11 @@ final class Config {
                 .putInt("practice_ok_" + d, p(c).getInt("practice_ok_" + d, 0) + (ok ? 1 : 0)).apply();
     }
 
-    // ── 6-hour windows: limits count per window; midnight's is free, the rest are earned
-    static final int WINDOW_HOURS = 6;
-    /** Reading this long in one window pays for it, same as a quiz. */
+    // ── 6-hour windows
+    static final int WINDOW_HOURS = 6, WINDOWS = 24 / WINDOW_HOURS;
+    /** Reading this long in one window unlocks a check on the note; passing it is a refresh. */
     static final long READ_TO_EARN_MS = 5 * 60_000L;
+    static final int PAGE_QUESTIONS = 3;
 
     static int window() {
         return Calendar.getInstance().get(Calendar.HOUR_OF_DAY) / WINDOW_HOURS;
@@ -314,73 +324,63 @@ final class Config {
         return Ui.hhmm(window() * WINDOW_HOURS * 60);
     }
 
-    /** Each limited app earns each window separately; the midnight window is free. */
-    static boolean windowPaid(Context c, String pkg) {
-        return window() == 0 || p(c).getBoolean("paidall_" + windowKey(), false)
-                || p(c).getBoolean("paid_" + pkg + "_" + windowKey(), false);
+    /** When the next window (and its refresh) starts, as HH:mm. */
+    static String nextWindowLabel() {
+        return Ui.hhmm((window() + 1) * WINDOW_HOURS * 60 % (24 * 60));
     }
 
-    // ── carry-over: when a window ends, whatever of its limit wasn't used (earned or not) is
-    // banked into the next one, and banked time can be spent before the window is earned.
-    // It builds up through the day and starts clean at midnight unless carryOvernight is on.
-    // Steep apps never carry.
-
-    static boolean carryOvernight(Context c) {
-        return p(c).getBoolean("carry_overnight", false);
+    /** Whether budget id's refresh for window w today has been earned (midnight's is free). */
+    static boolean refreshed(Context c, String id, int w) {
+        String k = Usage.iso(System.currentTimeMillis()) + "_" + w;
+        return w == 0 || p(c).getBoolean("paidall_" + k, false) || p(c).getBoolean("ref_" + id + "_" + k, false);
     }
 
-    static void setCarryOvernight(Context c, boolean on) {
-        p(c).edit().putBoolean("carry_overnight", on).apply();
-        CARRY.clear();
+    /** This window's refresh is still there to earn. */
+    static boolean refreshDue(Context c, String id) {
+        return !refreshed(c, id, window());
     }
 
-    private static final java.util.Map<String, Long> CARRY = new java.util.HashMap<>();
-
-    /** Start of window idx on the day dayOffset days from today (idx past the last rolls into the next day). */
-    private static long windowAt(int dayOffset, int idx) {
-        Calendar c = Calendar.getInstance();
-        c.add(Calendar.DAY_OF_YEAR, dayOffset);
-        c.set(Calendar.HOUR_OF_DAY, idx * WINDOW_HOURS);
-        c.set(Calendar.MINUTE, 0);
-        c.set(Calendar.SECOND, 0);
-        c.set(Calendar.MILLISECOND, 0);
-        return c.getTimeInMillis();
+    static void refresh(Context c, String id, String how) {
+        if (!refreshDue(c, id)) return;
+        p(c).edit().putBoolean("ref_" + id + "_" + windowKey(), true).apply();
+        String label = label(c, id);
+        History.add(c, "refresh", label + " · +" + allowance(c, id) + "m · " + windowLabel() + " refresh · " + how);
+        GateService.pill(Ui.UNLOCK, label + " · +" + allowance(c, id) + "m", Ui.BLUE_BRIGHT);
     }
 
-    /** Time banked into the current window from earlier ones. Past windows don't change, so it's cached per window. */
-    static long carryMs(Context c, String pkg) {
-        int lim = limit(c, pkg);
-        if (lim <= 0 || steep(c, pkg)) return 0;
-        boolean overnight = carryOvernight(c);
-        String key = pkg + "@" + windowKey() + "@" + lim + "@" + overnight;
-        Long hit = CARRY.get(key);
-        if (hit != null) return hit;
-        if (CARRY.size() > 200) CARRY.clear();
-        int perDay = 24 / WINDOW_HOURS;
-        long bank = 0;
-        // overnight carry reaches back through yesterday, which itself starts clean
-        for (int i = overnight ? -perDay : 0; i < window(); i++) {
-            int day = Math.floorDiv(i, perDay), idx = Math.floorMod(i, perDay);
-            long from = windowAt(day, idx), to = windowAt(day, idx + 1);
-            long used = Usage.compute(c, from, to).of(pkg)
-                    - p(c).getLong("linkms_" + pkg + "_" + Usage.iso(from) + "_" + idx, 0); // link time is free
-            bank = Math.max(0, bank + lim * 60_000L - Math.max(0, used));
-        }
-        CARRY.put(key, bank);
-        return bank;
-    }
-
-    /** What pkg can use this window in all: banked time, plus the window's own limit once it's earned. */
-    static long allowanceMs(Context c, String pkg) {
-        return carryMs(c, pkg) + (windowPaid(c, pkg) ? limit(c, pkg) * 60_000L : 0);
-    }
-
-    /** Ticking a helm block pays the current window for every app: real work beats trivia. */
-    static void payAll(Context c, String how) {
+    /** Ticking a helm block refreshes every budget this window: real work beats trivia. */
+    static void refreshAll(Context c, String how) {
         if (window() == 0 || p(c).getBoolean("paidall_" + windowKey(), false)) return;
         p(c).edit().putBoolean("paidall_" + windowKey(), true).apply();
-        History.add(c, "refresh", "all apps · " + windowLabel() + " refresh earned · " + how);
-        GateService.pill(Ui.UNLOCK, windowLabel() + " refresh earned · " + how, Ui.BLUE_BRIGHT);
+        History.add(c, "refresh", "every app · " + windowLabel() + " refresh · " + how);
+        GateService.pill(Ui.UNLOCK, windowLabel() + " refresh for every app · " + how, Ui.BLUE_BRIGHT);
+    }
+
+    /** Boosts taken in window w today. */
+    static int boostsIn(Context c, String id, int w) {
+        return p(c).getInt("boost_" + id + "_" + Usage.iso(System.currentTimeMillis()) + "_" + w, 0);
+    }
+
+    static int boostsLeft(Context c, String id) {
+        int used = 0;
+        for (int w = 0; w < WINDOWS; w++) used += boostsIn(c, id, w);
+        return Math.max(0, boostsPerDay(c) - used);
+    }
+
+    /** Minutes each boost in window w added (stored, so changing the setting doesn't rewrite the day). */
+    static int boostMinutesIn(Context c, String id, int w) {
+        return p(c).getInt("boostmin_" + id + "_" + Usage.iso(System.currentTimeMillis()) + "_" + w, 0);
+    }
+
+    static void boost(Context c, String id, String how) {
+        if (boostsLeft(c, id) <= 0) return;
+        String k = id + "_" + windowKey();
+        int min = boostMinutes(c);
+        p(c).edit().putInt("boost_" + k, p(c).getInt("boost_" + k, 0) + 1)
+                .putInt("boostmin_" + k, p(c).getInt("boostmin_" + k, 0) + min).apply();
+        String label = label(c, id);
+        History.add(c, "quiz", label + " · boost +" + min + "m · " + how);
+        GateService.pill(Ui.UNLOCK, label + " · boost +" + min + "m", Ui.BLUE_BRIGHT);
     }
 
     /** Helm block ids seen ticked today; returns the ones that are newly ticked. */
@@ -394,108 +394,54 @@ final class Config {
         return first ? Set.of() : fresh;
     }
 
-    // ── morning gate: the first unlock after a long screen-off opens learn, and distracting
-    // apps wait for 5 cards right or MORNING_WAIT_MS, whichever comes first
-    static final long MORNING_GAP_MS = 5 * 3600_000L;
-    static final long MORNING_WAIT_MS = 45 * 60_000L;
-
-    static void setScreenOff(Context c, long t) {
-        p(c).edit().putLong("screen_off", t).apply();
-    }
-
-    static long screenOff(Context c) {
-        return p(c).getLong("screen_off", 0);
-    }
-
-    /** The morning gate is opt-in (setup), on for installs from before setup existed. */
-    static boolean morningOn(Context c) {
-        return p(c).getBoolean("morning_on", false);
-    }
-
-    static void setMorningOn(Context c, boolean on) {
-        p(c).edit().putBoolean("morning_on", on).apply();
-    }
-
-    static void startMorning(Context c) {
-        p(c).edit().putLong("morning_until", System.currentTimeMillis() + MORNING_WAIT_MS)
-                .putBoolean("morning_done", false).apply();
-        History.add(c, "morning", "morning gate until " + Ui.hhmm(minutesOfDay(System.currentTimeMillis() + MORNING_WAIT_MS)));
-    }
-
-    static boolean morningActive(Context c) {
-        return !p(c).getBoolean("morning_done", true) && System.currentTimeMillis() < p(c).getLong("morning_until", 0);
-    }
-
-    static long morningUntil(Context c) {
-        return p(c).getLong("morning_until", 0);
-    }
-
-    static void morningDone(Context c, String how) {
-        p(c).edit().putBoolean("morning_done", true).apply();
-        History.add(c, "refresh", "morning gate passed · " + how);
-    }
-
     static int minutesOfDay(long t) {
         Calendar cal = Calendar.getInstance();
         cal.setTimeInMillis(t);
         return cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
     }
 
-    static void payWindow(Context c, String pkg, String how) {
-        if (windowPaid(c, pkg)) return;
-        p(c).edit().putBoolean("paid_" + pkg + "_" + windowKey(), true).apply();
-        String label = Usage.label(c, pkg);
-        History.add(c, "refresh", label + " · " + windowLabel() + " refresh earned · " + how);
-        GateService.pill(Ui.UNLOCK, label + " · " + windowLabel() + " refresh earned", Ui.BLUE_BRIGHT);
+    // ── reading towards a refresh
+    static long readThisWindow(Context c, String id) {
+        return p(c).getLong("read_" + id + "_" + windowKey(), 0);
     }
 
-    static long readThisWindow(Context c, String pkg) {
-        return p(c).getLong("read_" + pkg + "_" + windowKey(), 0);
+    static void addRead(Context c, String id, long ms) {
+        if (id == null || ms <= 0) return;
+        p(c).edit().putLong("read_" + id + "_" + windowKey(), readThisWindow(c, id) + ms).apply();
     }
 
-    /**
-     * Reading opened from a blocked app's screen counts towards that app's window. Reaching
-     * READ_TO_EARN_MS only unlocks a PAGE_QUESTIONS check on the page; passing it pays.
-     */
-    static void addRead(Context c, String pkg, long ms) {
-        if (pkg == null || ms <= 0) return;
-        p(c).edit().putLong("read_" + pkg + "_" + windowKey(), readThisWindow(c, pkg) + ms).apply();
+    static boolean readEnough(Context c, String id) {
+        return readThisWindow(c, id) >= READ_TO_EARN_MS;
     }
 
-    static final int PAGE_QUESTIONS = 3;
-
-    static boolean readEnough(Context c, String pkg) {
-        return readThisWindow(c, pkg) >= READ_TO_EARN_MS;
+    /** The note last read for id this window, so its check can be taken later from learn. */
+    static void setReadPath(Context c, String id, String path) {
+        p(c).edit().putString("readpath_" + id + "_" + windowKey(), path).apply();
     }
 
-    /** The note last read for pkg this window, so its check can be taken later from learn. */
-    static void setReadPath(Context c, String pkg, String path) {
-        p(c).edit().putString("readpath_" + pkg + "_" + windowKey(), path).apply();
+    static String readPath(Context c, String id) {
+        return p(c).getString("readpath_" + id + "_" + windowKey(), null);
     }
 
-    static String readPath(Context c, String pkg) {
-        return p(c).getString("readpath_" + pkg + "_" + windowKey(), null);
-    }
-
-    // ── steep apps: STEEP_CARDS right, each miss adds STEEP_MISS_COST more; buys STEEP_EXTRA_MS once per window
-    static final int STEEP_CARDS = 10, STEEP_MISS_COST = 2;
-    static final long STEEP_EXTRA_MS = 10 * 60_000L;
-
-    /** Time in pkg from links this window; it doesn't count against the limit. */
-    static long linkMs(Context c, String pkg) {
-        return p(c).getLong("linkms_" + pkg + "_" + windowKey(), 0);
+    // ── time that doesn't come out of an app's own bank, per app per window
+    /** Time in pkg from links (free). */
+    static long linkMs(Context c, String pkg, String day, int w) {
+        return p(c).getLong("linkms_" + pkg + "_" + day + "_" + w, 0);
     }
 
     static void addLinkMs(Context c, String pkg, long ms) {
-        if (ms > 0) p(c).edit().putLong("linkms_" + pkg + "_" + windowKey(), linkMs(c, pkg) + ms).apply();
+        String k = "linkms_" + pkg + "_" + windowKey();
+        if (ms > 0) p(c).edit().putLong(k, p(c).getLong(k, 0) + ms).apply();
     }
 
-    static boolean extraBought(Context c, String pkg) {
-        return p(c).getBoolean("extra_" + pkg + "_" + windowKey(), false);
+    /** Time in pkg's reels/shorts (charged to SHORT instead). */
+    static long shortMs(Context c, String pkg, String day, int w) {
+        return p(c).getLong("shortms_" + pkg + "_" + day + "_" + w, 0);
     }
 
-    static void buyExtra(Context c, String pkg) {
-        p(c).edit().putBoolean("extra_" + pkg + "_" + windowKey(), true).apply();
+    static void addShortMs(Context c, String pkg, long ms) {
+        String k = "shortms_" + pkg + "_" + windowKey();
+        if (ms > 0) p(c).edit().putLong(k, p(c).getLong(k, 0) + ms).apply();
     }
 
     static String practiceTopic(Context c) {

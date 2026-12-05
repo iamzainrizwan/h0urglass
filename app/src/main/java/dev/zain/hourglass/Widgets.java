@@ -167,34 +167,31 @@ final class Widgets {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_time);
         long now = System.currentTimeMillis();
         v.setImageViewBitmap(R.id.total, big(c, Ui.mins(Usage.today(c).total()), 22));
-        v.setTextViewText(R.id.refresh, "refresh " + Ui.hhmm((Config.window() + 1) * Config.WINDOW_HOURS * 60 % (24 * 60)));
-        Usage.Day win = Usage.compute(c, Config.windowStart(now), now);
+        v.setTextViewText(R.id.refresh, "refresh " + Config.nextWindowLabel());
 
-        // installed limited apps, by name
+        // limited budgets (installed apps and short form), by name
         TreeMap<String, String> apps = new TreeMap<>();
-        for (String p : Config.limitedApps(c)) {
-            if (c.getPackageManager().getLaunchIntentForPackage(p) != null) apps.put(Usage.label(c, p), p);
+        for (String id : Config.limited(c)) {
+            if (Config.SHORT.equals(id) || c.getPackageManager().getLaunchIntentForPackage(id) != null) apps.put(Config.label(c, id), id);
         }
-        List<String> pkgs = new ArrayList<>(apps.values());
-        float sand = 1f; // tightest remaining fraction across limited apps
+        List<String> ids = new ArrayList<>(apps.values());
+        float sand = 1f; // tightest remaining fraction across budgets
         for (int i = 0; i < ROW.length; i++) {
             int[] r = ROW[i];
-            if (i >= pkgs.size()) { v.setViewVisibility(r[0], View.GONE); continue; }
-            String p = pkgs.get(i);
-            long lim = Config.allowanceMs(c, p); // banked time plus this window's limit once earned
-            long used = win.of(p);
-            used = Math.max(0, used - Config.linkMs(c, p)); // link time is free
-            boolean locked = !Config.windowPaid(c, p) && used >= lim, out = !locked && used >= lim;
-            sand = Math.min(sand, locked || out ? 0f : 1f - (float) used / Math.max(1, lim));
+            if (i >= ids.size()) { v.setViewVisibility(r[0], View.GONE); continue; }
+            String id = ids.get(i);
+            Budget.Status b = Budget.status(c, id);
+            boolean out = b.left() <= 0, locked = out && b.deposited() == 0;
+            sand = Math.min(sand, out ? 0f : (float) b.left() / Math.max(1, b.deposited()));
             v.setViewVisibility(r[0], View.VISIBLE);
-            v.setTextViewText(r[1], Usage.label(c, p));
-            v.setTextViewText(r[2], locked ? "locked" : out ? "out" : Ui.mins(lim - used) + " left");
-            v.setTextColor(r[2], locked || out ? Ui.RED_BRIGHT : Ui.FG);
-            v.setViewVisibility(r[3], locked || out ? View.GONE : View.VISIBLE);
-            v.setViewVisibility(r[4], locked || out ? View.VISIBLE : View.GONE);
-            v.setProgressBar(r[3], 1000, (int) Math.min(1000, 1000 * used / Math.max(1, lim)), false);
+            v.setTextViewText(r[1], Config.label(c, id));
+            v.setTextViewText(r[2], locked ? "locked" : out ? "out" : Ui.mins(b.left()) + " left");
+            v.setTextColor(r[2], out ? Ui.RED_BRIGHT : Ui.FG);
+            v.setViewVisibility(r[3], out ? View.GONE : View.VISIBLE);
+            v.setViewVisibility(r[4], out ? View.VISIBLE : View.GONE);
+            v.setProgressBar(r[3], 1000, (int) Math.min(1000, 1000 * b.used() / Math.max(1, b.deposited())), false);
         }
-        v.setImageViewBitmap(R.id.glass, hourglass(c, pkgs.isEmpty() ? 1f : sand));
+        v.setImageViewBitmap(R.id.glass, hourglass(c, ids.isEmpty() ? 1f : sand));
         v.setOnClickPendingIntent(R.id.root, open(c, new Intent(c, MainActivity.class), 2));
         return v;
     }

@@ -19,9 +19,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Get QUIZ_CARDS trivia cards right (wrong ones don't count) to earn time on one app,
- * or, started without a package, endless practice from the learn screen. After every
- * answer the card's explanation shows and you tap next, so a guess still teaches something.
+ * Earns time for a budget (extra "pkg": an app or short form): mode "refresh" is this window's
+ * refresh (the budget's card count, or with "page", questions on a note just read), "boost" the
+ * bigger once-or-twice-a-day top-up. Steep budgets add cards for every wrong guess; idk is
+ * free. Started without a budget, it's endless practice. After every answer the card's
+ * explanation shows and you tap next, so a guess still teaches something.
  */
 public class QuizActivity extends Activity {
     private Ui ui;
@@ -30,24 +32,25 @@ public class QuizActivity extends Activity {
     private int right, asked, streak;
     private TextView scoreView;
     private LinearLayout segView;
-    private boolean answered, justScored, refresh, steep;
+    private boolean answered, justScored;
+    /** "refresh" or "boost" (null: practice); app: what to open after winning. */
+    private String mode, app;
     /** Page mode: questions made from this note after reading it (Config.PAGE_QUESTIONS right pays the window). */
     private String page;
     /** Practice only: limit cards to one topic (null = all). */
     private String topic;
     private TextView nextBar, idkView;
-    /** Morning gate: 5 right opens the day, nothing to launch after. */
-    private boolean morning;
     private PageQuiz pageQuiz;
     private int misses;
     /** Where this earning quiz's progress is saved (null for practice), and when that save lapses. */
     private String saveKey;
     private long saveUntil;
 
-    /** Cards needed: 5 normally; TikTok's is 10, plus 2 per miss. */
+    /** Right answers needed: the budget's cards (or the boost's), plus its miss cost per wrong guess. */
     private int target() {
         if (page != null) return Config.PAGE_QUESTIONS;
-        return steep ? Config.STEEP_CARDS + misses * Config.STEEP_MISS_COST : Config.QUIZ_CARDS;
+        int base = "boost".equals(mode) ? Config.boostCards(this) : Config.cards(this, pkg);
+        return base + misses * Config.missCost(this, pkg);
     }
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -57,10 +60,10 @@ public class QuizActivity extends Activity {
         ui = new Ui(this);
         getWindow().setWindowAnimations(android.R.style.Animation_Toast);
         pkg = getIntent().getStringExtra("pkg");
-        refresh = getIntent().getBooleanExtra("refresh", false);
-        morning = getIntent().getBooleanExtra("morning", false);
         page = getIntent().getStringExtra("page");
-        steep = page == null && pkg != null && Config.steep(this, pkg); // steep apps' quizzes are always the hard kind
+        mode = pkg == null ? null : page != null ? "refresh" : getIntent().getStringExtra("mode");
+        if (pkg != null && mode == null) mode = "refresh";
+        app = getIntent().getStringExtra("app");
         col = ui.column();
         // "next" lives in a bar pinned under the scroll, always in the same spot under your thumb
         ScrollView scroll = ui.page(col);
@@ -103,15 +106,13 @@ public class QuizActivity extends Activity {
         col.removeAllViews();
         ((ScrollView) col.getParent()).scrollTo(0, 0);
 
-        boolean practice = pkg == null && !morning;
+        boolean practice = pkg == null;
         LinearLayout head = ui.row();
-        String title = morning ? "good morning · " + Config.QUIZ_CARDS + " cards to start the day"
-                : page != null ? "check · " + Notes.title(page)
+        int cost = practice ? 0 : Config.missCost(this, pkg);
+        String title = page != null ? "check · " + Notes.title(page)
                 : practice ? "practice · " + Config.practiceToday(this)[0] + " cards today"
-                : steep && refresh ? Usage.label(this, pkg) + "'s " + Config.windowLabel() + " refresh · misses add " + Config.STEEP_MISS_COST
-                : steep ? Ui.mins(Config.STEEP_EXTRA_MS) + " more of " + Usage.label(this, pkg) + " · misses add " + Config.STEEP_MISS_COST
-                : refresh ? "earn the " + Config.windowLabel() + " refresh"
-                : "earn " + Ui.mins(Config.GRANT_MS) + " of " + Usage.label(this, pkg);
+                : ("boost".equals(mode) ? "boost · +" + Config.boostMinutes(this) + "m of " : "refresh · +" + Config.allowance(this, pkg) + "m of ")
+                        + Config.label(this, pkg) + (cost > 0 ? " · misses add " + cost : "");
         head.addView(ui.text(title, 12, Ui.FG_DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
         TextView score = ui.text(practice ? (streak > 0 ? streak + " in a row" : "") : right + " / " + target(),
                 14, Ui.PURPLE_BRIGHT, true);
@@ -286,7 +287,7 @@ public class QuizActivity extends Activity {
         }
         justScored = ok;
         Cards.record(this, card, ok);
-        if (pkg == null && !morning && !idk) {
+        if (pkg == null && !idk) {
             streak = ok ? streak + 1 : 0;
             Config.countPractice(this, ok);
         }
@@ -302,22 +303,14 @@ public class QuizActivity extends Activity {
             scoreView.animate().scaleX(1).scaleY(1).setDuration(350).setInterpolator(new OvershootInterpolator(2)).start();
         }
         justScored = false;
-        if ((pkg != null || morning) && right >= target()) {
+        if (pkg != null && right >= target()) {
             clearSave();
-            if (morning) {
-                Config.morningDone(this, right + "/" + asked + " cards");
-            } else if (page != null) {
-                Config.payWindow(this, pkg, "read " + Ui.mins(Config.readThisWindow(this, pkg)) + " + " + right + "/" + asked + " on " + Notes.title(page));
-            } else if (refresh) {
-                Config.payWindow(this, pkg, right + "/" + asked + " cards");
-            } else if (steep) {
-                Config.buyExtra(this, pkg);
-                Config.grant(this, pkg, Config.STEEP_EXTRA_MS);
-                History.add(this, "quiz", Usage.label(this, pkg) + " · " + right + "/" + asked + " right, +" + Ui.mins(Config.STEEP_EXTRA_MS));
+            if (page != null) {
+                Config.refresh(this, pkg, "read " + Ui.mins(Config.readThisWindow(this, pkg)) + " + " + right + "/" + asked + " on " + Notes.title(page));
+            } else if ("boost".equals(mode)) {
+                Config.boost(this, pkg, right + "/" + asked + " cards");
             } else {
-                Config.countQuiz(this, pkg);
-                Config.grant(this, pkg);
-                History.add(this, "quiz", Usage.label(this, pkg) + " · " + right + "/" + asked + " right, +" + Ui.mins(Config.GRANT_MS));
+                Config.refresh(this, pkg, right + "/" + asked + " cards");
             }
             explain(card, ok, body, null);
             handler.postDelayed(this::won, 2200);
@@ -346,9 +339,8 @@ public class QuizActivity extends Activity {
     }
 
     private void restore() {
-        if (pkg == null && !morning) return; // practice has nothing to earn
-        String mode = morning ? "morning" : page != null ? "page:" + page : refresh ? "refresh" : steep ? "extra" : "grant";
-        saveKey = (pkg == null ? "-" : pkg) + "|" + mode;
+        if (pkg == null) return; // practice has nothing to earn
+        saveKey = pkg + "|" + (page != null ? "page:" + page : mode);
         long now = System.currentTimeMillis();
         String[] v = saves().getString(saveKey, "").split(",");
         if (v.length == 4) {
@@ -426,15 +418,16 @@ public class QuizActivity extends Activity {
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-2, -2);
         ip.topMargin = ui.dp(160);
         col.addView(icon, ip);
-        TextView plus = ui.text(morning ? "up" : refresh || page != null ? Config.windowLabel() : "+" + Ui.mins(steep ? Config.STEEP_EXTRA_MS : Config.GRANT_MS), 56, Ui.FG_BRIGHT, true);
+        int gained = "boost".equals(mode) ? Config.boostMinutes(this) : Config.allowance(this, pkg);
+        TextView plus = ui.text("+" + gained + "m", 56, Ui.FG_BRIGHT, true);
         plus.setPadding(0, ui.dp(24), 0, ui.dp(8));
         col.addView(plus);
-        col.addView(ui.text((morning ? "morning gate open" : refresh || page != null ? "refresh earned" : Usage.label(this, pkg) + " unlocked") + " · " + right + "/" + asked + " right", 12, Ui.FG_MID, false));
+        col.addView(ui.text(Config.label(this, pkg) + " · " + ("boost".equals(mode) ? "boost" : Config.windowLabel() + " refresh") + " · " + right + "/" + asked + " right", 12, Ui.FG_MID, false));
         Ui.flip(icon, 0);
         handler.postDelayed(() -> {
-            if (morning || pkg == null) { finish(); return; }
-            if (!refresh && page == null) GateService.pill(Ui.UNLOCK, Usage.label(this, pkg) + " · +" + Ui.mins(steep ? Config.STEEP_EXTRA_MS : Config.GRANT_MS), Ui.BLUE_BRIGHT);
-            Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
+            String open = app != null ? app : Config.SHORT.equals(pkg) ? null : pkg;
+            if (open == null) { finish(); return; }
+            Intent launch = getPackageManager().getLaunchIntentForPackage(open);
             if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             finish();
         }, 1300);

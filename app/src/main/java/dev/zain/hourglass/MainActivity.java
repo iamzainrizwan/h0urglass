@@ -95,7 +95,6 @@ public class MainActivity extends Activity {
         apps(today, s.days());
         categories(today);
         downtime();
-        overrides();
         history(s.events());
         settings();
         debug();
@@ -269,35 +268,36 @@ public class MainActivity extends Activity {
         col.addView(note);
     }
 
-    private void limits(Usage.Day dayUsage) {
-        TextView right = ui.section(col, "limits · this window");
-        right.setText("refreshes " + Ui.hhmm((Config.window() + 1) * Config.WINDOW_HOURS * 60));
-        long now = System.currentTimeMillis();
-        Usage.Day today = Usage.compute(this, Config.windowStart(now), now);
-        Set<String> apps = Config.limitedApps(this);
+    private void limits(Usage.Day today) {
+        TextView right = ui.section(col, "limits · today");
+        right.setText("next refresh " + Config.nextWindowLabel());
+        Set<String> ids = Config.limited(this);
         Set<String> cats = Config.limitedCategories(this);
-        if (apps.isEmpty() && cats.isEmpty()) {
+        if (ids.isEmpty() && cats.isEmpty()) {
             col.addView(ui.text("none yet: tap an app or category below", 12, Ui.FG_DIM, false));
             return;
         }
-        for (String p : apps) {
-            if (getPackageManager().getLaunchIntentForPackage(p) == null) continue; // e.g. a regional build that isn't installed
-            long used = Math.max(0, today.of(p) - Config.linkMs(this, p)); // link time is free, as when blocking
-            long lim = Config.allowanceMs(this, p); // banked time plus this window's limit once earned
-            LinearLayout r = ui.barRow(Usage.label(this, p), 120, (float) used / Math.max(1, lim), used >= lim ? Ui.RED_BRIGHT : Ui.RED,
-                    Ui.mins(used), lim > 0 ? Ui.mins(lim) : "locked", true);
-            r.setOnClickListener(v -> appDialog(p));
+        for (String id : ids) {
+            if (!Config.SHORT.equals(id) && getPackageManager().getLaunchIntentForPackage(id) == null) continue; // e.g. a regional build that isn't installed
+            Budget.Status b = Budget.status(this, id);
+            boolean out = b.left() <= 0;
+            LinearLayout r = ui.barRow(Config.label(this, id) + (Config.steep(this, id) ? " ·s" : ""), 120,
+                    (float) b.used() / Math.max(1, b.deposited()), out ? Ui.RED_BRIGHT : Ui.RED,
+                    Ui.mins(b.used()), b.deposited() > 0 ? Ui.mins(b.deposited()) : "locked", true);
+            r.setOnClickListener(v -> appDialog(id));
             col.addView(r);
         }
-        Map<String, Long> byCat = byCategory(today);
         for (String c : cats) {
-            long used = byCat.getOrDefault(c, 0L);
+            long used = Budget.categoryUsed(this, c, today);
             long lim = Config.categoryLimit(this, c) * 60_000L;
             LinearLayout r = ui.barRow(c + " (all)", 120, (float) used / lim, used >= lim ? Ui.RED_BRIGHT : Ui.RED,
                     Ui.mins(used), Ui.mins(lim), true);
             r.setOnClickListener(v -> categoryDialog(c));
             col.addView(r);
         }
+        TextView hint = ui.text("used / earned today · ·s = steep (its bank empties every window)", 10, Ui.FG_DIM, false);
+        hint.setPadding(0, ui.dp(8), 0, 0);
+        col.addView(hint);
     }
 
     private void apps(Usage.Day today, List<Usage.Day> days) {
@@ -309,21 +309,20 @@ public class MainActivity extends Activity {
         List<Map.Entry<String, Long>> rows = new ArrayList<>(per.entrySet());
         rows.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
         long max = rows.isEmpty() ? 1 : Math.max(1, rows.get(0).getValue());
-        Set<String> distracting = Config.distracting(this);
         int n = 0;
         for (var e : rows) {
             if (!showAllApps && (n >= 12 || e.getValue() < 60_000)) break;
             n++;
             String p = e.getKey();
-            int lim = Config.limit(this, p);
-            String tag = lim > 0 ? lim + "m" : distracting.contains(p) ? "dt" : null;
+            int lim = Config.allowance(this, Config.budgetOf(this, p));
+            String tag = lim > 0 ? lim + "m" : null;
             LinearLayout r = ui.barRow(Usage.label(this, p), 120, (float) e.getValue() / max, Ui.RED,
                     Ui.mins(e.getValue()), tag == null ? "" : tag, true);
             r.setOnClickListener(v -> appDialog(p));
             col.addView(r);
         }
         if (n == 0) col.addView(ui.text(Usage.hasAccess(this) ? "nothing over a minute yet" : "needs usage access", 12, Ui.FG_DIM, false));
-        TextView hint = ui.text("tap an app to set a limit or block it in downtime · dt = downtime", 10, Ui.FG_DIM, false);
+        TextView hint = ui.text("tap an app to set its limit · the number is minutes per refresh", 10, Ui.FG_DIM, false);
         hint.setPadding(0, ui.dp(8), 0, 0);
         col.addView(hint);
     }
@@ -344,7 +343,7 @@ public class MainActivity extends Activity {
             String c = e.getKey();
             int lim = Config.categoryLimit(this, c);
             LinearLayout r = ui.barRow(c, 120, (float) e.getValue() / max, Ui.RED, Ui.mins(e.getValue()),
-                    lim > 0 ? lim + "m" : "", true);
+                    lim > 0 ? Ui.mins(lim * 60_000L) + "/day" : "", true);
             r.setOnClickListener(v -> categoryDialog(c));
             col.addView(r);
         }
@@ -357,13 +356,7 @@ public class MainActivity extends Activity {
         right.setTextColor(on ? Ui.RED_BRIGHT : Ui.FG_DIM);
         TextView t = ui.text(Ui.hhmm(Config.downtimeStart(this)) + " – " + Ui.hhmm(Config.downtimeEnd(this)), 20, on ? Ui.FG_BRIGHT : Ui.FG_DIM, true);
         col.addView(t);
-        List<String> names = new ArrayList<>();
-        for (String p : Config.distracting(this)) {
-            if (getPackageManager().getLaunchIntentForPackage(p) == null) continue;
-            String l = Usage.label(this, p);
-            if (!names.contains(l)) names.add(l);
-        }
-        TextView apps = ui.text("blocks: " + (names.isEmpty() ? "nothing yet" : String.join(", ", names)), 12, Ui.FG_MID, false);
+        TextView apps = ui.text("shuts every limited app", 12, Ui.FG_MID, false);
         apps.setPadding(0, ui.dp(8), 0, 0);
         apps.setLineSpacing(0, 1.2f);
         col.addView(apps);
@@ -384,25 +377,6 @@ public class MainActivity extends Activity {
             else Config.setDowntime(this, Config.downtimeStart(this), val);
             rerender();
         }, cur / 60, cur % 60, true).show();
-    }
-
-    private void overrides() {
-        Set<String> pkgs = Config.overridePackages(this);
-        List<String> lines = new ArrayList<>();
-        SimpleDateFormat hm = new SimpleDateFormat("EEE HH:mm", Locale.UK);
-        for (String p : pkgs) {
-            Config.Override o = Config.override(this, p);
-            if (o == Config.Override.NONE) continue;
-            long ready = Config.requestedAt(this, p) + Config.OVERRIDE_DELAY_MS;
-            lines.add(Usage.label(this, p) + (o == Config.Override.READY ? "  ready now" : "  ready " + hm.format(new Date(ready)).toLowerCase(Locale.UK)));
-        }
-        if (lines.isEmpty()) return;
-        ui.section(col, "overrides");
-        for (String l : lines) {
-            TextView t = ui.text(l, 12, Ui.PURPLE_BRIGHT, false);
-            t.setPadding(0, ui.dp(3), 0, ui.dp(3));
-            col.addView(t);
-        }
     }
 
     private void history(List<History.Event> events) {
@@ -451,14 +425,10 @@ public class MainActivity extends Activity {
         col.addView(gap, new LinearLayout.LayoutParams(1, ui.dp(12)));
         check("notifications from links-only apps open them", "a tap on their notification counts as a link (10 minutes)",
                 Config.allowNotifications(this), on -> Config.setAllowNotifications(this, on));
-        for (Sections.Section s : Sections.ALL) {
-            if (getPackageManager().getLaunchIntentForPackage(s.pkg()) == null) continue;
-            check("block " + Usage.label(this, s.pkg()) + " " + s.label(), "the rest of the app still works",
-                    Config.sectionOn(this, s.id()), on -> Config.setSection(this, s.id(), on));
-        }
-        TextView deck = ui.text("limits reset every 6h: midnight free, 06:00 / 12:00 / 18:00 earned with "
-                + Config.QUIZ_CARDS + " cards or " + Ui.mins(Config.READ_TO_EARN_MS) + " reading · when out, "
-                + Config.QUIZ_CARDS + " cards = +" + Ui.mins(Config.GRANT_MS) + " · overrides unlock after 6h", 10, Ui.FG_DIM, false);
+        TextView deck = ui.text("each app has a bank that empties at midnight. every 6h (00 free, 06, 12, 18) one refresh adds its minutes: "
+                + Config.DEFAULT_CARDS + " cards, or " + Ui.mins(Config.READ_TO_EARN_MS) + " reading + " + Config.PAGE_QUESTIONS
+                + " questions. boosts: " + Config.boostCards(this) + " cards for +" + Config.boostMinutes(this) + "m, "
+                + Config.boostsPerDay(this) + " a day. short form = tiktok + reels + shorts.", 10, Ui.FG_DIM, false);
         deck.setLineSpacing(0, 1.2f);
         deck.setPadding(0, ui.dp(16), 0, 0);
         col.addView(deck);
@@ -551,37 +521,21 @@ public class MainActivity extends Activity {
 
     // ── dialogs
 
-    private String[] limitLabels() {
-        String[] out = new String[Config.LIMIT_CHOICES.length];
-        for (int i = 0; i < out.length; i++) out[i] = Config.LIMIT_CHOICES[i] == 0 ? "no limit" : Config.LIMIT_CHOICES[i] + " min per 6h";
-        return out;
-    }
-
-    private int limitIndex(int min) {
-        for (int i = 0; i < Config.LIMIT_CHOICES.length; i++) if (Config.LIMIT_CHOICES[i] == min) return i;
+    private static int indexOf(int[] choices, int v) {
+        for (int i = 0; i < choices.length; i++) if (choices[i] == v) return i;
         return 0;
     }
 
     private void appDialog(String pkg) {
-        int lim = Config.limit(this, pkg);
-        boolean dt = Config.distracting(this).contains(pkg);
-        ui.menu(Usage.label(this, pkg), new String[]{"limit: " + (lim == 0 ? "none" : lim + "m per 6h"),
-                dt ? "downtime: blocked (tap to allow)" : "downtime: allowed (tap to block)"}, -1, which -> {
-            if (which == 0) {
-                ui.menu(Usage.label(this, pkg) + " limit", limitLabels(), limitIndex(lim), i -> {
-                    Config.setLimit(this, pkg, Config.LIMIT_CHOICES[i]);
-                    rerender();
-                });
-            } else {
-                Config.setDistracting(this, pkg, !dt);
-                rerender();
-            }
-        });
+        String id = Config.budgetOf(this, pkg);
+        AppRules.menu(this, ui, id, this::rerender);
     }
 
     private void categoryDialog(String cat) {
-        ui.menu(cat + " apps, combined", limitLabels(), limitIndex(Config.categoryLimit(this, cat)), i -> {
-            Config.setCategoryLimit(this, cat, Config.LIMIT_CHOICES[i]);
+        String[] labels = new String[Config.CATEGORY_CHOICES.length];
+        for (int i = 0; i < labels.length; i++) labels[i] = Config.CATEGORY_CHOICES[i] == 0 ? "no cap" : Ui.mins(Config.CATEGORY_CHOICES[i] * 60_000L) + " a day, combined";
+        ui.menu(cat + " apps", labels, indexOf(Config.CATEGORY_CHOICES, Config.categoryLimit(this, cat)), i -> {
+            Config.setCategoryLimit(this, cat, Config.CATEGORY_CHOICES[i]);
             rerender();
         });
     }

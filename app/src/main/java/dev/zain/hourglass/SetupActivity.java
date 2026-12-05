@@ -27,7 +27,7 @@ import java.util.concurrent.Executors;
 
 /**
  * First-run setup (and "run setup" from settings): permissions, which apps to limit and how,
- * flashcard decks, an optional helm server, the morning gate and downtime, then the per-app
+ * flashcard decks, an optional helm server and downtime, then the per-app
  * "open by default" steps that links-only apps need. Every choice is also editable later.
  */
 public class SetupActivity extends Activity {
@@ -187,7 +187,15 @@ public class SetupActivity extends Activity {
 
     private void apps() {
         title("apps", "tap an app to set its rules");
-        para("limit = minutes per 6h window · links = a link from a chat opens it for 10m past the limit · steep = earning time takes 10 cards, misses add 2 · sections = block just reels or shorts");
+        para("each limited app gets a bank that empties at midnight. every 6h one refresh adds its minutes (midnight's is free) · steep = more cards, misses add more, and the bank empties every window · links = a link from a chat opens it for 10m free");
+        // short form: tiktok, instagram reels and youtube shorts share one budget
+        String sr = rules(Config.SHORT);
+        LinearLayout sf = ui.row();
+        sf.setPadding(0, ui.dp(12), 0, ui.dp(4));
+        sf.addView(ui.text("short form · tiktok, reels, shorts", 14, Ui.FG_BRIGHT, false), new LinearLayout.LayoutParams(0, -2, 1));
+        sf.addView(ui.text(sr.isEmpty() ? "›" : sr, 11, sr.isEmpty() ? Ui.FG_DIM : Ui.RED_BRIGHT, false));
+        sf.setOnClickListener(v -> AppRules.menu(this, ui, Config.SHORT, this::draw));
+        col.addView(sf);
         EditText search = new EditText(this);
         search.setHint("search apps");
         search.setText(filter);
@@ -237,14 +245,15 @@ public class SetupActivity extends Activity {
         return out;
     }
 
+    /** A budget's rules in a few words, empty when it has none. */
     private String rules(String p) {
         List<String> r = new ArrayList<>();
-        int lim = Config.limit(this, p);
-        if (lim > 0) r.add(lim + "m/6h");
+        String id = p.equals(Config.SHORT) ? p : Config.budgetOf(this, p);
+        if (!id.equals(p)) return "short form";
+        int lim = Config.allowance(this, id);
+        if (lim > 0) r.add(lim + "m/refresh");
+        if (lim > 0 && Config.steep(this, id)) r.add("steep");
         if (Config.linksOnly(this, p)) r.add("links");
-        if (Config.steep(this, p)) r.add("steep");
-        if (Config.distracting(this).contains(p)) r.add("downtime");
-        for (Sections.Section s : Sections.forApp(p)) if (Config.sectionOn(this, s.id())) r.add(s.label().replace(" tab", ""));
         return String.join(" · ", r);
     }
 
@@ -259,42 +268,8 @@ public class SetupActivity extends Activity {
         return r;
     }
 
-    /** One app's rules as a pick list; each pick toggles or opens the limit picker, then reopens. */
     private void appMenu(String p) {
-        List<String> items = new ArrayList<>();
-        List<Runnable> acts = new ArrayList<>();
-        int lim = Config.limit(this, p);
-        items.add("limit: " + (lim == 0 ? "none" : lim + "m per 6h"));
-        acts.add(() -> limitPicker(p));
-        if (Known.linkable(p)) {
-            boolean on = Config.linksOnly(this, p);
-            items.add("links give 10m past the limit: " + (on ? "on" : "off"));
-            acts.add(() -> { Config.setLinksOnly(this, p, !on); appMenu(p); });
-        }
-        boolean steep = Config.steep(this, p);
-        items.add("steep quizzes: " + (steep ? "on" : "off"));
-        acts.add(() -> { Config.setSteep(this, p, !steep); appMenu(p); });
-        boolean dt = Config.distracting(this).contains(p);
-        items.add("blocked in downtime: " + (dt ? "yes" : "no"));
-        acts.add(() -> { Config.setDistracting(this, p, !dt); appMenu(p); });
-        for (Sections.Section s : Sections.forApp(p)) {
-            boolean on = Config.sectionOn(this, s.id());
-            items.add("block the " + s.label() + ": " + (on ? "on" : "off"));
-            acts.add(() -> { Config.setSection(this, s.id(), !on); appMenu(p); });
-        }
-        items.add("done");
-        acts.add(this::draw);
-        ui.menu(Usage.label(this, p), items.toArray(new String[0]), -1, i -> acts.get(i).run());
-    }
-
-    private void limitPicker(String p) {
-        String[] labels = new String[Config.LIMIT_CHOICES.length];
-        int at = 0;
-        for (int i = 0; i < labels.length; i++) {
-            labels[i] = Config.LIMIT_CHOICES[i] == 0 ? "no limit" : Config.LIMIT_CHOICES[i] + " min per 6h";
-            if (Config.LIMIT_CHOICES[i] == Config.limit(this, p)) at = i;
-        }
-        ui.menu(Usage.label(this, p) + " limit", labels, at, i -> { Config.setLimit(this, p, Config.LIMIT_CHOICES[i]); appMenu(p); });
+        AppRules.menu(this, ui, Config.budgetOf(this, p), this::draw);
     }
 
     private void decks() {
@@ -562,13 +537,9 @@ public class SetupActivity extends Activity {
 
     private void habits() {
         title("habits", "the gentler rules");
-        toggle("morning gate", "the first unlock after 5+ hours asleep (between 04:00 and 14:00) opens learn; limited apps wait for 5 cards or 45 minutes.",
-                Config.morningOn(this), on -> Config.setMorningOn(this, on));
         toggle("downtime " + Ui.hhmm(Config.downtimeStart(this)) + "–" + Ui.hhmm(Config.downtimeEnd(this)),
-                "apps marked \"blocked in downtime\" stay shut overnight. the times are editable on the main screen.",
+                "every limited app stays shut overnight. the times are editable on the main screen.",
                 Config.downtimeOn(this), on -> Config.setDowntimeOn(this, on));
-        toggle("carry time past midnight", "unused time always rolls into the next window through the day (not for steep apps). on: it also rolls past midnight instead of starting clean.",
-                Config.carryOvernight(this), on -> Config.setCarryOvernight(this, on));
         if (!Config.linksOnlyApps(this).isEmpty()) toggle("notification taps count as links", "tapping a links-only app's notification opens it for 10 minutes, like a link.",
                 Config.allowNotifications(this), on -> Config.setAllowNotifications(this, on));
     }
@@ -616,10 +587,10 @@ public class SetupActivity extends Activity {
     private void done() {
         title("done", "you can change any of this from the main screen");
         int limited = 0;
-        for (String p : Config.limitedApps(this)) if (getPackageManager().getLaunchIntentForPackage(p) != null) limited++;
+        for (String p : Config.limited(this)) if (p.equals(Config.SHORT) || getPackageManager().getLaunchIntentForPackage(p) != null) limited++;
         para(limited + " limited app" + (limited == 1 ? "" : "s") + " · " + Decks.enabled(this).size() + " deck" + (Decks.enabled(this).size() == 1 ? "" : "s")
                 + " · " + Notes.sources(this).size() + " notes source" + (Notes.sources(this).size() == 1 ? "" : "s")
-                + " · plan server " + (Config.helmBases(this).length == 0 ? "off" : "on") + " · morning gate " + (Config.morningOn(this) ? "on" : "off"));
+                + " · plan server " + (Config.helmBases(this).length == 0 ? "off" : "on"));
         para("add the widgets from your home screen: long-press → widgets → h0urglass. the learn icon is a good thing to put where your most-scrolled app used to be.");
     }
 }

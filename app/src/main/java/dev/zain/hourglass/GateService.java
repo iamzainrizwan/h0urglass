@@ -30,9 +30,9 @@ import java.util.concurrent.Executors;
 
 /**
  * Watches which app is in front and enforces the rules set in setup: link sessions for
- * links-only apps (which override their limit), per-window limits (four 6-hour windows, all
- * but midnight's earned per app), the morning gate, helm focus, downtime, and blocked sections
- * (Reels, Shorts). Anything blocked lands on the learn screen.
+ * links-only apps (free time), downtime, helm focus, each budget's bank (see {@link Budget}),
+ * category caps, and short form: time in instagram reels and youtube shorts is measured and
+ * paid from the short-form bucket along with tiktok. Anything blocked lands on the learn screen.
  */
 public class GateService extends AccessibilityService {
     static final long SESSION_MS = 10 * 60_000L;
@@ -57,11 +57,16 @@ public class GateService extends AccessibilityService {
     private volatile String current;
     private int ticks;
     private long lastSystemUiAt = -NOTIF_WINDOW_MS;
-    private String lastProbe = "";
-    private long lastSectionAction = -10_000;
+    /** kind != null means blocked (id = the budget that ran out); otherwise what's left. */
+    private record Verdict(String kind, String id, String reason, long remainingMs, float used) {}
 
-    /** kind != null means blocked; otherwise remainingMs/used describe what's left in the window. */
-    private record Verdict(String kind, String reason, long remainingMs, float used) {}
+    /** Short form inside instagram/youtube: whether a reel/short is on screen, since when (wall clock). */
+    private boolean inShort;
+    private long shortMark;
+    /** Short form's bank when last computed, and the short-form time counted since then. */
+    private volatile long shortLeft = Long.MAX_VALUE;
+    private long shortSinceLeft;
+    private boolean shortBlocked;
 
     /** Wall-clock start of the app in front being on screen during its link session (that time is free). */
     private long linkFgStart;
@@ -95,29 +100,19 @@ public class GateService extends AccessibilityService {
         public void run() {
             String p = current;
             if (p != null) enforce(p, false);
+            if (inShort) refreshShortLeft();
             // widgets: about once a minute, only while the screen is on
             if (++ticks % 3 == 0 && getSystemService(android.os.PowerManager.class).isInteractive()) Widgets.updateAll(GateService.this);
             handler.postDelayed(this, WATCH_MS);
         }
     };
 
-    /** Screen off/unlock: the first unlock after a long gap (sleep) starts the morning gate. */
+    /** Screen off stops the short-form clock; unlock refreshes the widgets. */
     private final BroadcastReceiver screen = new BroadcastReceiver() {
         @Override
         public void onReceive(Context c, Intent i) {
-            long now = System.currentTimeMillis();
-            if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) { Config.setScreenOff(c, now); return; }
+            if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) { setShort(false); return; }
             Widgets.updateAll(c);
-            if (!Config.morningOn(c)) return;
-            long off = Config.screenOff(c);
-            int m = Config.minutesOfDay(now);
-            boolean morningish = m >= 4 * 60 && m < 14 * 60; // a long gap in the afternoon isn't waking up
-            if (off > 0 && now - off >= Config.MORNING_GAP_MS && morningish) {
-                Config.setScreenOff(c, 0);
-                Config.startMorning(c);
-                log("morning gate: screen was off " + Ui.mins(now - off));
-                toLearn(null, "morning", "good morning");
-            }
         }
     };
 
@@ -132,7 +127,7 @@ public class GateService extends AccessibilityService {
                 Set<Integer> fresh = Config.newTicks(GateService.this, s.done());
                 if (!fresh.isEmpty()) {
                     int id = fresh.iterator().next();
-                    handler.post(() -> Config.payAll(GateService.this, "ticked #" + id));
+                    handler.post(() -> Config.refreshAll(GateService.this, "ticked #" + id));
                 }
             });
             handler.postDelayed(this, 5 * 60_000L);
@@ -140,15 +135,15 @@ public class GateService extends AccessibilityService {
     };
 
     /** Re-check shortly after the last event of a burst, so the final state is always seen. */
-    private final Runnable sectionCheck = this::checkSections;
+    private final Runnable shortCheck = this::checkShort;
 
-    /** A playing reel/short sends no events, so also look every 1.5s while such an app is in front. */
-    private final Runnable sectionTick = new Runnable() {
+    /** A playing reel/short sends no events, so also look every 1.5s while instagram or youtube is in front. */
+    private final Runnable shortTick = new Runnable() {
         @Override
         public void run() {
             String p = current;
-            if (p == null || !Sections.anyOn(GateService.this, p)) return;
-            checkSections();
+            if (p == null || !ShortForm.watches(GateService.this, p)) { setShort(false); return; }
+            checkShort();
             handler.postDelayed(this, 1500);
         }
     };
@@ -202,7 +197,7 @@ public class GateService extends AccessibilityService {
         int type = e.getEventType();
 
         if (type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            if (pkg.equals(current) && Sections.anyOn(this, pkg)) scheduleSectionCheck();
+            if (pkg.equals(current) && ShortForm.watches(this, pkg)) scheduleShortCheck();
             return;
         }
 
@@ -220,8 +215,9 @@ public class GateService extends AccessibilityService {
         current = pkg;
         log(prev + " -> " + pkg);
         if (prev != null && prev.equals(linkFgPkg)) flushLinkTime();
+        setShort(false);
         if (pkg.equals(getPackageName())) return;
-        if (Sections.anyOn(this, pkg)) { lastProbe = ""; handler.removeCallbacks(sectionTick); handler.post(sectionTick); }
+        if (ShortForm.watches(this, pkg)) { handler.removeCallbacks(shortTick); handler.post(shortTick); refreshShortLeft(); }
 
         if (Config.linksOnly(this, pkg)) {
             if (sessionRemainingMs(pkg) == 0 && now - lastSystemUiAt < NOTIF_WINDOW_MS && Config.allowNotifications(this)) {
@@ -249,8 +245,8 @@ public class GateService extends AccessibilityService {
     private void act(String pkg, Verdict v, boolean opened) {
         if (v.kind() != null) {
             log("blocked " + pkg + ": " + v.reason());
-            History.add(this, v.kind(), Usage.label(this, pkg) + " · " + v.reason());
-            toLearn(pkg, v.kind(), v.reason());
+            History.add(this, v.kind(), Config.label(this, v.id()) + " · " + v.reason());
+            toLearn(v.id(), pkg, v.kind(), v.reason());
             return;
         }
         // only speak up when time is actually running out, once per threshold per window
@@ -259,7 +255,7 @@ public class GateService extends AccessibilityService {
         for (int i = WARN_AT.length - 1; i >= done; i--) {
             if (v.remainingMs() <= WARN_AT[i]) {
                 warned.put(key, i + 1);
-                Pill.show(this, Ui.HOURGLASS_END, Usage.label(this, pkg) + " · " + Ui.mins(v.remainingMs()) + " left",
+                Pill.show(this, Ui.HOURGLASS_END, Config.label(this, v.id()) + " · " + Ui.mins(v.remainingMs()) + " left",
                         Ui.RED_BRIGHT, v.used(), v.used(), false);
                 return;
             }
@@ -268,151 +264,100 @@ public class GateService extends AccessibilityService {
 
     /** null when pkg has no restrictions, or is allowed with no limit to count down. */
     private Verdict check(String pkg) {
-        if (Config.granted(this, pkg)) return null;
         if (sessionRemainingMs(pkg) > 0) return null;
-        if (Config.distracting(this).contains(pkg) && Config.inDowntime(this)) {
-            return new Verdict("downtime", "downtime until " + Ui.hhmm(Config.downtimeEnd(this)), 0, 1);
-        }
-        int lim = Config.limit(this, pkg);
+        String id = Config.budgetOf(this, pkg);
+        boolean limited = Config.allowance(this, id) > 0;
         String cat = Usage.category(this, pkg);
         int catLim = Config.categoryLimit(this, cat);
-        boolean restricted = lim > 0 || catLim > 0 || Config.linksOnly(this, pkg) || Config.distracting(this).contains(pkg);
-        if (!restricted) return null;
-        if (Config.morningActive(this)) {
-            return new Verdict("morning", "morning gate · 5 cards, or it opens at " + Ui.hhmm(Config.minutesOfDay(Config.morningUntil(this))), 0, 1);
+        if (!limited && catLim == 0) return null;
+        if (Config.inDowntime(this)) {
+            return new Verdict("downtime", id, "downtime until " + Ui.hhmm(Config.downtimeEnd(this)), 0, 1);
         }
         Helm.Status helm = Helm.cached();
         if (helm != null && helm.focus() != null) {
-            return new Verdict("focus", "you're meant to be on " + helm.focus().replace(" · ", ", "), 0, 1);
+            return new Verdict("focus", id, "you're meant to be on " + helm.focus().replace(" · ", ", "), 0, 1);
         }
-        if (lim == 0 && catLim == 0) return null;
-        long now = System.currentTimeMillis();
-        Usage.Day win = Usage.compute(this, Config.windowStart(now), now);
-        long mine = Math.max(0, win.of(pkg) - Config.linkMs(this, pkg)); // link time is free
-        String refreshAt = Ui.hhmm(Config.window() * Config.WINDOW_HOURS * 60);
-        // time banked from earlier windows can be spent before this one is earned
-        boolean paid = Config.windowPaid(this, pkg);
-        long carry = lim > 0 ? Config.carryMs(this, pkg) : 0;
-        if (!paid && mine >= carry) {
-            return new Verdict("refresh", (carry > 0 ? "banked time used · " : "") + "the " + refreshAt + " refresh isn't earned yet", 0, 1);
-        }
-        String next = Ui.hhmm((Config.window() + 1) * Config.WINDOW_HOURS * 60);
         long remaining = Long.MAX_VALUE;
         float used = 0;
-        String reason = null;
-        if (lim > 0) {
-            long l = Config.allowanceMs(this, pkg);
-            remaining = l - mine;
-            used = (float) mine / Math.max(1, l);
-            reason = Ui.mins(l) + " used this window" + (carry > 0 ? " (" + Ui.mins(carry) + " banked)" : "") + " · refreshes " + next;
+        if (limited) {
+            Budget.Status b = Budget.status(this, id);
+            if (b.left() <= 0) {
+                String why = b.deposited() == 0 ? "the " + Config.windowLabel() + " refresh isn't earned yet"
+                        : Ui.mins(b.used()) + " of " + Ui.mins(b.deposited()) + " used" + (Config.steep(this, id) ? " this window" : " today");
+                return new Verdict("empty", id, why, 0, 1);
+            }
+            remaining = b.left();
+            used = (float) b.used() / Math.max(1, b.deposited());
         }
         if (catLim > 0) {
-            long sum = 0;
-            for (var e : win.perApp().entrySet()) if (Usage.category(this, e.getKey()).equals(cat)) sum += e.getValue();
+            long sum = Budget.categoryUsed(this, cat, Usage.today(this));
             long l = catLim * 60_000L;
-            if (l - sum < remaining) {
-                remaining = l - sum;
-                used = (float) sum / l;
-                reason = cat + " apps: " + catLim + "m used this window · refreshes " + next;
-            }
+            if (sum >= l) return new Verdict("category", "cat:" + cat, cat + " apps: " + Ui.mins(l) + " a day, all used · resets at midnight", 0, 1);
+            if (l - sum < remaining) { remaining = l - sum; used = (float) sum / l; }
         }
-        if (remaining <= 0) return new Verdict("limit", reason, 0, 1);
-        return new Verdict(null, null, remaining, used);
+        return new Verdict(null, id, null, remaining, used);
     }
 
-    /** Sends whatever was blocked to the learn screen, with why. */
-    void toLearn(String pkg, String kind, String reason) {
+    /** Sends whatever was blocked to the learn screen, with why. id is the budget; pkg the app it came from. */
+    void toLearn(String id, String pkg, String kind, String reason) {
         try {
             startActivity(new Intent(this, LearnActivity.class)
-                    .putExtra("pkg", pkg).putExtra("kind", kind).putExtra("reason", reason)
+                    .putExtra("pkg", id).putExtra("app", pkg).putExtra("kind", kind).putExtra("reason", reason)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         } catch (RuntimeException ex) {
             performGlobalAction(GLOBAL_ACTION_HOME);
         }
-        if (pkg != null) Pill.show(this, Ui.LOCK, Usage.label(this, pkg) + " · blocked", Ui.RED_BRIGHT, 0, -1, false);
+        if (id != null) Pill.show(this, Ui.LOCK, Config.label(this, id) + " · blocked", Ui.RED_BRIGHT, 0, -1, false);
     }
 
-    private void scheduleSectionCheck() {
-        handler.removeCallbacks(sectionCheck);
-        handler.postDelayed(sectionCheck, 250);
+    private void scheduleShortCheck() {
+        handler.removeCallbacks(shortCheck);
+        handler.postDelayed(shortCheck, 250);
     }
 
-    /**
-     * Blocks an app's switched-on sections (see {@link Sections}): if its tab is selected, tap the
-     * app's home tab instead (or press back). A reel or short opened from a chat has no selected
-     * tab, so it still plays. Every distinct tab-bar state goes to the debug log, so a changed
-     * layout can be diagnosed from the phone.
-     */
-    private void checkSections() {
+    /** Recomputes short form's bank off the main thread; the 1.5s tick counts down from it. */
+    private void refreshShortLeft() {
+        if (!Config.shortOn(this)) { shortLeft = Long.MAX_VALUE; return; }
+        bg.execute(() -> {
+            long left = Budget.left(this, Config.SHORT);
+            handler.post(() -> { shortLeft = left; shortSinceLeft = 0; });
+        });
+    }
+
+    /** Starts or stops the short-form clock, banking the time so far into the app's short-form total. */
+    private void setShort(boolean on) {
+        long now = System.currentTimeMillis();
+        if (inShort && current != null) {
+            long ms = now - shortMark;
+            Config.addShortMs(this, current, ms);
+            shortSinceLeft += ms;
+        }
+        if (on != inShort) log((on ? "short form on " : "short form off ") + current);
+        inShort = on;
+        shortMark = now;
+        if (!on) shortBlocked = false;
+    }
+
+    /** Is a reel/short on screen? If so its time is short form's, and an empty bank closes it. */
+    private void checkShort() {
         String pkg = current;
-        long now = SystemClock.elapsedRealtime();
-        if (pkg == null || now - lastSectionAction < 1500) return;
-        List<Sections.Section> on = new ArrayList<>();
-        for (Sections.Section s : Sections.forApp(pkg)) if (Config.sectionOn(this, s.id())) on.add(s);
-        if (on.isEmpty()) return;
-
-        List<AccessibilityNodeInfo> roots = new ArrayList<>();
-        for (AccessibilityWindowInfo w : getWindows()) {
-            AccessibilityNodeInfo r = w.getRoot();
-            if (r != null && r.getPackageName() != null && pkg.contentEquals(r.getPackageName())) roots.add(r);
-        }
-        if (roots.isEmpty()) {
-            AccessibilityNodeInfo r = getRootInActiveWindow();
-            if (r != null) roots.add(r);
-        }
-
-        StringBuilder probe = new StringBuilder();
-        Sections.Section hit = null;
-        AccessibilityNodeInfo home = null;
-        ArrayDeque<AccessibilityNodeInfo> todo = new ArrayDeque<>(roots);
-        int seen = 0;
-        while (!todo.isEmpty() && seen++ < 1500) {
-            AccessibilityNodeInfo n = todo.poll();
-            String id = n.getViewIdResourceName();
-            CharSequence desc = n.getContentDescription();
-            String d = desc == null ? "" : desc.toString();
-            for (Sections.Section s : on) {
-                if (matches(id, d, s.homeIds(), s.homeDescs())) home = n;
-                if (n.isSelected() && matches(id, d, s.ids(), s.descs())) hit = s;
-            }
-            if ((id != null && (id.endsWith("_tab") || id.contains("pivot"))) || !d.isEmpty() && d.length() <= 12 && n.isClickable()) {
-                probe.append(id == null ? "-" : id.substring(id.indexOf('/') + 1));
-                if (!d.isEmpty()) probe.append('"').append(d).append('"');
-                if (n.isSelected()) probe.append('*');
-                probe.append(' ');
-            }
-            for (int i = 0; i < n.getChildCount(); i++) {
-                AccessibilityNodeInfo c = n.getChild(i);
-                if (c != null) todo.add(c);
-            }
-        }
-        String p = probe.toString().trim();
-        if (!p.equals(lastProbe)) {
-            lastProbe = p;
-            String tag = pkg.substring(pkg.lastIndexOf('.') + 1);
-            log(tag + " " + (p.isEmpty() ? "(no tab nodes)" : p.length() > 400 ? p.substring(0, 400) : p));
-        }
-        if (hit != null) {
-            lastSectionAction = now;
-            while (home != null && !home.isClickable()) home = home.getParent();
-            boolean tapped = home != null && home.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-            if (!tapped) performGlobalAction(GLOBAL_ACTION_BACK);
-            String label = Usage.label(this, pkg) + " " + hit.label();
-            log(label + " blocked via " + (tapped ? "home tab" : "back"));
-            History.add(this, "reels", label);
-            Pill.show(this, Ui.BAN, label + " blocked", Ui.RED_BRIGHT, 0, -1, false);
-        }
-    }
-
-    private static boolean matches(String id, String desc, String[] ids, String[] descs) {
-        if (id != null) for (String s : ids) if (id.endsWith(s)) return true;
-        for (String s : descs) if (desc.equalsIgnoreCase(s)) return true;
-        return false;
+        if (pkg == null || !ShortForm.watches(this, pkg)) return;
+        if (sessionRemainingMs(pkg) > 0) { setShort(false); return; } // a link's reel is free
+        boolean on = ShortForm.onScreen(this, pkg);
+        setShort(on); // also banks the time since the last look
+        if (!on || shortBlocked) return;
+        if (shortLeft - shortSinceLeft > 0) return;
+        shortBlocked = true;
+        log("short form empty: closing the reel in " + pkg);
+        History.add(this, "empty", "short form · " + Usage.label(this, pkg));
+        performGlobalAction(GLOBAL_ACTION_BACK); // so the app doesn't reopen on the reel
+        handler.postDelayed(() -> toLearn(Config.SHORT, pkg, "empty", "short form's time is used"), 250);
     }
 
     static synchronized void log(String line) {
         String t = new SimpleDateFormat("HH:mm:ss", Locale.UK).format(new Date());
         LOG.addFirst(t + "  " + line);
+        android.util.Log.i("h0urglass", line); // readable over adb: logcat -s h0urglass
         while (LOG.size() > 80) LOG.removeLast();
     }
 

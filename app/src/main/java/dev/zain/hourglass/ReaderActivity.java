@@ -54,7 +54,7 @@ public class ReaderActivity extends Activity {
         ui = new Ui(this);
         path = getIntent().getStringExtra("path");
         pkg = getIntent().getStringExtra("pkg");
-        if (pkg != null && Config.windowPaid(this, pkg)) pkg = null;
+        if (pkg != null && !Config.refreshDue(this, pkg)) pkg = null;
         base = pkg == null ? 0 : Config.readThisWindow(this, pkg);
         if (pkg != null) Config.setReadPath(this, pkg, path);
 
@@ -172,16 +172,16 @@ public class ReaderActivity extends Activity {
         long here = readMs + (now - resumedAt);
         long total = base + here;
         String goal = clock(Config.READ_TO_EARN_MS);
-        boolean paid = pkg != null && Config.windowPaid(this, pkg);
+        boolean paid = pkg != null && !Config.refreshDue(this, pkg);
         if (pkg == null) {
             timerLabel.setText("reading");
             timerCount.setText(clock(here));
         } else if (paid) {
-            timerLabel.setText(Usage.label(this, pkg) + "'s " + Config.windowLabel() + " refresh earned");
+            timerLabel.setText(Config.label(this, pkg) + "'s " + Config.windowLabel() + " refresh earned");
             timerCount.setText(clock(here));
             check.setVisibility(View.GONE);
         } else {
-            timerLabel.setText("reading for " + Usage.label(this, pkg) + "'s " + Config.windowLabel() + " refresh");
+            timerLabel.setText("reading for " + Config.label(this, pkg) + "'s " + Config.windowLabel() + " refresh");
             timerCount.setText(clock(Math.min(total, Config.READ_TO_EARN_MS)) + " / " + goal);
             boolean done = total >= Config.READ_TO_EARN_MS;
             if (done && check.getVisibility() != View.VISIBLE) {
