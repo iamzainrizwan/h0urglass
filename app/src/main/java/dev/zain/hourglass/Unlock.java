@@ -59,7 +59,7 @@ final class Unlock {
         col.setClipChildren(false); // the glass's corners swing outside its box while it turns
         DotGlass glass = new DotGlass(a, 10, Ui.RED);
         glass.set(0, DotGlass.CAP);
-        col.addView(glass);
+        col.addView(glass, new LinearLayout.LayoutParams(-2, -2)); // wrap, or it spans the screen and turns about its centre
         DotView plus = new DotView(a, "+" + gainMin + "M", 10, Ui.FG_BRIGHT);
         plus.setAlpha(0);
         LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2);

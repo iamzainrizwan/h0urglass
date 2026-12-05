@@ -183,7 +183,11 @@ public class DotGlass extends View {
 
     @Override
     protected void onDraw(Canvas c) {
+        // centred in whatever box we're given, so the pivot (the view's centre) is the glass's centre
+        c.save();
+        c.translate((getWidth() - COLS * pitch) / 2f, (getHeight() - ROWS * pitch) / 2f);
         paint(c, paint, pitch, top, bot, color, next, recolorFrom, grains);
+        c.restore();
     }
 
     private static void paint(Canvas c, Paint p, float pitch, int top, int bot, int color, int next, int recolorFrom, List<Integer> grains) {
