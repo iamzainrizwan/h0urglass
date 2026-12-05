@@ -4,14 +4,15 @@ screen time you have to earn. an android app that limits the apps you scroll, an
 
 ## how it works
 
-- **limits reset every 6 hours.** the midnight window is free; the 06:00, 12:00 and 18:00 windows have to be earned, per app, with 5 flashcards right or 5 minutes of reading plus 3 questions on what you read.
-- **unused time carries.** whatever a window's limit you didn't use (earned or not) rolls into the next window and can be spent before that one is earned. it starts clean at midnight unless you turn on carrying past midnight; steep apps never carry.
-- **blocked apps open a learn screen,** not your home screen: your flashcards, your notes, and what you're meant to be doing.
-- **links still work.** mark an app links-only and a link from a friend opens it for 10 minutes past its limit (once per link a day), so you don't miss what people send you.
-- **steep apps** (the ones that eat your mornings) take 10 cards to earn more time, and every wrong guess adds 2. "idk" is always free.
-- **sections, not just apps:** block instagram reels or youtube shorts and keep dms and the feed.
-- **morning gate:** the first unlock after sleeping opens learn; scrolling waits for 5 cards or 45 minutes.
-- **widgets:** today's date, screen time per window with an hourglass that drains, and a flashcard you answer from the home screen.
+- **every limited app has a bank** of minutes that empties at midnight. each 6-hour window (00, 06, 12, 18) gives one refresh that adds the app's allowance: 5 flashcards right, or 5 minutes of reading plus 3 questions on what you read. the midnight refresh is free.
+- **boosts** add a bigger chunk (10 cards for +30m) a couple of times a day, per app.
+- **steep apps** (the ones that eat your mornings) take 10 cards, every wrong guess adds 2, and their bank empties at the end of each window. "idk" is always free.
+- **short form is one budget:** tiktok, instagram reels and youtube shorts share it, so reels aren't a way round a tiktok limit. dms and the feed stay on the app's own bank.
+- **blocked apps power off** like an old crt and land on a block screen: why, every way back in, a countdown to the next refresh, and your flashcards and notes below. the last minute of a bank counts down in seconds at the top of the app first.
+- **links still work.** mark an app links-only and a link from a friend opens it for 10 minutes, free.
+- **category caps and downtime:** a daily total across a category, and a time every limited app rests.
+- **one icon, three tabs:** home (screen time, the four windows, each bank, 12-week heatmaps; pull down to refresh), learn (cards due, earn back, notes, your streak) and settings.
+- **widgets:** today's date and helm, screen time with a dot hourglass that drains a grain a minute, and a flashcard you answer from the home screen.
 
 ## bring your own study material
 
@@ -30,7 +31,7 @@ notes:
 - pasted text
 - reading checks are generated from your notes: bold terms first, then dates, numbers and names, so plain notes work too
 
-optional: a self-hosted helm plan server, for "what you're meant to be on now", blocking during focus blocks, and earning a window by ticking a block.
+optional: a self-hosted helm plan server, for "what you're meant to be on now", blocking during focus blocks (with "open anyway" until the block ends), and refreshing every app by ticking a block, from helm or from home.
 
 ## install
 
@@ -38,7 +39,7 @@ download the apk from [releases](../../releases), open it, and allow installs fr
 
 1. accessibility: lets h0urglass see which app is open (on android 13+, if the switch is greyed out: app info → ⋮ → allow restricted settings).
 2. usage access: android's own screen-time records.
-3. pick apps and their rules, add flashcards and notes, choose habits.
+3. pick apps and their rules, add flashcards and notes. everything is editable later under settings.
 4. for links-only apps: turn off the app's own "open supported links" and turn on h0urglass's.
 
 needs android 8 or newer.
