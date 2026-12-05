@@ -455,7 +455,6 @@ public class SetupActivity extends Activity {
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
         bg.setColor(Ui.BG);
         bg.setStroke(ui.dp(1), Ui.GREY0);
-        bg.setCornerRadius(ui.dp(18));
         card.setBackground(bg);
         card.setPadding(ui.dp(20), ui.dp(18), ui.dp(20), ui.dp(14));
         card.addView(ui.text(title, 12, Ui.FG_DIM, false));

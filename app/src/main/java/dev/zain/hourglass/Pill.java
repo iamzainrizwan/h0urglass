@@ -39,7 +39,6 @@ final class Pill {
             GradientDrawable bg = new GradientDrawable();
             bg.setColor(Ui.BG);
             bg.setStroke(Math.round(d), accent);
-            bg.setCornerRadius(3 * d);
             card.setBackground(bg);
             card.setPadding(Math.round(14 * d), Math.round(10 * d), Math.round(16 * d), Math.round(10 * d));
             card.setElevation(8 * d);

@@ -8,8 +8,9 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * A 5x7 dot-matrix font (capitals, digits, : - .), drawn as round dots like the Nothing
- * launcher's own type and the music widget beside it. Used for the widgets' headline text.
+ * A 5x7 dot-matrix font (capitals, digits, : - . + /), drawn as round dots like the Nothing
+ * launcher's own type and the music widget beside it. The widgets draw it to bitmaps here;
+ * {@link DotView} draws the same glyphs live in the app.
  */
 final class DotFont {
     private static final Map<Character, String[]> GLYPHS = Map.ofEntries(
@@ -51,7 +52,21 @@ final class DotFont {
             Map.entry('Z', new String[]{"11111", "00001", "00010", "00100", "01000", "10000", "11111"}),
             Map.entry(':', new String[]{"00000", "01100", "01100", "00000", "01100", "01100", "00000"}),
             Map.entry('-', new String[]{"00000", "00000", "00000", "11111", "00000", "00000", "00000"}),
-            Map.entry('.', new String[]{"00000", "00000", "00000", "00000", "00000", "01100", "01100"}));
+            Map.entry('.', new String[]{"00000", "00000", "00000", "00000", "00000", "01100", "01100"}),
+            Map.entry('+', new String[]{"00000", "00100", "00100", "11111", "00100", "00100", "00000"}),
+            Map.entry('/', new String[]{"00001", "00010", "00010", "00100", "01000", "01000", "10000"}));
+
+    /** A glyph's 7 rows of 5 '0'/'1' columns, or null for a character the font doesn't have. */
+    static String[] glyph(char ch) {
+        return GLYPHS.get(Character.toUpperCase(ch));
+    }
+
+    /** Width of text in dots at pitchPx: 6 pitches per glyph (5 + a gap), 3 per space, less the trailing gap. */
+    static float width(String text, float pitchPx) {
+        float w = 0;
+        for (char ch : text.toUpperCase(Locale.UK).toCharArray()) w += ch == ' ' ? pitchPx * 3 : GLYPHS.containsKey(ch) ? pitchPx * 6 : 0;
+        return Math.max(0, w - pitchPx);
+    }
 
     /** text in dots; pitchPx is the distance between dot centres. Unknown characters are skipped. */
     static Bitmap draw(String text, float pitchPx, int color) {

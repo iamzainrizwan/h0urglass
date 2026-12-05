@@ -1,6 +1,7 @@
 package dev.zain.hourglass;
 
 import android.app.Activity;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
@@ -104,27 +105,223 @@ final class Ui {
     /** "── title ─────── right": returns the right-hand label (empty unless set). */
     TextView section(LinearLayout col, String title) {
         LinearLayout r = row();
-        r.setPadding(0, dp(28), 0, dp(12));
-        r.addView(text("── " + title + " ", 12, FG_DIM, false));
+        r.setPadding(0, dp(28), 0, dp(10));
+        r.addView(text("── " + title + " ", 11, FG_DIM, false));
         View rule = new View(a);
         rule.setBackgroundColor(GREY0);
         r.addView(rule, new LinearLayout.LayoutParams(0, dp(1), 1));
-        TextView right = text("", 12, FG_DIM, false);
+        TextView right = text("", 11, FG_DIM, false);
         right.setPadding(dp(8), 0, 0, 0);
         r.addView(right);
         col.addView(r);
         return right;
     }
 
+    /** Text colours for something that fills with its accent when pressed: black text while held. */
+    static android.content.res.ColorStateList pressText(int normal) {
+        return new android.content.res.ColorStateList(
+                new int[][]{{android.R.attr.state_pressed}, {}}, new int[]{BG, normal});
+    }
+
+    /**
+     * Square box that fills with fill and turns its text black while pressed, like a terminal
+     * selection. border 0 = no border; dashed for "info" boxes. Children that should flip to
+     * black need setDuplicateParentStateEnabled and pressText colours (see invertText).
+     */
+    android.graphics.drawable.StateListDrawable invert(int border, int fill, boolean dashed) {
+        GradientDrawable up = new GradientDrawable();
+        up.setColor(0);
+        if (border != 0) {
+            if (dashed) up.setStroke(dp(1), border, dp(4), dp(3));
+            else up.setStroke(dp(1), border);
+        }
+        GradientDrawable down = new GradientDrawable();
+        down.setColor(fill);
+        if (border != 0) down.setStroke(dp(1), fill);
+        android.graphics.drawable.StateListDrawable s = new android.graphics.drawable.StateListDrawable();
+        s.addState(new int[]{android.R.attr.state_pressed}, down);
+        s.addState(new int[]{}, up);
+        s.setExitFadeDuration(120);
+        return s;
+    }
+
+    /** Every TextView inside v turns black while v is pressed (keeping its own colour otherwise). */
+    static void invertText(View v) {
+        if (v instanceof TextView t) {
+            t.setDuplicateParentStateEnabled(true);
+            t.setTextColor(pressText(t.getCurrentTextColor()));
+        } else if (v instanceof android.view.ViewGroup g) {
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View c = g.getChildAt(i);
+                if (!(c instanceof TextView)) c.setDuplicateParentStateEnabled(true);
+                invertText(c);
+            }
+        }
+    }
+
+    /** A pressable square button: its accent border and text, filling with the accent on press. */
     TextView button(String label, int color) {
         TextView b = text(label, 13, color, false);
-        GradientDrawable box = new GradientDrawable();
-        box.setStroke(dp(1), color == FG_MID ? GREY0 : color);
-        box.setColor(SURFACE);
-        b.setBackground(box);
+        b.setTextColor(pressText(color));
+        b.setBackground(invert(color == FG_MID ? GREY0 : color, color == FG_MID ? FG : color, false));
         b.setGravity(Gravity.CENTER);
         b.setPadding(dp(14), dp(14), dp(14), dp(14));
         return b;
+    }
+
+    /** "> label ............ ›" style button: label left, arrow right, inverting on press. */
+    LinearLayout bigButton(String label, int color) {
+        LinearLayout r = row();
+        r.setPadding(dp(14), dp(13), dp(14), dp(13));
+        r.addView(text("> " + label, 13, color, false), new LinearLayout.LayoutParams(0, -2, 1));
+        r.addView(text("›", 13, color, false));
+        r.setBackground(invert(color, color, false));
+        r.setClickable(true);
+        invertText(r);
+        return r;
+    }
+
+    /** A box with its title (and an optional right label) cut into the top border, like a tmux pane. */
+    record Pane(android.widget.FrameLayout root, LinearLayout body, TextView title, TextView right) {}
+
+    Pane pane(String title, String right) {
+        android.widget.FrameLayout f = new android.widget.FrameLayout(a);
+        LinearLayout body = column();
+        GradientDrawable box = new GradientDrawable();
+        box.setColor(0);
+        box.setStroke(dp(1), GREY0);
+        body.setBackground(box);
+        body.setPadding(dp(16), dp(18), dp(16), dp(15));
+        android.widget.FrameLayout.LayoutParams bp = new android.widget.FrameLayout.LayoutParams(-1, -2);
+        bp.topMargin = dp(8);
+        f.addView(body, bp);
+        TextView t = text("─ " + title, 11, FG_DIM, false);
+        t.setBackgroundColor(BG);
+        t.setPadding(dp(6), 0, dp(6), 0);
+        android.widget.FrameLayout.LayoutParams tp = new android.widget.FrameLayout.LayoutParams(-2, dp(16));
+        tp.leftMargin = dp(10);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        f.addView(t, tp);
+        TextView r = text(right == null ? "" : right, 11, FG_DIM, false);
+        r.setBackgroundColor(BG);
+        r.setPadding(dp(6), 0, dp(6), 0);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.FrameLayout.LayoutParams rp = new android.widget.FrameLayout.LayoutParams(-2, dp(16), Gravity.END);
+        rp.rightMargin = dp(10);
+        f.addView(r, rp);
+        r.setVisibility(right == null || right.isEmpty() ? View.INVISIBLE : View.VISIBLE);
+        return new Pane(f, body, t, r);
+    }
+
+    /** Adds a pane to col with the usual gap above it. */
+    Pane pane(LinearLayout col, String title, String right) {
+        Pane p = pane(title, right);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(16);
+        col.addView(p.root(), lp);
+        return p;
+    }
+
+    static void setRight(Pane p, String s, int color) {
+        p.right().setText(s);
+        p.right().setTextColor(color);
+        p.right().setVisibility(s == null || s.isEmpty() ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    /** A dotted rule that fills the space between a settings row's name and its value. */
+    static final class Leader extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float d;
+
+        Leader(android.content.Context c) {
+            super(c);
+            d = c.getResources().getDisplayMetrics().density;
+            paint.setColor(COMMENT);
+        }
+
+        @Override
+        protected void onDraw(android.graphics.Canvas c) {
+            float y = getHeight() - d * 4, step = d * 3;
+            for (float x = d; x < getWidth(); x += step) c.drawCircle(x, y, d * 0.5f, paint);
+        }
+    }
+
+    /**
+     * name ........ value: a settings row. sub (optional) is a dim second line under the name.
+     * value may be null (a bare row). Pressing the row lights its background.
+     */
+    LinearLayout leader(String name, String sub, View value) {
+        LinearLayout r = row();
+        r.setGravity(Gravity.BOTTOM);
+        r.setPadding(0, dp(11), 0, dp(11));
+        LinearLayout k = column();
+        k.addView(text(name, 13, FG, false));
+        if (sub != null && !sub.isEmpty()) {
+            TextView s = text(sub, 10, FG_DIM, false);
+            s.setPadding(0, dp(3), 0, 0);
+            k.addView(s);
+        }
+        r.addView(k, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(12), 1);
+        lp.leftMargin = dp(8);
+        lp.rightMargin = dp(8);
+        lp.bottomMargin = dp(1);
+        r.addView(new Leader(a), lp);
+        if (value != null) r.addView(value);
+        android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
+        bg.addState(new int[]{android.R.attr.state_pressed}, new android.graphics.drawable.ColorDrawable(SURFACE));
+        bg.addState(new int[]{}, new android.graphics.drawable.ColorDrawable(0));
+        r.setBackground(bg);
+        return r;
+    }
+
+    /** name ........ value text (dim, or blue when ok). */
+    LinearLayout leader(String name, String sub, String value, int color) {
+        return leader(name, sub, text(value, 11, color, false));
+    }
+
+    /** "on" filled red / "off" outlined: a two-state control. */
+    TextView toggle(boolean on) {
+        TextView t = text(on ? "on" : "off", 11, on ? BG : FG_DIM, false);
+        GradientDrawable b = new GradientDrawable();
+        b.setColor(on ? RED : 0);
+        b.setStroke(dp(1), on ? RED : GREY0);
+        t.setBackground(b);
+        t.setGravity(Gravity.CENTER);
+        t.setMinWidth(dp(44));
+        t.setPadding(dp(6), dp(2), dp(6), dp(2));
+        return t;
+    }
+
+    /** "[-] value [+]": minus and plus run the given actions. */
+    LinearLayout stepper(String value, Runnable minus, Runnable plus) {
+        LinearLayout r = row();
+        TextView m = text("[-]", 12, FG_MID, false), p = text("[+]", 12, FG_MID, false);
+        for (TextView b : new TextView[]{m, p}) {
+            b.setPadding(dp(6), dp(4), dp(6), dp(4));
+            b.setTextColor(pressText(FG_MID));
+            b.setBackground(invert(0, FG, false));
+        }
+        m.setOnClickListener(v -> minus.run());
+        p.setOnClickListener(v -> plus.run());
+        TextView val = text(value, 12, FG_BRIGHT, false);
+        val.setGravity(Gravity.CENTER);
+        val.setMinWidth(dp(40));
+        r.addView(m);
+        r.addView(val);
+        r.addView(p);
+        return r;
+    }
+
+    /** A filter chip: purple fill when on. */
+    TextView chip(String label, boolean on, int accent) {
+        TextView c = text(label, 11, on ? BG : FG_MID, false);
+        GradientDrawable b = new GradientDrawable();
+        b.setColor(on ? accent : 0);
+        b.setStroke(dp(1), on ? accent : GREY0);
+        c.setBackground(b);
+        c.setPadding(dp(8), dp(4), dp(8), dp(4));
+        return c;
     }
 
     void addButton(LinearLayout col, TextView b) {
@@ -201,8 +398,8 @@ final class Ui {
     }
 
     /**
-     * A rice-styled pick list in place of Android's default dialog: black card, hairline
-     * border, dim title, rows in BlexMono; the checked row (if any) is purple with a dot.
+     * A rice-styled pick list in place of Android's default dialog: black square card, hairline
+     * border, dim title, rows in BlexMono; the checked row (if any) is purple with a ">".
      */
     void menu(String title, String[] items, int checked, java.util.function.IntConsumer pick) {
         android.app.Dialog d = new android.app.Dialog(a);
@@ -211,7 +408,6 @@ final class Ui {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(BG);
         bg.setStroke(dp(1), GREY0);
-        bg.setCornerRadius(dp(18));
         card.setBackground(bg);
         card.setPadding(dp(20), dp(18), dp(20), dp(10));
         TextView t = text(title, 12, FG_DIM, false);
@@ -220,7 +416,7 @@ final class Ui {
         LinearLayout rows = column();
         for (int i = 0; i < items.length; i++) {
             boolean on = i == checked;
-            TextView r = text((on ? "● " : "") + items[i], 14, on ? PURPLE_BRIGHT : FG, false);
+            TextView r = text((on ? "> " : "  ") + items[i], 14, on ? PURPLE_BRIGHT : FG, false);
             r.setPadding(0, dp(12), 0, dp(12));
             r.setLineSpacing(0, 1.2f);
             int which = i;
