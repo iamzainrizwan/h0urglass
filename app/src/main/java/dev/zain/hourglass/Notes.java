@@ -28,7 +28,7 @@ import java.util.UUID;
  * Reading material from wherever someone keeps it. A source is a folder on the phone (an
  * Obsidian vault, a Drive or Dropbox sync folder, exports), a GitHub repo, or a helm server.
  * Notes can be .md, .txt, .docx (turned into markdown) or .pdf (shown as pages). Every listing
- * and every note read is cached per source, so reading works offline after the first time.
+ * and every note of a network source is saved in the background once listed, so reading works offline.
  * Text pasted into setup lives in a "local" source in the app's own storage.
  * A note's id is "sourceId:path".
  */
@@ -105,6 +105,7 @@ final class Notes {
                     default -> listHelm(c, s);
                 };
                 write(idx, String.join("\n", paths));
+                prefetch(c, s, paths);
             } catch (Exception e) {
                 paths = new ArrayList<>();
                 String cached = readText(idx);
@@ -224,7 +225,60 @@ final class Notes {
 
     // ── reading
 
-    /** Blocking. Never null: an offline, never-opened note says so. */
+    private static final java.util.concurrent.ExecutorService FETCH = java.util.concurrent.Executors.newSingleThreadExecutor();
+    /** A saved copy younger than this is used as is; older ones are refreshed in the background. */
+    private static final long FRESH_MS = 10 * 60_000L;
+    /** Prefetch re-downloads saved copies older than this. */
+    private static final long REFETCH_MS = 24 * 3600_000L;
+
+    /**
+     * Download every note of a network source (github, helm) that has no saved copy, or an old
+     * one, in the background, so the whole set reads offline. Phone folders and pasted notes
+     * are on the phone already.
+     */
+    private static void prefetch(Context c, Source s, List<String> paths) {
+        if (!s.type().equals("github") && !s.type().equals("helm")) return;
+        List<String> todo = new ArrayList<>(paths);
+        FETCH.execute(() -> {
+            long now = System.currentTimeMillis();
+            for (String rest : todo) {
+                String path = rest.contains("\t") ? rest.substring(0, rest.indexOf('\t')) : rest;
+                File f = cached(c, s, path);
+                if (f.exists() && now - f.lastModified() < REFETCH_MS) continue;
+                try {
+                    fetch(c, s, rest, path, f);
+                } catch (Exception e) {
+                    return; // offline or the source is down: try again on the next listing
+                }
+            }
+        });
+    }
+
+    private static File cached(Context c, Source s, String path) {
+        return new File(s == null ? cacheDir(c) : dir(c, s.id()), path.replaceAll("[^A-Za-z0-9._-]", "_"));
+    }
+
+    /** Download one note into its saved copy. */
+    private static void fetch(Context c, Source s, String rest, String path, File to) throws Exception {
+        byte[] data = switch (s.type()) {
+            case "folder" -> bytes(c.getContentResolver().openInputStream(
+                    DocumentsContract.buildDocumentUriUsingTree(Uri.parse(s.where()), rest.substring(rest.indexOf('\t') + 1))));
+            case "github" -> bytes(new URL("https://raw.githubusercontent.com/" + s.where() + "/HEAD/" + encodePath(path)).openStream());
+            case "local" -> Files.readAllBytes(new File(pastedDir(c, s.id()), path).toPath());
+            default -> helmRaw(c, path);
+        };
+        File tmp = new File(to.getPath() + ".part"); // never leave a half-written copy behind
+        try (FileOutputStream out = new FileOutputStream(tmp)) {
+            out.write(data);
+        }
+        if (!tmp.renameTo(to)) throw new Exception("couldn't save " + to);
+    }
+
+    /**
+     * Blocking only when there's no saved copy. Otherwise the saved copy comes back at once and,
+     * if it's older than a few minutes, is refreshed in the background for next time. Never
+     * null: an offline, never-fetched note says so.
+     */
     static Doc read(Context c, String id) {
         int colon = id.indexOf(':');
         Source s = null;
@@ -233,22 +287,22 @@ final class Notes {
         String path = rest.contains("\t") ? rest.substring(0, rest.indexOf('\t')) : rest;
         String lower = path.toLowerCase(Locale.UK);
         String kind = lower.endsWith(".pdf") ? "pdf" : lower.endsWith(".docx") ? "docx" : lower.endsWith(".txt") ? "txt" : "md";
-        File cached = new File(s == null ? cacheDir(c) : dir(c, s.id()), path.replaceAll("[^A-Za-z0-9._-]", "_"));
-        try {
-            if (s == null) throw new Exception("source removed");
-            byte[] data = switch (s.type()) {
-                case "folder" -> bytes(c.getContentResolver().openInputStream(
-                        DocumentsContract.buildDocumentUriUsingTree(Uri.parse(s.where()), rest.substring(rest.indexOf('\t') + 1))));
-                case "github" -> bytes(new URL("https://raw.githubusercontent.com/" + s.where() + "/HEAD/" + encodePath(path)).openStream());
-                case "local" -> Files.readAllBytes(new File(pastedDir(c, s.id()), path).toPath());
-                default -> helmRaw(c, path);
-            };
-            try (FileOutputStream out = new FileOutputStream(cached)) {
-                out.write(data);
+        File cached = cached(c, s, path);
+        if (s != null && cached.exists()) {
+            if (System.currentTimeMillis() - cached.lastModified() > FRESH_MS) {
+                Source src = s;
+                FETCH.execute(() -> {
+                    try { fetch(c, src, rest, path, cached); } catch (Exception ignored) {}
+                });
             }
-        } catch (Exception e) {
-            if (!cached.exists()) {
-                return new Doc("md", "# offline\n\nthis note hasn't been opened before, so there's no saved copy yet. open it once while online.", null);
+        } else {
+            try {
+                if (s == null) throw new Exception("source removed");
+                fetch(c, s, rest, path, cached);
+            } catch (Exception e) {
+                if (!cached.exists()) {
+                    return new Doc("md", "# offline\n\nthis note hasn't been saved yet. h0urglass saves every note the next time it can reach the source.", null);
+                }
             }
         }
         return switch (kind) {
