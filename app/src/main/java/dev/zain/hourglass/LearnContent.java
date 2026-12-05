@@ -25,10 +25,18 @@ final class LearnContent {
     private final Activity a;
     private final Ui ui;
     private static volatile List<Notes.Note> notesCache;
+    /** Note rows are built a page at a time as the list scrolls into view (there can be thousands). */
+    private static final int PAGE = 40;
+    private int notesShown = PAGE;
 
     LearnContent(Activity a, Ui ui) {
         this.a = a;
         this.ui = ui;
+    }
+
+    /** Back to one page of notes (the screen is coming back into view at the top). */
+    void resetNotes() {
+        notesShown = PAGE;
     }
 
     static List<Notes.Note> cachedNotes() {
@@ -170,37 +178,61 @@ final class LearnContent {
             return;
         }
         if (notes.isEmpty()) col.addView(ui.text("no notes found in your sources", 12, Ui.FG_DIM, false));
-        for (Notes.Note n : notes) {
-            LinearLayout r = ui.row();
-            r.setPadding(0, ui.dp(12), 0, ui.dp(12));
-            LinearLayout t = ui.column();
-            int cut = n.title().lastIndexOf(" · ");
-            TextView title = ui.text(cut < 0 ? n.title() : n.title().substring(cut + 3), 13, Ui.FG, false);
-            title.setSingleLine(true);
-            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            t.addView(title);
-            if (cut > 0) {
-                TextView w = ui.text(n.title().substring(0, cut), 10, Ui.FG_DIM, false);
-                w.setSingleLine(true);
-                w.setEllipsize(android.text.TextUtils.TruncateAt.START);
-                w.setPadding(0, ui.dp(4), 0, 0);
-                t.addView(w);
-            }
-            r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-            float at = Math.max(0, Math.min(1, Config.readerPos(a, n.path())));
-            DotCells prog = DotCells.bar(a, 5, Math.round(5 * at), Ui.BLUE_BRIGHT).stretch(false).size(5, 3);
-            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2);
-            pp.leftMargin = ui.dp(12);
-            r.addView(prog, pp);
-            TextView pc = ui.text(Math.round(at * 100) + "%", 10, at >= 0.99f ? Ui.BLUE_BRIGHT : 0xff3a6ea5, false);
-            pc.setGravity(Gravity.END);
-            r.addView(pc, new LinearLayout.LayoutParams(ui.dp(38), -2));
-            android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
-            bg.addState(new int[]{android.R.attr.state_pressed}, new android.graphics.drawable.ColorDrawable(Ui.SURFACE));
-            r.setBackground(bg);
-            r.setOnClickListener(v -> a.startActivity(new Intent(a, ReaderActivity.class).putExtra("path", n.path()).putExtra("pkg", readFor)));
-            col.addView(r);
+        LinearLayout list = ui.column();
+        col.addView(list);
+        int[] built = {0};
+        Runnable more = () -> {
+            int to = Math.min(notes.size(), Math.max(notesShown, built[0] + PAGE));
+            if (built[0] > 0) notesShown = to;
+            for (int i = built[0]; i < to; i++) noteRow(list, notes.get(i), readFor);
+        };
+        more.run();
+        if (built[0] >= notes.size()) return;
+        // build the next page once the end of what's built comes within a screen of view
+        android.view.ViewTreeObserver.OnScrollChangedListener near = () -> {
+            if (built[0] >= notes.size() || !list.isAttachedToWindow()) return;
+            int[] at = new int[2];
+            list.getLocationOnScreen(at);
+            int screen = a.getResources().getDisplayMetrics().heightPixels;
+            if (at[1] + list.getHeight() < 2 * screen) more.run();
+        };
+        list.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { v.getViewTreeObserver().addOnScrollChangedListener(near); }
+            @Override public void onViewDetachedFromWindow(View v) { v.getViewTreeObserver().removeOnScrollChangedListener(near); }
+        });
+        if (list.isAttachedToWindow()) list.getViewTreeObserver().addOnScrollChangedListener(near); // a re-render: already on screen
+    }
+
+    private void noteRow(LinearLayout list, Notes.Note n, String readFor) {
+        LinearLayout r = ui.row();
+        r.setPadding(0, ui.dp(12), 0, ui.dp(12));
+        LinearLayout t = ui.column();
+        int cut = n.title().lastIndexOf(" · ");
+        TextView title = ui.text(cut < 0 ? n.title() : n.title().substring(cut + 3), 13, Ui.FG, false);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.addView(title);
+        if (cut > 0) {
+            TextView w = ui.text(n.title().substring(0, cut), 10, Ui.FG_DIM, false);
+            w.setSingleLine(true);
+            w.setEllipsize(android.text.TextUtils.TruncateAt.START);
+            w.setPadding(0, ui.dp(4), 0, 0);
+            t.addView(w);
         }
+        r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        float at = Math.max(0, Math.min(1, Config.readerPos(a, n.path())));
+        DotCells prog = DotCells.bar(a, 5, Math.round(5 * at), Ui.BLUE_BRIGHT).stretch(false).size(5, 3);
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, -2);
+        pp.leftMargin = ui.dp(12);
+        r.addView(prog, pp);
+        TextView pc = ui.text(Math.round(at * 100) + "%", 10, at >= 0.99f ? Ui.BLUE_BRIGHT : 0xff3a6ea5, false);
+        pc.setGravity(Gravity.END);
+        r.addView(pc, new LinearLayout.LayoutParams(ui.dp(38), -2));
+        android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
+        bg.addState(new int[]{android.R.attr.state_pressed}, new android.graphics.drawable.ColorDrawable(Ui.SURFACE));
+        r.setBackground(bg);
+        r.setOnClickListener(v -> a.startActivity(new Intent(a, ReaderActivity.class).putExtra("path", n.path()).putExtra("pkg", readFor)));
+        list.addView(r);
     }
 
     /** Cards answered each day this week (Monday first), as dot columns. */

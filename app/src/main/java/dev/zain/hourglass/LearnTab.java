@@ -18,14 +18,28 @@ final class LearnTab extends Page {
 
     @Override
     void show() {
+        content.resetNotes();
         render();
+        List<Notes.Note> shown = LearnContent.cachedNotes();
         s.bg.execute(() -> {
             List<Bank> d = new ArrayList<>();
             for (String id : Bank.ids(s)) if (Config.refreshDue(s, id)) d.add(Bank.of(s, id));
             int st = LearnContent.streak(s);
-            LearnContent.loadNotes(s);
-            s.runOnUiThread(() -> { due = d; streak = st; render(); });
+            List<Notes.Note> notes = LearnContent.loadNotes(s);
+            s.runOnUiThread(() -> {
+                // rebuilding is costly with a long notes list, so only when something changed
+                boolean same = st == streak && sig(d).equals(sig(due)) && notes.equals(shown);
+                due = d;
+                streak = st;
+                if (!same) render();
+            });
         });
+    }
+
+    private static String sig(List<Bank> banks) {
+        StringBuilder b = new StringBuilder();
+        for (Bank k : banks) b.append(k.id()).append(':').append(k.allow()).append(',');
+        return b.toString();
     }
 
     @Override
