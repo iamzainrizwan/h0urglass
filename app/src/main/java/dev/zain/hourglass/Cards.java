@@ -127,7 +127,52 @@ final class Cards {
         if (!inDeck) return;
         int box = st == null ? 0 : Integer.parseInt(st.split(",")[0]);
         box = right ? Math.min(box + 1, INTERVAL_MS.length - 1) : 0;
-        s.edit().putString(card.question(), box + "," + (System.currentTimeMillis() + INTERVAL_MS[box])).apply();
+        long now = System.currentTimeMillis();
+        s.edit().putString(card.question(), box + "," + (now + INTERVAL_MS[box]) + "," + now).apply();
+        CardSync.soon(c);
+    }
+
+    /*
+     * Sync with helm (see CardSync). A card's state is "box,due,at": at is when it was last
+     * answered (epoch ms), so the later answer wins wherever it was given. Older entries have
+     * no at and lose to any answer that has one.
+     */
+
+    /** Every answered card as {question: {box, due, at}}. */
+    static synchronized JSONObject export(Context c) throws org.json.JSONException {
+        JSONObject out = new JSONObject();
+        for (java.util.Map.Entry<String, ?> e : srs(c).getAll().entrySet()) {
+            String[] p = e.getValue().toString().split(",");
+            out.put(e.getKey(), new JSONObject().put("box", Integer.parseInt(p[0])).put("due", Long.parseLong(p[1]))
+                    .put("at", p.length > 2 ? Long.parseLong(p[2]) : 0));
+        }
+        return out;
+    }
+
+    /** Take every card from merged that was answered later than here; true if anything changed. */
+    static synchronized boolean adopt(Context c, JSONObject merged) {
+        SharedPreferences s = srs(c);
+        SharedPreferences.Editor e = s.edit();
+        boolean changed = false;
+        for (java.util.Iterator<String> it = merged.keys(); it.hasNext(); ) {
+            String q = it.next();
+            JSONObject o = merged.optJSONObject(q);
+            if (o == null) continue;
+            String v = newer(s.getString(q, null), o.optInt("box"), o.optLong("due"), o.optLong("at"));
+            if (v != null) { e.putString(q, v); changed = true; }
+        }
+        if (changed) e.apply();
+        return changed;
+    }
+
+    /** The state to keep for a card given what's stored here (null: none) and another copy; null keeps local. */
+    static String newer(String local, int box, long due, long at) {
+        if (local != null) {
+            String[] p = local.split(",");
+            long localAt = p.length > 2 ? Long.parseLong(p[2]) : 0;
+            if (at <= localAt) return null;
+        }
+        return Math.max(0, Math.min(box, INTERVAL_MS.length - 1)) + "," + due + "," + at;
     }
 
     /** A card's spaced-repetition state ("box,due"), "" if never answered: changes whenever it's answered anywhere. */

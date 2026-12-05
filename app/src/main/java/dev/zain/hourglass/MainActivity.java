@@ -94,6 +94,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (steps != null) top().show(); // null: setup hasn't run, and this is closing
+        CardSync.now(this); // pick up cards answered in Claude Code
     }
 
     @Override
