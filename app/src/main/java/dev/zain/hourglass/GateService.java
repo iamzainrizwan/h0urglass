@@ -182,6 +182,9 @@ public class GateService extends AccessibilityService {
         Config.seedDefaults(this);
         InputMethodManager imm = getSystemService(InputMethodManager.class);
         for (InputMethodInfo i : imm.getEnabledInputMethodList()) imes.add(i.getPackageName());
+        // reconnects happen (uiautomator over adb triggers one), so start from a clean slate
+        handler.removeCallbacksAndMessages(null);
+        try { unregisterReceiver(screen); } catch (RuntimeException ignored) {}
         handler.postDelayed(watch, WATCH_MS);
         handler.post(helmPoll);
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_OFF);
