@@ -56,6 +56,7 @@ final class Unlock {
 
         LinearLayout col = ui.column();
         col.setGravity(Gravity.CENTER_HORIZONTAL);
+        col.setClipChildren(false); // the glass's corners swing outside its box while it turns
         DotGlass glass = new DotGlass(a, 10, Ui.RED);
         glass.set(0, DotGlass.CAP);
         col.addView(glass);
@@ -92,8 +93,8 @@ final class Unlock {
         glass.setScaleX(0.5f);
         glass.setScaleY(0.5f);
         glass.setAlpha(0);
-        glass.animate().scaleX(1).scaleY(1).alpha(1).setDuration(400).setInterpolator(new OvershootInterpolator(1.6f)).start();
-        glass.postDelayed(() -> glass.flip(820, () -> {
+        glass.animate().scaleX(1).scaleY(1).alpha(1).setDuration(400).setInterpolator(new OvershootInterpolator(1.6f))
+                .withEndAction(() -> glass.postDelayed(() -> glass.flip(820, () -> {
             glow.animate().alpha(1).setDuration(800).start();
             glass.recolor(Ui.BLUE_BRIGHT, 420, () -> {
                 plus.setAlpha(1);
@@ -105,7 +106,7 @@ final class Unlock {
                 glass.drain(4, 260, null);
                 glass.postDelayed(() -> Crt.collapse(layer, wash, () -> launch(a, app)), 1700);
             });
-        }), 450);
+        }), 50)).start();
     }
 
     /** The bank before this gain, once known (it's read off the main thread). */

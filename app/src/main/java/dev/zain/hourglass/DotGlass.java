@@ -146,7 +146,7 @@ public class DotGlass extends View {
         setPivotX(getWidth() / 2f);
         setPivotY(getHeight() / 2f);
         animate().rotation(180).setDuration(ms).setInterpolator(new PathInterpolator(0.6f, -0.45f, 0.3f, 1.4f))
-                .withEndAction(() -> {
+                .withLayer().withEndAction(() -> {
                     setRotation(0);
                     int t = top;
                     top = bot;
