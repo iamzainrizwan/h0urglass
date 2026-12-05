@@ -130,6 +130,18 @@ final class Cards {
         s.edit().putString(card.question(), box + "," + (System.currentTimeMillis() + INTERVAL_MS[box])).apply();
     }
 
+    /** A card's spaced-repetition state ("box,due"), "" if never answered: changes whenever it's answered anywhere. */
+    static synchronized String stamp(Context c, String question) {
+        return srs(c).getString(question, "");
+    }
+
+    /** Whether a question is in a switched-on deck. */
+    static synchronized boolean inDeck(Context c, String question) {
+        load(c);
+        for (JSONObject o : deck) if (question.equals(o.optString("q"))) return true;
+        return false;
+    }
+
     /** Seen cards that are due now. */
     static synchronized int dueCount(Context c) {
         load(c);

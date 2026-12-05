@@ -455,6 +455,7 @@ public class QuizActivity extends Activity {
     @Override
     protected void onDestroy() {
         handler.removeCallbacksAndMessages(null);
+        if (asked > 0) Widgets.updateAll(this); // the learn widget swaps a card just answered here
         super.onDestroy();
     }
 }

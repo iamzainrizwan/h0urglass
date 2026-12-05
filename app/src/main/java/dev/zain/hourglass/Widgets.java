@@ -243,6 +243,24 @@ final class Widgets {
 
     private static final char SEP = '\u001f';
 
+    /** An unanswered card is swapped after this long, so the widget doesn't sit on one card all day. */
+    private static final long STALE_MS = 3 * 3600_000L;
+    /** An answered card is swapped for the next after this long, without waiting for "next". */
+    private static final long ANSWERED_MS = 20 * 60_000L;
+
+    /** Drop the widget's card if it's gone stale: answered elsewhere, out of the decks, or simply old. */
+    private static void resync(Context c, int id) {
+        SharedPreferences s = state(c);
+        String q = s.getString("q" + id, null);
+        if (q == null) return;
+        long now = System.currentTimeMillis();
+        boolean answered = s.getInt("p" + id, -1) >= 0;
+        boolean stale = answered ? now - s.getLong("pa" + id, 0) > ANSWERED_MS
+                : !Cards.stamp(c, q).equals(s.getString("s" + id, "")) // answered in the app (or anywhere) since
+                || !Cards.inDeck(c, q) || now - s.getLong("d" + id, 0) > STALE_MS;
+        if (stale) s.edit().remove("q" + id).apply();
+    }
+
     /** The card a widget is showing; dealt (and remembered) when it has none. */
     private static Cards.Card card(Context c, int id) {
         SharedPreferences s = state(c);
@@ -252,7 +270,7 @@ final class Widgets {
             if (k == null) return null;
             s.edit().putString("q" + id, k.question()).putString("a" + id, k.answer()).putString("t" + id, k.topic())
                     .putString("x" + id, k.why()).putString("o" + id, String.join(String.valueOf(SEP), k.options()))
-                    .putInt("p" + id, -1).apply();
+                    .putInt("p" + id, -1).putString("s" + id, Cards.stamp(c, k.question())).putLong("d" + id, System.currentTimeMillis()).apply();
             return k;
         }
         List<String> opts = List.of(s.getString("o" + id, "").split(String.valueOf(SEP), -1));
@@ -279,6 +297,7 @@ final class Widgets {
     static RemoteViews learn(Context c, int id, int[] px) {
         Ui ui = new Ui(c);
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_learn);
+        resync(c, id);
         Cards.Card k = card(c, id);
         int[] prog = Cards.progress(c);
         Ui.Pane p = ui.pane(k == null ? "learn" : "learn · " + k.topic(), Cards.dueCount(c) + " due · " + prog[1] + " mastered");
@@ -366,7 +385,7 @@ final class Widgets {
             boolean right = opt != IDK && opt < k.options().size() && k.options().get(opt).equals(k.answer());
             Cards.record(c, k, right);
             if (opt != IDK) Config.countPractice(c, right);
-            s.edit().putInt("p" + id, opt).apply();
+            s.edit().putInt("p" + id, opt).putLong("pa" + id, System.currentTimeMillis()).apply();
         } else if (NEXT.equals(i.getAction())) {
             s.edit().remove("q" + id).apply();
         }
@@ -376,7 +395,7 @@ final class Widgets {
 
     static void forget(Context c, int[] ids) {
         SharedPreferences.Editor e = state(c).edit();
-        for (int id : ids) for (String k : Set.of("q", "a", "t", "x", "o", "p")) e.remove(k + id);
+        for (int id : ids) for (String k : Set.of("q", "a", "t", "x", "o", "p", "s", "d", "pa")) e.remove(k + id);
         e.apply();
     }
 
