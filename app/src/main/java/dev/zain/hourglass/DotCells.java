@@ -18,7 +18,7 @@ public class DotCells extends View {
     private int cols, rows;
     private int[] cells; // row-major colours; 0 = nothing drawn
     private float dot, gap;
-    private boolean stretch;
+    private boolean stretch, square, fit;
     /** Bar mode: lit count, lit and unlit colours, glow on the lit dots. */
     private int lit, on = Ui.RED, off = Ui.SELECTION;
     private boolean bar, glow;
@@ -78,6 +78,20 @@ public class DotCells extends View {
     /** Spread the dots across the given width (space-between) instead of a fixed pitch. */
     DotCells stretch(boolean s) {
         stretch = s;
+        requestLayout();
+        return this;
+    }
+
+    /** Square cells (heatmaps) instead of round dots. */
+    DotCells square(boolean q) {
+        square = q;
+        invalidate();
+        return this;
+    }
+
+    /** Size the cells to fill the given width, keeping the gap; the height follows. */
+    DotCells fit(boolean f) {
+        fit = f;
         requestLayout();
         return this;
     }
@@ -181,17 +195,19 @@ public class DotCells extends View {
 
     @Override
     protected void onMeasure(int wSpec, int hSpec) {
+        if (fit && MeasureSpec.getMode(wSpec) != MeasureSpec.UNSPECIFIED)
+            dot = Math.max(density, (MeasureSpec.getSize(wSpec) - getPaddingLeft() - getPaddingRight() - (cols - 1) * gap) / cols);
         int natural = (int) Math.ceil(cols * dot + (cols - 1) * gap) + getPaddingLeft() + getPaddingRight();
         int h = (int) Math.ceil(rows * dot + (rows - 1) * gap) + getPaddingTop() + getPaddingBottom();
         if (glow) h += (int) (4 * density);
-        int w = stretch && MeasureSpec.getMode(wSpec) != MeasureSpec.UNSPECIFIED ? MeasureSpec.getSize(wSpec) : natural;
+        int w = (stretch || fit) && MeasureSpec.getMode(wSpec) != MeasureSpec.UNSPECIFIED ? MeasureSpec.getSize(wSpec) : natural;
         setMeasuredDimension(resolveSize(w, wSpec), resolveSize(h, hSpec));
     }
 
     @Override
     protected void onDraw(Canvas c) {
         float inner = getWidth() - getPaddingLeft() - getPaddingRight();
-        float step = stretch && cols > 1 ? (inner - dot) / (cols - 1) : dot + gap;
+        float step = stretch && !fit && cols > 1 ? (inner - dot) / (cols - 1) : dot + gap;
         float r = dot / 2, top = getPaddingTop() + (glow ? 2 * density : 0);
         for (int row = 0; row < rows; row++) {
             for (int col = 0; col < cols; col++) {
@@ -211,12 +227,14 @@ public class DotCells extends View {
                 if (glow && litDot) paint.setShadowLayer(3 * density, 0, 0, (color & 0x00ffffff) | 0xaa000000);
                 else paint.clearShadowLayer();
                 float cx = getPaddingLeft() + col * step + r, cy = top + row * (dot + gap) + r;
-                c.drawCircle(cx, cy, r, paint);
+                if (square) c.drawRect(cx - r, cy - r, cx + r, cy + r, paint);
+                else c.drawCircle(cx, cy, r, paint);
                 if (i == ring) {
                     ringPaint.setStyle(Paint.Style.STROKE);
                     ringPaint.setStrokeWidth(density);
                     ringPaint.setColor(ringColor);
-                    c.drawCircle(cx, cy, r + 2 * density, ringPaint);
+                    if (square) c.drawRect(cx - r - density / 2, cy - r - density / 2, cx + r + density / 2, cy + r + density / 2, ringPaint);
+                    else c.drawCircle(cx, cy, r + 2 * density, ringPaint);
                 }
             }
         }

@@ -30,7 +30,8 @@ final class Ui {
     static final String LOCK = "", UNLOCK = "", LINK = "", BAN = "", MOON = "";
 
     private static Typeface mono, monoBold;
-    final Activity a;
+    /** An activity, or the app context when drawing a widget offscreen. */
+    final android.content.Context a;
 
     static synchronized Typeface font(android.content.Context c, boolean bold) {
         if (mono == null) {
@@ -41,10 +42,10 @@ final class Ui {
         return bold ? monoBold : mono;
     }
 
-    Ui(Activity a) {
+    Ui(android.content.Context a) {
         this.a = a;
         font(a, false);
-        a.getWindow().getDecorView().setBackgroundColor(BG);
+        if (a instanceof Activity act) act.getWindow().getDecorView().setBackgroundColor(BG);
     }
 
     /** Fade and rise each child in turn, for screens that should arrive rather than appear. */

@@ -273,11 +273,11 @@ final class HomeTab extends Page {
         for (int i = 1; i <= 7 && i < days.size(); i++) if (days.get(i).known()) { avg += days.get(i).total(); known++; }
         if (known > 0) {
             avg /= known;
-            long diff = today.total() - avg;
-            SpannableStringBuilder sb = new SpannableStringBuilder();
-            sb.append(diff <= 0 ? "-" + Ui.mins(-diff) : "+" + Ui.mins(diff));
-            sb.setSpan(new ForegroundColorSpan(diff <= 0 ? Ui.BLUE_BRIGHT : Ui.RED_BRIGHT), 0, sb.length(), 0);
-            sb.append(" vs your 7 day average");
+            // today is still going, so show the average plainly; red once today has passed it
+            SpannableStringBuilder sb = new SpannableStringBuilder("7 day average ");
+            int at = sb.length();
+            sb.append(Ui.mins(avg));
+            sb.setSpan(new ForegroundColorSpan(today.total() > avg ? Ui.RED_BRIGHT : Ui.FG_BRIGHT), at, sb.length(), 0);
             TextView sub = ui.text("", 11, Ui.FG_MID, false);
             sub.setText(sb);
             sub.setPadding(0, ui.dp(12), 0, 0);
@@ -380,11 +380,13 @@ final class HomeTab extends Page {
 
     private void helm(Helm.Status h) {
         if (Config.helmBases(s).length == 0) return;
-        Ui.Pane p = ui.pane(col, "helm · now", null);
-        if (h == null) {
-            p.body().addView(ui.text(Helm.beforeCutoff() ? "nothing before 05:00" : "helm unreachable", 12, Ui.FG_DIM, false));
+        if (h == null) { // nothing to show: one ruled line, not an empty box
+            TextView right = ui.section(col, "helm");
+            right.setText(Helm.beforeCutoff() ? "nothing before 05:00" : "unreachable");
+            ((View) right.getParent()).setPadding(0, ui.dp(24), 0, 0);
             return;
         }
+        Ui.Pane p = ui.pane(col, "helm · now", null);
         if (h.behind() > 0) Ui.setRight(p, h.behind() + " behind", Ui.RED_BRIGHT);
         int nowMin = Config.minutesOfDay(System.currentTimeMillis());
         FrameLayout f = new FrameLayout(s);
@@ -504,7 +506,7 @@ final class HomeTab extends Page {
 
     private void banks(List<Bank> banks) {
         TextView right = ui.section(col, "banks");
-        right.setText("empty at 00:00");
+        right.setText("empty at midnight");
         if (banks.isEmpty()) {
             TextView t = ui.text("nothing limited yet: settings › apps", 12, Ui.FG_DIM, false);
             t.setPadding(0, ui.dp(4), 0, 0);
@@ -640,53 +642,53 @@ final class HomeTab extends Page {
     // ── heatmaps
 
     static final int[] REDS = {0xff3a1414, 0xff6b0a1a, 0xff8b0000, Ui.RED, Ui.RED_BRIGHT};
-    static final int[] PURPLES = {0xff2a2240, 0xff3d2d66, 0xff5b44a0, 0xff7c4dff, Ui.PURPLE_BRIGHT};
+    static final int[] PURPLES = {0xff35285a, 0xff4f3c8c, 0xff6a50c0, 0xff8a66f0, Ui.PURPLE_BRIGHT};
 
+    /** Screen time and cards answered side by side: 12 Monday-first weeks of square cells each. */
     private void heatmaps(List<Usage.Day> days) {
         Ui.Pane p = ui.pane(col, "12 weeks", null);
-        p.right().setText(legend("less ", REDS, " more"));
-        p.right().setVisibility(View.VISIBLE);
         int dow = (Calendar.getInstance().get(Calendar.DAY_OF_WEEK) + 5) % 7; // mon=0
         int todayIdx = 11 * 7 + dow;
         long lo = Long.MAX_VALUE, hi = 0;
         for (Usage.Day d : days) if (d.known() && d.total() > 0) { lo = Math.min(lo, d.total()); hi = Math.max(hi, d.total()); }
         if (lo == Long.MAX_VALUE) lo = 0;
         long flo = lo, fhi = hi;
-        p.body().addView(heat(todayIdx, ago -> {
+        LinearLayout row = ui.row();
+        row.addView(heatColumn("screen time", REDS, heat(todayIdx, ago -> {
             if (ago >= days.size() || !days.get(ago).known()) return Ui.SELECTION;
             long v = days.get(ago).total();
             return v == 0 ? Ui.SELECTION : REDS[(int) Math.min(4, 5 * (v - flo) / Math.max(1, fhi - flo + 1))];
-        }), new LinearLayout.LayoutParams(-1, -2));
-        LinearLayout lbl = ui.row();
-        lbl.setPadding(0, ui.dp(14), 0, ui.dp(8));
-        lbl.addView(ui.text("cards answered", 10, Ui.FG_DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView pl = ui.text("", 10, Ui.FG_DIM, false);
-        pl.setText(legend("", PURPLES, ""));
-        lbl.addView(pl);
-        p.body().addView(lbl);
-        p.body().addView(heat(todayIdx, ago -> {
+        })), new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -2, 1);
+        rp.leftMargin = ui.dp(18);
+        row.addView(heatColumn("cards", PURPLES, heat(todayIdx, ago -> {
             int n = Config.practiceOn(s, Usage.iso(Usage.dayStart(ago)));
-            return n == 0 ? Ui.SELECTION : PURPLES[Math.min(4, n / 5)];
-        }), new LinearLayout.LayoutParams(-1, -2));
+            return n == 0 ? Ui.SELECTION : PURPLES[n < 5 ? 0 : n < 10 ? 1 : n < 20 ? 2 : n < 30 ? 3 : 4];
+        })), rp);
+        p.body().addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
 
-    private static CharSequence legend(String before, int[] shades, String after) {
-        SpannableStringBuilder sb = new SpannableStringBuilder(before);
-        for (int c : shades) {
-            int at = sb.length();
-            sb.append("●");
-            sb.setSpan(new ForegroundColorSpan(c), at, sb.length(), 0);
-        }
-        sb.append(after);
-        return sb;
+    /** A heatmap with its name and a five-shade key above it. */
+    private View heatColumn(String name, int[] shades, DotCells grid) {
+        LinearLayout c = ui.column();
+        LinearLayout head = ui.row();
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(ui.text(name, 10, Ui.FG_DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
+        DotCells key = DotCells.grid(s, shades.length, 1, 5, 2).square(true);
+        for (int i = 0; i < shades.length; i++) key.set(i, 0, shades[i]);
+        head.addView(key);
+        c.addView(head);
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, -2);
+        gp.topMargin = ui.dp(10);
+        c.addView(grid, gp);
+        return c;
     }
 
     private interface Shade { int of(int daysAgo); }
 
-    /** 12 Monday-first week columns of 7 dots; days to come are left out, today ringed. */
+    /** 12 Monday-first week columns of 7 squares; days to come are left out, today outlined. */
     private DotCells heat(int todayIdx, Shade shade) {
-        DotCells g = DotCells.grid(s, 12, 7, 9, 5).stretch(true);
-        g.setPadding(ui.dp(3), ui.dp(3), ui.dp(3), ui.dp(3));
+        DotCells g = DotCells.grid(s, 12, 7, 9, 2).square(true).fit(true);
         for (int w = 0; w < 12; w++)
             for (int d = 0; d < 7; d++) {
                 int ago = todayIdx - (w * 7 + d);

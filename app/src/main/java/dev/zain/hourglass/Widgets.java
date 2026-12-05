@@ -6,6 +6,13 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.net.Uri;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -21,9 +28,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The home-screen widgets (layout "I"): hero (5x1, date + helm), time (3x2, screen time and
- * each limited app's window), learn (5x3, a due card answered in place). All drawing lives
- * here; the providers only route callbacks. Refreshed by the service about once a minute.
+ * The home-screen widgets: hero (5x1, date + helm), time (3x2, screen time and each limited
+ * app's bank), learn (5x3, a due card answered in place). All drawing lives here; the
+ * providers only route callbacks. Refreshed by the service (see GateService) as banks move.
  */
 final class Widgets {
     static final String ANSWER = "dev.zain.hourglass.widget.ANSWER", NEXT = "dev.zain.hourglass.widget.NEXT";
@@ -38,30 +45,49 @@ final class Widgets {
         BG.execute(() -> {
             try {
                 AppWidgetManager m = AppWidgetManager.getInstance(app);
-                for (int id : ids(app, m, HeroWidget.class)) m.updateAppWidget(id, hero(app));
-                for (int id : ids(app, m, TimeWidget.class)) m.updateAppWidget(id, time(app));
-                for (int id : ids(app, m, LearnWidget.class)) m.updateAppWidget(id, learn(app, id));
+                for (int id : ids(app, m, HeroWidget.class)) m.updateAppWidget(id, hero(app, size(app, m, id, 320, 60)));
+                for (int id : ids(app, m, TimeWidget.class)) m.updateAppWidget(id, time(app, size(app, m, id, 180, 110)));
+                for (int id : ids(app, m, LearnWidget.class)) m.updateAppWidget(id, learn(app, id, size(app, m, id, 320, 180)));
             } catch (Throwable e) {
                 Crash.note("widgets", e);
             }
         });
     }
 
-    /**
-     * Big white BlexMono bold text as a bitmap. Launchers draw widget text with system fonts
-     * only, so the two headline numbers are images; everything small stays real text.
+    /*
+     * Launchers draw widget text in system fonts only, so each widget is built from the app's own
+     * views (panes, dot text, dot bars) offscreen and handed over as bitmaps, sized to the widget.
      */
-    static android.graphics.Bitmap big(Context c, String s, float sp) {
-        // dot-matrix, to sit with the Nothing launcher's type and the music widget
-        float pitch = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp * 0.12f, c.getResources().getDisplayMetrics());
-        return DotFont.draw(s, pitch, Ui.FG_BRIGHT);
+
+    /** The widget's size in px (portrait: min width, max height), or the given dp if unknown. */
+    private static int[] size(Context c, AppWidgetManager m, int id, int wDp, int hDp) {
+        android.os.Bundle o = m.getAppWidgetOptions(id);
+        int w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0), h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+        float d = c.getResources().getDisplayMetrics().density;
+        return new int[]{Math.round((w > 0 ? w : wDp) * d), Math.round((h > 0 ? h : hDp) * d)};
+    }
+
+    /** Lay v out at width w (and height h, or its own height when h is 0) and draw it. */
+    static Bitmap snap(View v, int w, int h) {
+        int ws = w > 0 ? View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY) : View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        v.measure(ws, h > 0 ? View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY) : View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int mw = Math.max(1, v.getMeasuredWidth()), mh = Math.max(1, v.getMeasuredHeight());
+        v.layout(0, 0, mw, mh);
+        Bitmap b = Bitmap.createBitmap(mw, mh, Bitmap.Config.ARGB_8888);
+        v.draw(new Canvas(b));
+        return b;
+    }
+
+    private static int measuredHeight(View v, int w) {
+        v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        return v.getMeasuredHeight();
     }
 
     /**
      * The dot glass for the bank that matters now: the limited app in front if there is one,
      * else the given lowest bank (MAX_VALUE: none). One grain per minute left, up to a full bulb.
      */
-    static android.graphics.Bitmap glass(Context c, long lowestLeftMs) {
+    static Bitmap glass(Context c, long lowestLeftMs) {
         String front = GateService.inFront();
         long left = lowestLeftMs;
         if (front != null) {
@@ -74,18 +100,10 @@ final class Widgets {
         return DotGlass.bitmap(pitch, grains / (float) DotGlass.CAP, grains <= 5 ? Ui.RED_BRIGHT : Ui.RED);
     }
 
-    /** BlexMono bold as a bitmap (kept for anything that shouldn't be dots). */
-    static android.graphics.Bitmap bigMono(Context c, String s, float sp) {
-        android.util.DisplayMetrics dm = c.getResources().getDisplayMetrics();
-        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.SUBPIXEL_TEXT_FLAG);
-        p.setTypeface(Ui.font(c, true));
-        p.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, dm));
-        p.setColor(Ui.FG_BRIGHT);
-        android.graphics.Paint.FontMetrics fm = p.getFontMetrics();
-        int w = (int) Math.ceil(p.measureText(s)) + 2, h = (int) Math.ceil(fm.descent - fm.ascent);
-        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(Math.max(1, w), Math.max(1, h), android.graphics.Bitmap.Config.ARGB_8888);
-        new android.graphics.Canvas(b).drawText(s, 0, -fm.ascent, p);
-        return b;
+    private static ImageView image(Context c, Bitmap b) {
+        ImageView v = new ImageView(c);
+        v.setImageBitmap(b);
+        return v;
     }
 
     private static int[] ids(Context c, AppWidgetManager m, Class<?> cls) {
@@ -97,81 +115,139 @@ final class Widgets {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    // ── hero: the date, what helm says you're on and for how long, and what's next
-
-    static RemoteViews hero(Context c) {
-        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_hero);
-        v.setImageViewBitmap(R.id.date, big(c, new SimpleDateFormat("EEE d MMM", Locale.UK).format(new Date()).toLowerCase(Locale.UK), 24));
+    private static long lowestBank(Context c) {
         long lowest = Long.MAX_VALUE;
         for (String id : Config.limited(c)) {
             if (!Config.SHORT.equals(id) && c.getPackageManager().getLaunchIntentForPackage(id) == null) continue;
             lowest = Math.min(lowest, Math.max(0, Budget.left(c, id)));
         }
-        v.setImageViewBitmap(R.id.glass, glass(c, lowest));
-        Helm.Status h = Helm.recent(c, 4 * 60_000L);
-        int nowMin = Config.minutesOfDay(System.currentTimeMillis());
-        if (h != null && h.nowLabel() != null && h.nowTo() > nowMin) {
-            v.setTextViewText(R.id.now, h.nowLabel() + " · " + Ui.mins((h.nowTo() - nowMin) * 60_000L) + " left");
-            v.setProgressBar(R.id.bar, 1000, 1000 * (nowMin - h.nowFrom()) / Math.max(1, h.nowTo() - h.nowFrom()), false);
-            v.setViewVisibility(R.id.bar, View.VISIBLE);
-        } else {
-            String free = h == null ? "" : h.nextFrom() > nowMin ? "free · next in " + Ui.mins((h.nextFrom() - nowMin) * 60_000L) : "free";
-            v.setTextViewText(R.id.now, free);
-            v.setTextColor(R.id.now, Ui.FG_DIM);
-            v.setViewVisibility(R.id.bar, View.INVISIBLE);
+        return lowest;
+    }
+
+    // ── hero (5x1, on the wallpaper): the glass and the date in dots; helm's block now and next
+
+    static RemoteViews hero(Context c, int[] px) {
+        Ui ui = new Ui(c);
+        LinearLayout root = ui.column();
+        root.setGravity(Gravity.CENTER_VERTICAL);
+        root.setPadding(ui.dp(4), 0, ui.dp(4), 0);
+        LinearLayout top = ui.row();
+        top.setGravity(Gravity.BOTTOM);
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-2, -2);
+        gp.rightMargin = ui.dp(12);
+        top.addView(image(c, glass(c, lowestBank(c))), gp);
+        String date = new SimpleDateFormat("EEE d MMM", Locale.UK).format(new Date()).toUpperCase(Locale.UK);
+        top.addView(new DotView(c, date, 3.4f, Ui.FG_BRIGHT), new LinearLayout.LayoutParams(0, -2, 1));
+        root.addView(top);
+
+        boolean helm = Config.helmBases(c).length > 0;
+        if (helm) {
+            Helm.Status h = Helm.recent(c, 4 * 60_000L);
+            int nowMin = Config.minutesOfDay(System.currentTimeMillis());
+            LinearLayout line = ui.row();
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            TextView now = ui.text("", 11, Ui.PURPLE_BRIGHT, false);
+            now.setSingleLine(true);
+            now.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            TextView right = ui.text("", 11, Ui.FG_DIM, false);
+            DotCells bar = null;
+            if (h != null && h.nowLabel() != null && h.nowTo() > nowMin) {
+                now.setText(h.nowLabel());
+                right.setText(Ui.mins((h.nowTo() - nowMin) * 60_000L) + " left");
+                float done = (float) (nowMin - h.nowFrom()) / Math.max(1, h.nowTo() - h.nowFrom());
+                bar = DotCells.bar(c, 40, Math.round(40 * Math.max(0, Math.min(1, done))), Ui.PURPLE_BRIGHT);
+            } else {
+                now.setTextColor(Ui.FG_MID);
+                now.setText(h == null ? (Helm.beforeCutoff() ? "nothing before 05:00" : "helm unreachable")
+                        : h.nextLabel() == null ? "free · nothing else today" : "free · next " + h.nextLabel());
+                if (h != null && h.nextLabel() != null) right.setText(Ui.hhmm(h.nextFrom()));
+            }
+            line.addView(now, new LinearLayout.LayoutParams(0, -2, 1));
+            line.addView(right);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = ui.dp(10);
+            root.addView(line, lp);
+            if (bar != null) {
+                LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
+                bp.topMargin = ui.dp(7);
+                root.addView(bar, bp);
+            }
         }
-        if (Config.helmBases(c).length == 0) { // no helm: just the date
-            v.setViewVisibility(R.id.now, View.GONE);
-            v.setViewVisibility(R.id.bar, View.GONE);
-            v.setViewVisibility(R.id.next, View.GONE);
-            v.setOnClickPendingIntent(R.id.root, open(c, new Intent(c, MainActivity.class).putExtra("tab", "learn"), 1));
-            return v;
-        }
-        v.setTextViewText(R.id.next, h == null ? "helm offline"
-                : h.nextLabel() == null ? "nothing else today"
-                : "next  " + h.nextLabel() + " · " + Ui.hhmm(h.nextFrom()));
-        v.setOnClickPendingIntent(R.id.root, open(c, new Intent(Intent.ACTION_VIEW, Uri.parse(Config.helmBases(c)[0].replaceAll("/api/?$", "/"))), 1));
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_img);
+        v.setImageViewBitmap(R.id.img, snap(root, px[0], px[1]));
+        v.setOnClickPendingIntent(R.id.root, helm
+                ? open(c, new Intent(Intent.ACTION_VIEW, Uri.parse(Config.helmBases(c)[0].replaceAll("/api/?$", "/"))), 1)
+                : open(c, new Intent(c, MainActivity.class).putExtra("tab", "learn"), 1));
         return v;
     }
 
-    // ── time: today's total, then each limited app's allowance left in this window
+    // ── time (3x2): a pane with today's total, the glass, and each limited app's bank
 
-    private static final int[][] ROW = {
-            {R.id.row1, R.id.name1, R.id.val1, R.id.bar1, R.id.out1},
-            {R.id.row2, R.id.name2, R.id.val2, R.id.bar2, R.id.out2},
-            {R.id.row3, R.id.name3, R.id.val3, R.id.bar3, R.id.out3}};
+    static RemoteViews time(Context c, int[] px) {
+        Ui ui = new Ui(c);
+        Usage.Day today = Usage.today(c);
+        Ui.Pane p = ui.pane("screen time", today.pickups() + " pickups");
+        frame(p);
+        LinearLayout head = ui.row();
+        head.setGravity(Gravity.BOTTOM);
+        String total = Ui.mins(today.total()).toUpperCase(Locale.UK);
+        DotView big = new DotView(c, total, 3.6f, Ui.FG_BRIGHT);
+        for (int i = 0; i < total.length(); i++) if (Character.isLetter(total.charAt(i))) big.charColor(i, Ui.FG_MID);
+        head.addView(big, new LinearLayout.LayoutParams(0, -2, 1));
+        p.body().addView(head);
 
-    static RemoteViews time(Context c) {
-        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_time);
-        long now = System.currentTimeMillis();
-        v.setImageViewBitmap(R.id.total, big(c, Ui.mins(Usage.today(c).total()), 22));
-        v.setTextViewText(R.id.refresh, "refresh " + Config.nextWindowLabel());
-
-        // limited budgets (installed apps and short form), by name
-        TreeMap<String, String> apps = new TreeMap<>();
-        for (String id : Config.limited(c)) {
+        TreeMap<String, String> apps = new TreeMap<>(); // limited budgets (installed apps and short form), by name
+        for (String id : Config.limited(c))
             if (Config.SHORT.equals(id) || c.getPackageManager().getLaunchIntentForPackage(id) != null) apps.put(Config.label(c, id), id);
-        }
-        List<String> ids = new ArrayList<>(apps.values());
-        long tightest = Long.MAX_VALUE; // the lowest bank, if no limited app is in front
-        for (int i = 0; i < ROW.length; i++) {
-            int[] r = ROW[i];
-            if (i >= ids.size()) { v.setViewVisibility(r[0], View.GONE); continue; }
-            String id = ids.get(i);
+        long tightest = Long.MAX_VALUE;
+        for (String id : apps.values()) {
             Budget.Status b = Budget.status(c, id);
             boolean out = b.left() <= 0, locked = out && b.deposited() == 0;
             tightest = Math.min(tightest, Math.max(0, b.left()));
-            v.setViewVisibility(r[0], View.VISIBLE);
-            v.setTextViewText(r[1], Config.label(c, id));
-            v.setTextViewText(r[2], locked ? "locked" : out ? "out" : Ui.mins(b.left()) + " left");
-            v.setTextColor(r[2], out ? Ui.RED_BRIGHT : Ui.FG);
-            v.setViewVisibility(r[3], out ? View.GONE : View.VISIBLE);
-            v.setViewVisibility(r[4], out ? View.VISIBLE : View.GONE);
-            v.setProgressBar(r[3], 1000, (int) Math.min(1000, 1000 * b.used() / Math.max(1, b.deposited())), false);
+            LinearLayout r = ui.column();
+            LinearLayout l = ui.row();
+            TextView name = ui.text(Config.label(c, id), 10.5f, Ui.FG_MID, false);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            l.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+            l.addView(ui.text(locked ? "locked" : out ? "out" : Ui.mins(b.left()) + " left", 10.5f, out ? Ui.RED_BRIGHT : Ui.FG_BRIGHT, false));
+            r.addView(l);
+            float frac = b.deposited() == 0 ? 0 : Math.max(0, Math.min(1, (float) b.left() / b.deposited()));
+            boolean low = frac < 0.25f && !out;
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);
+            bp.topMargin = ui.dp(5);
+            r.addView(DotCells.bar(c, 24, Math.round(24 * frac), low || out ? Ui.RED_BRIGHT : Ui.RED), bp);
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+            rp.topMargin = ui.dp(10);
+            p.body().addView(r, rp);
+            if (measuredHeight(p.root(), px[0]) > px[1]) { p.body().removeView(r); break; } // only as many as fit
         }
-        v.setImageViewBitmap(R.id.glass, glass(c, tightest));
+        head.addView(image(c, glass(c, tightest)));
+        // the next refresh sits on the pane's floor, under however many banks fit
+        p.body().addView(new View(c), new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout foot = ui.row();
+        foot.addView(ui.text("refresh " + Config.nextWindowLabel(), 10, Ui.FG_DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
+        long now = System.currentTimeMillis();
+        foot.addView(ui.text("in " + Ui.mins(Config.windowStart(now) + Config.WINDOW_HOURS * 3600_000L - now), 10, Ui.FG_DIM, false));
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, -2);
+        fp.topMargin = ui.dp(8);
+        p.body().addView(foot, fp);
+        while (measuredHeight(p.root(), px[0]) > px[1] && p.body().getChildCount() > 3) p.body().removeViewAt(p.body().getChildCount() - 3); // make room for it
+        RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_img);
+        v.setImageViewBitmap(R.id.img, snap(p.root(), px[0], px[1]));
         v.setOnClickPendingIntent(R.id.root, open(c, new Intent(c, MainActivity.class), 2));
         return v;
+    }
+
+    /** A widget-sized pane: no gap above, and the box fills the widget. */
+    private static void frame(Ui.Pane p) {
+        android.widget.FrameLayout.LayoutParams bp = (android.widget.FrameLayout.LayoutParams) p.body().getLayoutParams();
+        bp.height = -1;
+        p.body().setPadding(p.body().getPaddingLeft(), p.body().getPaddingTop() - 4, p.body().getPaddingRight(), p.body().getPaddingBottom());
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Ui.BG);
+        bg.setStroke(Math.round(p.body().getResources().getDisplayMetrics().density), Ui.GREY0);
+        p.body().setBackground(bg);
     }
 
     // ── learn: a spaced-repetition card with its four options; tap one to answer in place
@@ -198,34 +274,88 @@ final class Widgets {
         return new Cards.Card(s.getString("t" + id, ""), q, s.getString("a" + id, ""), opts, s.getString("x" + id, ""));
     }
 
-    static RemoteViews learn(Context c, int id) {
+    /** One option box, as in the quiz: its letter, then the answer, at width w (and height h if > 0). */
+    private static Bitmap option(Ui ui, int i, CharSequence text, int w, int h) {
+        LinearLayout r = ui.row();
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable b = new GradientDrawable();
+        b.setStroke(ui.dp(1), Ui.GREY0);
+        r.setBackground(b);
+        r.setPadding(ui.dp(10), ui.dp(8), ui.dp(8), ui.dp(8));
+        r.addView(ui.text(String.valueOf((char) ('a' + i)), 11, Ui.COMMENT, false), new LinearLayout.LayoutParams(ui.dp(16), -2));
+        TextView t = ui.text("", 11, Ui.FG, false);
+        t.setText(text);
+        t.setMaxLines(2);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        return snap(r, w, h);
+    }
+
+    static RemoteViews learn(Context c, int id, int[] px) {
+        Ui ui = new Ui(c);
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_learn);
         Cards.Card k = card(c, id);
-        v.setOnClickPendingIntent(R.id.head, open(c, new Intent(c, MainActivity.class).putExtra("tab", "learn"), 3));
-        if (k == null) return v;
         int[] prog = Cards.progress(c);
-        v.setTextViewText(R.id.topic, "learn · " + k.topic());
-        v.setTextViewText(R.id.due, Cards.dueCount(c) + " due · " + prog[1] + " mastered");
-        v.setTextViewText(R.id.question, Markup.forWidget(k.question()));
+        Ui.Pane p = ui.pane(k == null ? "learn" : "learn · " + k.topic(), Cards.dueCount(c) + " due · " + prog[1] + " mastered");
+        frame(p);
+        Ui.setRight(p, Cards.dueCount(c) + " due · " + prog[1] + " mastered", Ui.PURPLE_BRIGHT);
+        v.setImageViewBitmap(R.id.frame, snap(p.root(), px[0], px[1]));
+        v.setOnClickPendingIntent(R.id.frame, open(c, new Intent(c, MainActivity.class).putExtra("tab", "learn"), 3));
+        int w = px[0] - ui.dp(34); // the content sits inside the pane's padding (see w_learn)
+        TextView q = ui.text("", 12.5f, Ui.FG_BRIGHT, false);
+        q.setLineSpacing(0, 1.25f);
+        q.setMaxLines(3);
+        q.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        if (k == null) {
+            q.setText("nothing due · practice in the app");
+            q.setTextColor(Ui.FG_DIM);
+            v.setImageViewBitmap(R.id.question, snap(q, w, 0));
+            v.setViewVisibility(R.id.options, View.GONE);
+            v.setViewVisibility(R.id.feedback, View.GONE);
+            return v;
+        }
+        q.setText(Markup.forWidget(k.question()));
+        v.setImageViewBitmap(R.id.question, snap(q, w, 0));
         int picked = state(c).getInt("p" + id, -1);
         if (picked < 0) {
             v.setViewVisibility(R.id.options, View.VISIBLE);
             v.setViewVisibility(R.id.feedback, View.GONE);
+            int ow = (w - ui.dp(8)) / 2, oh = ui.dp(36);
+            for (int i = 0; i < OPT.length && i < k.options().size(); i++) oh = Math.max(oh, option(ui, i, Markup.forWidget(k.options().get(i)), ow, 0).getHeight());
             for (int i = 0; i < OPT.length; i++) {
                 if (i >= k.options().size()) { v.setViewVisibility(OPT[i], View.INVISIBLE); continue; }
-                v.setTextViewText(OPT[i], Markup.forWidget(k.options().get(i)));
+                v.setViewVisibility(OPT[i], View.VISIBLE);
+                v.setImageViewBitmap(OPT[i], option(ui, i, Markup.forWidget(k.options().get(i)), ow, oh));
                 v.setOnClickPendingIntent(OPT[i], action(c, ANSWER, id, i));
             }
-            v.setViewVisibility(R.id.idk, View.VISIBLE);
+            TextView idk = ui.text("idk · show me", 10.5f, Ui.FG_DIM, false);
+            idk.setPadding(0, ui.dp(4), ui.dp(8), ui.dp(4));
+            v.setImageViewBitmap(R.id.idk, snap(idk, 0, 0));
             v.setOnClickPendingIntent(R.id.idk, action(c, ANSWER, id, IDK));
         } else {
             boolean right = picked != IDK && k.options().get(picked).equals(k.answer());
-            v.setViewVisibility(R.id.idk, View.GONE);
             v.setViewVisibility(R.id.options, View.GONE);
             v.setViewVisibility(R.id.feedback, View.VISIBLE);
-            v.setTextViewText(R.id.verdict, right ? "right" : android.text.TextUtils.concat("the answer: ", Markup.forWidget(k.answer())));
-            v.setTextColor(R.id.verdict, right ? Ui.BLUE_BRIGHT : Ui.RED_BRIGHT);
-            v.setTextViewText(R.id.why, Markup.forWidget(k.why()));
+            LinearLayout f = ui.column();
+            TextView verdict = ui.text("", 11.5f, right ? Ui.BLUE_BRIGHT : Ui.RED_BRIGHT, true);
+            verdict.setText(right ? "right" : android.text.TextUtils.concat("the answer: ", Markup.forWidget(k.answer())));
+            verdict.setSingleLine(true);
+            verdict.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            f.addView(verdict);
+            TextView why = ui.text("", 11, Ui.FG, false);
+            why.setText(Markup.forWidget(k.why()));
+            why.setLineSpacing(0, 1.2f);
+            why.setMaxLines(3);
+            why.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            why.setPadding(0, ui.dp(5), 0, 0);
+            f.addView(why);
+            v.setImageViewBitmap(R.id.why, snap(f, w, 0));
+            TextView next = ui.text("next ›", 11.5f, Ui.FG_MID, false);
+            next.setGravity(Gravity.CENTER);
+            GradientDrawable nb = new GradientDrawable();
+            nb.setStroke(ui.dp(1), Ui.GREY0);
+            next.setBackground(nb);
+            v.setImageViewBitmap(R.id.next, snap(next, w, ui.dp(34)));
             v.setOnClickPendingIntent(R.id.next, action(c, NEXT, id, 0));
         }
         return v;
@@ -255,7 +385,8 @@ final class Widgets {
         } else if (NEXT.equals(i.getAction())) {
             s.edit().remove("q" + id).apply();
         }
-        AppWidgetManager.getInstance(c).updateAppWidget(id, learn(c, id));
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        m.updateAppWidget(id, learn(c, id, size(c, m, id, 320, 180)));
     }
 
     static void forget(Context c, int[] ids) {
