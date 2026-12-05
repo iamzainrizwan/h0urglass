@@ -11,9 +11,10 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Time earned: the red glass flips and recolours blue row by row, "+20M" scrambles in and the
- * bank fills dot by dot; then the screen powers off like a CRT and the app opens with no
- * system transition.
+ * Time earned: the red glass winds up and flips (a thud and a spray of dots as it lands, sand
+ * pouring while it wobbles), recolours blue row by row behind a white front, "+20M" scrambles in
+ * and punches, and the bank fills behind a white glint; then the screen powers off like a CRT and
+ * the app opens with no system transition. Each beat has a haptic.
  */
 final class Unlock {
     /**
@@ -94,19 +95,34 @@ final class Unlock {
         glass.setScaleY(0.5f);
         glass.setAlpha(0);
         glass.animate().scaleX(1).scaleY(1).alpha(1).setDuration(400).setInterpolator(new OvershootInterpolator(1.6f))
-                .withEndAction(() -> glass.postDelayed(() -> glass.flip(820, () -> {
-            glow.animate().alpha(1).setDuration(800).start();
-            glass.recolor(Ui.BLUE_BRIGHT, 420, () -> {
-                plus.setAlpha(1);
-                plus.scramble("+" + gainMin + "M", 800);
-                cap.animate().alpha(1).setDuration(400).start();
-                bank.animate().alpha(1).setDuration(400).start();
-                filling = true;
-                fill();
-                glass.drain(4, 260, null);
-                glass.postDelayed(() -> Crt.collapse(layer, wash, () -> launch(a, app)), 1700);
-            });
-        }), 50)).start();
+                .withEndAction(() -> glass.postDelayed(() -> {
+                    Ui.buzz(glass, Ui.TICK); // the wind-up
+                    glass.flip(820, () -> {
+                        // upright: thud, spray, and the sand starts pouring while it wobbles
+                        Ui.buzz(glass, Ui.THUD);
+                        Burst.fire(layer, layer.indexOfChild(wash), col.getLeft() + glass.getLeft() + glass.getWidth() / 2f,
+                                col.getTop() + glass.getTop() + glass.getHeight() / 2f, 40, 28, Ui.BLUE_BRIGHT, 750);
+                        glow.animate().alpha(1).setDuration(800).start();
+                        glass.drain(DotGlass.CAP, 240, null);
+                    }, () -> glass.recolor(Ui.BLUE_BRIGHT, 560, () -> {
+                        plus.setAlpha(1);
+                        plus.scramble("+" + gainMin + "M", 800);
+                        plus.postDelayed(() -> punch(plus), 800);
+                        cap.animate().alpha(1).setDuration(400).start();
+                        bank.animate().alpha(1).setDuration(400).start();
+                        filling = true;
+                        fill();
+                        glass.postDelayed(() -> Crt.collapse(layer, wash, () -> launch(a, app)), 1700);
+                    }));
+                }, 50)).start();
+    }
+
+    /** The gain lands: a beat, a swell and an overshooting settle. */
+    private static void punch(View v) {
+        Ui.buzz(v, Ui.TAP);
+        v.animate().scaleX(1.2f).scaleY(1.2f).setDuration(80).setInterpolator(new android.view.animation.DecelerateInterpolator())
+                .withEndAction(() -> v.animate().scaleX(1).scaleY(1).setDuration(280).setInterpolator(new OvershootInterpolator(3)).start())
+                .start();
     }
 
     /** The bank before this gain, once known (it's read off the main thread). */
@@ -125,6 +141,9 @@ final class Unlock {
             int n = i + 1;
             bar.postDelayed(() -> {
                 bar.setLit(n);
+                bar.head(n < 30 ? n - 1 : -1); // a white glint leads the fill
+                if (n == 30) bar.pulse(29);
+                else if ((n - start) % 3 == 0) Ui.buzz(bar, Ui.TICK);
                 bankValue.setText(Math.round(from + gain * (n - start) / (float) Math.max(1, 30 - start)) + "m");
             }, (i - start) * 28L);
         }

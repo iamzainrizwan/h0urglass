@@ -65,6 +65,17 @@ final class Ui {
                 .setDuration(380).start();
     }
 
+    static final int TICK = 0, THUD = 1, TAP = 2;
+
+    /** A haptic: TICK (light), THUD (landing), TAP (a beat). Follows the system touch-feedback setting. */
+    static void buzz(View v, int kind) {
+        int c = kind == TICK ? android.view.HapticFeedbackConstants.CLOCK_TICK
+                : kind == TAP ? android.view.HapticFeedbackConstants.KEYBOARD_TAP
+                : android.os.Build.VERSION.SDK_INT >= 30 ? android.view.HapticFeedbackConstants.CONFIRM
+                : android.view.HapticFeedbackConstants.VIRTUAL_KEY;
+        v.performHapticFeedback(c);
+    }
+
     /** Flip an hourglass glyph half a turn. */
     static void flip(View v, long delay) {
         v.setRotation(0);

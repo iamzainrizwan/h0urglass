@@ -10,7 +10,8 @@ import android.view.animation.LinearInterpolator;
 /**
  * A grid of round dots, each with its own colour: a bar (one row, the first n lit), the window
  * strip, sparkline columns and heatmap cells. A bar stretches its dots across the width it's
- * given; anything else sits at a fixed pitch. fillTo sweeps a bar's lit count dot by dot.
+ * given; anything else sits at a fixed pitch. fillTo sweeps a bar's lit count dot by dot; a bar
+ * can show a white head dot (a glint leading a fill) and pulse one dot.
  */
 public class DotCells extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -28,7 +29,10 @@ public class DotCells extends View {
     /** A cell that blinks (the window strip's "now"), -1 for none. */
     private int blink = -1;
     private boolean blinkOn = true;
-    private ValueAnimator sweep;
+    private ValueAnimator sweep, pulser;
+    /** Bars: the dot drawn white (-1 none), and the dot pulsing with its strength 0..1. */
+    private int head = -1, pulseAt = -1;
+    private float pulse;
     private final Runnable blinker = new Runnable() {
         @Override
         public void run() {
@@ -149,6 +153,21 @@ public class DotCells extends View {
         invalidate();
     }
 
+    /** Bars: draw dot i white, a glint at the front of a fill (-1 for none). */
+    void head(int i) {
+        head = i;
+        invalidate();
+    }
+
+    /** Bars: dot i swells and flashes white once. */
+    void pulse(int i) {
+        if (pulser != null) pulser.cancel();
+        pulseAt = i;
+        pulser = ValueAnimator.ofFloat(0, 1, 0).setDuration(380);
+        pulser.addUpdateListener(a -> { pulse = (float) a.getAnimatedValue(); invalidate(); });
+        pulser.start();
+    }
+
     /** Sweep the lit count from where it is to n, msPerDot apart; then() runs at the end. */
     void fillTo(int n, long msPerDot, Runnable then) {
         if (sweep != null) sweep.cancel();
@@ -190,6 +209,7 @@ public class DotCells extends View {
     protected void onDetachedFromWindow() {
         removeCallbacks(blinker);
         if (sweep != null) sweep.cancel();
+        if (pulser != null) pulser.cancel();
         super.onDetachedFromWindow();
     }
 
@@ -218,6 +238,8 @@ public class DotCells extends View {
                     litDot = col < lit;
                     color = litDot ? on : off;
                     if (over != null && col < over.length && over[col] != 0) color = over[col];
+                    if (col == head) color = Ui.FG_BRIGHT;
+                    if (col == pulseAt) color = DotGlass.mix(color, Ui.FG_BRIGHT, pulse);
                 } else {
                     color = cells[i];
                 }
@@ -227,8 +249,9 @@ public class DotCells extends View {
                 if (glow && litDot) paint.setShadowLayer(3 * density, 0, 0, (color & 0x00ffffff) | 0xaa000000);
                 else paint.clearShadowLayer();
                 float cx = getPaddingLeft() + col * step + r, cy = top + row * (dot + gap) + r;
-                if (square) c.drawRect(cx - r, cy - r, cx + r, cy + r, paint);
-                else c.drawCircle(cx, cy, r, paint);
+                float rr = bar && col == pulseAt ? r * (1 + 0.45f * pulse) : r;
+                if (square) c.drawRect(cx - rr, cy - rr, cx + rr, cy + rr, paint);
+                else c.drawCircle(cx, cy, rr, paint);
                 if (i == ring) {
                     ringPaint.setStyle(Paint.Style.STROKE);
                     ringPaint.setStrokeWidth(density);

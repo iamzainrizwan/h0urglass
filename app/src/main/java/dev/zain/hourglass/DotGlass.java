@@ -1,5 +1,8 @@
 package dev.zain.hourglass;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -13,7 +16,8 @@ import java.util.List;
 /**
  * The dot hourglass: an 11x15 grid whose glass, caps and sand are all dots. Sand sits in each
  * bulb in fill order (bottom row first, centre out); drain drops grains one at a time down the
- * neck, flip turns it over, recolor repaints the sand row by row from the bottom. Used by the
+ * neck, flip turns it over, recolor repaints the sand row by row from the bottom (the front row
+ * flashing white). Used by the
  * block and unlock screens, home's pull-to-refresh, and (as a bitmap) the time widget.
  */
 public class DotGlass extends View {
@@ -44,6 +48,7 @@ public class DotGlass extends View {
     private final List<Integer> grains = new ArrayList<>();
     private int falling; // grains still to drop in the current drain
     private int gen;
+    private ValueAnimator turning;
 
     /** postDelayed that's dropped if set() has been called since. */
     private void later(Runnable r, long ms) {
@@ -143,17 +148,47 @@ public class DotGlass extends View {
 
     /** Turn over (half a turn with a little wind-up and overshoot), then swap the bulbs. */
     void flip(long ms, Runnable then) {
+        flip(ms, null, then);
+    }
+
+    /**
+     * Turn over. The bulbs swap the moment the glass first comes upright (land() runs then), so
+     * sand can start falling while the overshoot settles; then() runs once it's still.
+     */
+    void flip(long ms, Runnable land, Runnable then) {
+        if (turning != null) turning.cancel();
         setPivotX(getWidth() / 2f);
         setPivotY(getHeight() / 2f);
-        animate().rotation(180).setDuration(ms).setInterpolator(new PathInterpolator(0.6f, -0.45f, 0.3f, 1.4f))
-                .withLayer().withEndAction(() -> {
-                    setRotation(0);
-                    int t = top;
-                    top = bot;
-                    bot = t;
-                    invalidate();
-                    if (then != null) then.run();
-                }).start();
+        boolean[] landed = {false};
+        Runnable swap = () -> {
+            landed[0] = true;
+            int t = top;
+            top = bot;
+            bot = t;
+            invalidate();
+            if (land != null) land.run();
+        };
+        ValueAnimator va = ValueAnimator.ofFloat(0, 1).setDuration(ms);
+        va.setInterpolator(new PathInterpolator(0.6f, -0.45f, 0.3f, 1.4f));
+        va.addUpdateListener(a -> {
+            float p = (float) a.getAnimatedValue();
+            if (!landed[0] && p >= 1f) swap.run();
+            // the glass is symmetric, so half a turn with the bulbs swapped looks the same as none
+            setRotation(landed[0] ? 180 * (p - 1) : 180 * p);
+        });
+        va.addListener(new AnimatorListenerAdapter() {
+            boolean cancelled;
+            @Override public void onAnimationCancel(Animator a) { cancelled = true; }
+            @Override public void onAnimationEnd(Animator a) {
+                turning = null;
+                if (cancelled) return;
+                if (!landed[0]) swap.run();
+                setRotation(0);
+                if (then != null) then.run();
+            }
+        });
+        turning = va;
+        va.start();
     }
 
     /** Repaint the sand in c, a row at a time from the bottom, over ms. */
@@ -173,6 +208,7 @@ public class DotGlass extends View {
     @Override
     protected void onDetachedFromWindow() {
         gen++;
+        if (turning != null) turning.cancel();
         super.onDetachedFromWindow();
     }
 
@@ -207,13 +243,28 @@ public class DotGlass extends View {
         }
         for (int i = 0; i < top; i++) sand(c, p, pitch, r, TOP[i], color, next, recolorFrom);
         for (int i = 0; i < bot; i++) sand(c, p, pitch, r, BOT[i], color, next, recolorFrom);
-        p.setColor(color);
-        if (grains != null) for (int g : grains) dot(c, p, pitch, r, g, 5);
+        if (grains != null) for (int g : grains) sand(c, p, pitch, r, new int[]{g, 5}, color, next, recolorFrom);
     }
 
+    /** A grain of sand: old colour above the recolour front, white on it (with a halo), new below. */
     private static void sand(Canvas c, Paint p, float pitch, float r, int[] cell, int color, int next, int recolorFrom) {
-        p.setColor(cell[0] >= recolorFrom ? next : color);
+        int d = cell[0] - recolorFrom;
+        if (d == 0) {
+            p.setColor(0x40ffffff);
+            c.drawCircle(cell[1] * pitch + pitch / 2, cell[0] * pitch + pitch / 2, r * 1.9f, p);
+        }
+        p.setColor(d < 0 ? color : d == 0 ? Ui.FG_BRIGHT : d == 1 ? mix(Ui.FG_BRIGHT, next, 0.5f) : next);
         dot(c, p, pitch, r, cell[0], cell[1]);
+    }
+
+    /** a blended towards b by t (0..1), per channel. */
+    static int mix(int a, int b, float t) {
+        int out = 0;
+        for (int sh = 0; sh <= 24; sh += 8) {
+            int x = (a >> sh) & 0xff, y = (b >> sh) & 0xff;
+            out |= Math.round(x + (y - x) * t) << sh;
+        }
+        return out;
     }
 
     private static void dot(Canvas c, Paint p, float pitch, float r, int row, int col) {
