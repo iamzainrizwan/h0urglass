@@ -114,7 +114,9 @@ public class QuizActivity extends Activity {
         close.setBackground(ui.invert(0, Ui.FG, false));
         close.setPadding(ui.dp(4), ui.dp(2), ui.dp(4), ui.dp(2));
         close.setOnClickListener(v -> finish());
-        head.addView(close);
+        LinearLayout.LayoutParams xp = new LinearLayout.LayoutParams(-2, -2);
+        xp.leftMargin = -ui.dp(4); // the bracket, not its press padding, lines up with the content
+        head.addView(close, xp);
         int cost = practice ? 0 : Config.missCost(this, pkg);
         String title = page != null ? "check · " + Notes.title(page)
                 : practice ? "practice · " + Config.practiceToday(this)[0] + " today"
