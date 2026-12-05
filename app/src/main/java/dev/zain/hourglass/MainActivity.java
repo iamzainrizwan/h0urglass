@@ -93,12 +93,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        top().show();
+        if (steps != null) top().show(); // null: setup hasn't run, and this is closing
     }
 
     @Override
     protected void onPause() {
-        top().hide();
+        if (steps != null) top().hide();
         super.onPause();
     }
 
@@ -186,7 +186,7 @@ public class MainActivity extends Activity {
     // ── boot
 
     private void playBoot(FrameLayout root) {
-        boot = new Boot(this, ui);
+        boot = new Boot(this, ui, () -> boot = null);
         root.addView(boot, new FrameLayout.LayoutParams(-1, -1));
         bg.execute(() -> {
             List<Boot.Line> lines = new ArrayList<>();
@@ -202,7 +202,7 @@ public class MainActivity extends Activity {
                 lines.add(new Boot.Line("helm", v, h == null ? Ui.RED_BRIGHT : Ui.FG));
             }
             lines.add(new Boot.Line("window", Config.windowLabel() + ", refresh " + Config.nextWindowLabel(), Ui.FG));
-            runOnUiThread(() -> { if (boot != null) boot.play(lines, () -> boot = null); });
+            runOnUiThread(() -> { if (boot != null) boot.play(lines); });
         });
     }
 

@@ -22,12 +22,13 @@ final class Boot extends FrameLayout {
     private final DotView logo;
     private final LinearLayout lines;
     private final Ui ui;
-    private Runnable done;
+    private final Runnable done;
     private boolean finished;
 
-    Boot(Context c, Ui ui) {
+    Boot(Context c, Ui ui, Runnable done) {
         super(c);
         this.ui = ui;
+        this.done = done;
         setBackgroundColor(Ui.BG);
         setClickable(true);
         LinearLayout col = ui.column();
@@ -45,8 +46,7 @@ final class Boot extends FrameLayout {
         setOnClickListener(v -> finish());
     }
 
-    void play(List<Line> status, Runnable then) {
-        done = then;
+    void play(List<Line> status) {
         int cols = logo.columns();
         for (int i = 0; i <= cols; i++) {
             int n = i;
@@ -78,9 +78,9 @@ final class Boot extends FrameLayout {
     void finish() {
         if (finished) return;
         finished = true;
+        if (done != null) done.run();
         animate().alpha(0).setDuration(350).withEndAction(() -> {
             if (getParent() instanceof android.view.ViewGroup g) g.removeView(this);
-            if (done != null) done.run();
         }).start();
     }
 }

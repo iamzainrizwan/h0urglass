@@ -413,6 +413,14 @@ final class Config {
         return first ? Set.of() : fresh;
     }
 
+    /** A tick made in the app: remembered as seen, so the service's next look doesn't pay it twice. */
+    static void sawTick(Context c, int id) {
+        String k = "ticks_" + Usage.iso(System.currentTimeMillis());
+        Set<String> known = new HashSet<>(p(c).getStringSet(k, Set.of()));
+        known.add(Integer.toString(id));
+        p(c).edit().putStringSet(k, known).apply();
+    }
+
     static int minutesOfDay(long t) {
         Calendar cal = Calendar.getInstance();
         cal.setTimeInMillis(t);

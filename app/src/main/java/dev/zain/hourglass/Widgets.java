@@ -57,49 +57,21 @@ final class Widgets {
         return DotFont.draw(s, pitch, Ui.FG_BRIGHT);
     }
 
-    /** A small hourglass: sand in the top bulb = left (0..1), the rest piled in the bottom. */
-    static android.graphics.Bitmap hourglass(Context c, float left) {
-        float d = c.getResources().getDisplayMetrics().density;
-        int w = Math.round(16 * d), h = Math.round(24 * d);
-        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
-        android.graphics.Canvas cv = new android.graphics.Canvas(b);
-        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        float cap = 2 * d, top = cap + d, bot = h - cap - d, mid = h / 2f, inset = 2 * d, neck = 1.2f * d;
-        float cx = w / 2f, half = w / 2f - inset;
-        left = Math.max(0, Math.min(1, left));
-        // top sand: the lower part of the top bulb, down to the neck
-        p.setColor(left > 0.15f ? Ui.RED : Ui.RED_BRIGHT);
-        if (left > 0) {
-            float level = mid - (mid - top) * left;
-            float hw = neck + (half - neck) * (mid - level) / (mid - top);
-            android.graphics.Path s = new android.graphics.Path();
-            s.moveTo(cx - hw, level); s.lineTo(cx + hw, level); s.lineTo(cx + neck, mid); s.lineTo(cx - neck, mid); s.close();
-            cv.drawPath(s, p);
+    /**
+     * The dot glass for the bank that matters now: the limited app in front if there is one,
+     * else the given lowest bank (MAX_VALUE: none). One grain per minute left, up to a full bulb.
+     */
+    static android.graphics.Bitmap glass(Context c, long lowestLeftMs) {
+        String front = GateService.inFront();
+        long left = lowestLeftMs;
+        if (front != null) {
+            String id = Config.budgetOf(c, front);
+            if (Config.allowance(c, id) > 0) left = Math.max(0, Budget.left(c, id));
         }
-        // bottom pile grows with what's been used, plus the falling stream while it's running
-        float ph = (bot - mid) * (1 - left) * 0.85f;
-        if (ph > 0) {
-            android.graphics.Path pile = new android.graphics.Path();
-            pile.moveTo(cx - half, bot); pile.lineTo(cx + half, bot); pile.lineTo(cx, bot - ph); pile.close();
-            cv.drawPath(pile, p);
-        }
-        if (left > 0 && left < 1) {
-            p.setStrokeWidth(d);
-            cv.drawLine(cx, mid, cx, bot - ph, p);
-        }
-        // glass and caps
-        p.setStyle(android.graphics.Paint.Style.STROKE);
-        p.setStrokeWidth(1.2f * d);
-        p.setColor(Ui.FG_DIM);
-        android.graphics.Path g = new android.graphics.Path();
-        g.moveTo(cx - half, top); g.lineTo(cx - neck, mid); g.lineTo(cx - half, bot);
-        g.moveTo(cx + half, top); g.lineTo(cx + neck, mid); g.lineTo(cx + half, bot);
-        cv.drawPath(g, p);
-        p.setStrokeWidth(2 * d);
-        p.setColor(Ui.FG_MID);
-        cv.drawLine(d, cap, w - d, cap, p);
-        cv.drawLine(d, h - cap, w - d, h - cap, p);
-        return b;
+        float pitch = 2 * c.getResources().getDisplayMetrics().density;
+        if (left == Long.MAX_VALUE) return DotGlass.bitmap(pitch, 1f, Ui.FG_DIM);
+        int grains = (int) Math.min(DotGlass.CAP, Math.round(left / 60_000.0));
+        return DotGlass.bitmap(pitch, grains / (float) DotGlass.CAP, grains <= 5 ? Ui.RED_BRIGHT : Ui.RED);
     }
 
     /** BlexMono bold as a bitmap (kept for anything that shouldn't be dots). */
@@ -130,6 +102,12 @@ final class Widgets {
     static RemoteViews hero(Context c) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_hero);
         v.setImageViewBitmap(R.id.date, big(c, new SimpleDateFormat("EEE d MMM", Locale.UK).format(new Date()).toLowerCase(Locale.UK), 24));
+        long lowest = Long.MAX_VALUE;
+        for (String id : Config.limited(c)) {
+            if (!Config.SHORT.equals(id) && c.getPackageManager().getLaunchIntentForPackage(id) == null) continue;
+            lowest = Math.min(lowest, Math.max(0, Budget.left(c, id)));
+        }
+        v.setImageViewBitmap(R.id.glass, glass(c, lowest));
         Helm.Status h = Helm.recent(c, 4 * 60_000L);
         int nowMin = Config.minutesOfDay(System.currentTimeMillis());
         if (h != null && h.nowLabel() != null && h.nowTo() > nowMin) {
@@ -175,14 +153,14 @@ final class Widgets {
             if (Config.SHORT.equals(id) || c.getPackageManager().getLaunchIntentForPackage(id) != null) apps.put(Config.label(c, id), id);
         }
         List<String> ids = new ArrayList<>(apps.values());
-        float sand = 1f; // tightest remaining fraction across budgets
+        long tightest = Long.MAX_VALUE; // the lowest bank, if no limited app is in front
         for (int i = 0; i < ROW.length; i++) {
             int[] r = ROW[i];
             if (i >= ids.size()) { v.setViewVisibility(r[0], View.GONE); continue; }
             String id = ids.get(i);
             Budget.Status b = Budget.status(c, id);
             boolean out = b.left() <= 0, locked = out && b.deposited() == 0;
-            sand = Math.min(sand, out ? 0f : (float) b.left() / Math.max(1, b.deposited()));
+            tightest = Math.min(tightest, Math.max(0, b.left()));
             v.setViewVisibility(r[0], View.VISIBLE);
             v.setTextViewText(r[1], Config.label(c, id));
             v.setTextViewText(r[2], locked ? "locked" : out ? "out" : Ui.mins(b.left()) + " left");
@@ -191,7 +169,7 @@ final class Widgets {
             v.setViewVisibility(r[4], out ? View.VISIBLE : View.GONE);
             v.setProgressBar(r[3], 1000, (int) Math.min(1000, 1000 * b.used() / Math.max(1, b.deposited())), false);
         }
-        v.setImageViewBitmap(R.id.glass, hourglass(c, ids.isEmpty() ? 1f : sand));
+        v.setImageViewBitmap(R.id.glass, glass(c, tightest));
         v.setOnClickPendingIntent(R.id.root, open(c, new Intent(c, MainActivity.class), 2));
         return v;
     }

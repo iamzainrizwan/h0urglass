@@ -23,7 +23,7 @@ final class Helm {
      * @param done  block ids ticked today
      */
     record Status(String now, String next, int behind, String focus, Set<Integer> done,
-                  String nowLabel, int nowFrom, int nowTo, String nextLabel, int nextFrom) {}
+                  String nowLabel, int nowFrom, int nowTo, String nextLabel, int nextFrom, int nowId) {}
 
     private static volatile Status cached;
     private static volatile long cachedAt;
@@ -72,6 +72,34 @@ final class Helm {
         return null;
     }
 
+    /**
+     * Tick block id in helm (the endpoint `helm plan tick` uses), trying each base in order.
+     * Blocking. True once one answers 2xx; the cached plan is refetched so the tick shows.
+     */
+    static boolean tick(android.content.Context c, int id) {
+        for (String base : Config.helmBases(c)) {
+            try {
+                HttpURLConnection h = (HttpURLConnection) new URL(base + "/plan/blocks/" + id + "/tick").openConnection();
+                h.setConnectTimeout(2500);
+                h.setReadTimeout(6000);
+                h.setRequestMethod("POST");
+                h.setDoOutput(true);
+                h.setRequestProperty("Content-Type", "application/json");
+                try (java.io.OutputStream out = h.getOutputStream()) {
+                    out.write("{\"checked\": true}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+                int code = h.getResponseCode();
+                h.disconnect();
+                if (code >= 200 && code < 300) {
+                    fetch(c);
+                    return true;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return false;
+    }
+
     private static String get(String url) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(2500);
@@ -87,10 +115,10 @@ final class Helm {
 
     private static Status parse(JSONArray days, int nowMin) throws Exception {
         Set<Integer> done = new HashSet<>();
-        if (days.length() == 0) return new Status(null, null, 0, null, done, null, -1, -1, null, -1);
+        if (days.length() == 0) return new Status(null, null, 0, null, done, null, -1, -1, null, -1, -1);
         JSONArray blocks = days.getJSONObject(0).getJSONArray("blocks");
         String now = null, next = null, focus = null, nowLabel = null, nextLabel = null;
-        int nowFrom = -1, nowTo = -1;
+        int nowFrom = -1, nowTo = -1, nowId = -1;
         int behind = 0, nextAt = Integer.MAX_VALUE;
         for (int i = 0; i < blocks.length(); i++) {
             JSONObject b = blocks.getJSONObject(i);
@@ -111,6 +139,7 @@ final class Helm {
                 nowLabel = label;
                 nowFrom = at;
                 nowTo = end;
+                nowId = b.isNull("block_id") ? -1 : b.getInt("block_id");
             }
             if (running && !isDone && !event && b.optBoolean("floor")) focus = label + " · " + span;
             if (at > nowMin && at < nextAt && !isDone) { nextAt = at; next = label + " · " + span; nextLabel = label; }
@@ -119,7 +148,7 @@ final class Helm {
         // the block you're in counts as started, not behind
         if (focus != null && behind > 0) behind--;
         return new Status(now, next, behind, focus, done, nowLabel, nowFrom, nowTo, nextLabel,
-                nextAt == Integer.MAX_VALUE ? -1 : nextAt);
+                nextAt == Integer.MAX_VALUE ? -1 : nextAt, nowId);
     }
 
     private Helm() {}

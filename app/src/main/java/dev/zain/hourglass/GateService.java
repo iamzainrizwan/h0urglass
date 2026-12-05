@@ -102,8 +102,10 @@ public class GateService extends AccessibilityService {
             String p = current;
             if (p != null) enforce(p, false);
             if (inShort) refreshShortLeft();
-            // widgets: about once a minute, only while the screen is on
-            if (++ticks % 3 == 0 && getSystemService(android.os.PowerManager.class).isInteractive()) Widgets.updateAll(GateService.this);
+            // widgets: each minute while a limited app is in front (its glass drains a grain a
+            // minute), every five otherwise; never with the screen off
+            boolean limitedInFront = p != null && Config.allowance(GateService.this, Config.budgetOf(GateService.this, p)) > 0;
+            if (++ticks % (limitedInFront ? 3 : 15) == 0 && getSystemService(android.os.PowerManager.class).isInteractive()) Widgets.updateAll(GateService.this);
             handler.postDelayed(this, WATCH_MS);
         }
     };
@@ -148,6 +150,12 @@ public class GateService extends AccessibilityService {
             handler.postDelayed(this, 1500);
         }
     };
+
+    /** The app in front, as the service last saw it (null if the service is off). */
+    static String inFront() {
+        GateService s = instance;
+        return s == null ? null : s.current;
+    }
 
     static long sessionRemainingMs(String pkg) {
         Long end = sessions.get(pkg);

@@ -39,14 +39,138 @@ final class HomeTab extends Page {
 
     record BankRow(Bank bank, View row, DotCells bar, TextView value, Bank.Pips pips, TextView sub) {}
 
+    private final FrameLayout frame;
+    private final DotGlass pullGlass;
+    private boolean refreshing;
+
     HomeTab(MainActivity s) {
         super(s);
+        frame = new FrameLayout(s);
+        frame.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        pullGlass = new DotGlass(s, 3, Ui.RED);
+        pullGlass.set(0, 0);
+        pullGlass.setVisibility(View.INVISIBLE);
+        FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        gp.topMargin = ui.dp(14);
+        frame.addView(pullGlass, gp);
+        ((PullScroll) scroll).listener = new PullScroll.Listener() {
+            @Override
+            public void pulled(float px) {
+                if (refreshing) return;
+                col.setTranslationY(px);
+                pullGlass.setVisibility(px > 0 ? View.VISIBLE : View.INVISIBLE);
+                int grains = (int) Math.min(DotGlass.CAP, px / threshold() * DotGlass.CAP);
+                pullGlass.set(grains, 0);
+            }
+
+            @Override
+            public void released(float px) {
+                if (refreshing) return;
+                if (px < threshold()) { settle(); return; }
+                refreshing = true;
+                col.animate().translationY(threshold()).setDuration(150).start();
+                pour();
+                s.bg.execute(() -> {
+                    List<Usage.Day> days = Usage.history(s, 84);
+                    Helm.Status h = Helm.fetch(s);
+                    List<Bank> banks = new ArrayList<>();
+                    for (String id : Bank.ids(s)) banks.add(Bank.of(s, id));
+                    Snapshot snap = new Snapshot(days, h, banks);
+                    s.runOnUiThread(() -> {
+                        last = snap;
+                        // let the grains finish falling before the page comes back up
+                        pullGlass.postDelayed(() -> { refreshing = false; settle(); render(); }, 600);
+                    });
+                });
+            }
+        };
+    }
+
+    /** Pull this far (content shift) to refresh; the glass is full at it. */
+    private float threshold() {
+        return ui.dp(84);
+    }
+
+    /** While loading: the sand keeps falling, refilled each time the top bulb runs out. */
+    private void pour() {
+        if (!refreshing) return;
+        if (pullGlass.top() == 0) pullGlass.set(DotGlass.CAP, 0);
+        pullGlass.drain(DotGlass.CAP, 40, this::pour);
+    }
+
+    private void settle() {
+        col.animate().translationY(0).setDuration(220).withEndAction(() -> pullGlass.setVisibility(View.INVISIBLE)).start();
+    }
+
+    @Override
+    android.widget.ScrollView makeScroll() {
+        return new PullScroll(s);
+    }
+
+    @Override
+    View view() {
+        return frame;
+    }
+
+    /** A ScrollView that, at the top, turns a downward drag into a pull (reported in px of content shift). */
+    static final class PullScroll extends android.widget.ScrollView {
+        interface Listener {
+            void pulled(float px);
+            void released(float px);
+        }
+
+        Listener listener;
+        private float downY, pull;
+        private boolean pulling;
+        private final int slop;
+
+        PullScroll(android.content.Context c) {
+            super(c);
+            slop = android.view.ViewConfiguration.get(c).getScaledTouchSlop();
+        }
+
+        private boolean starts(android.view.MotionEvent e) {
+            return listener != null && getScrollY() == 0 && e.getY() - downY > slop;
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
+            if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) { downY = e.getY(); pulling = false; }
+            if (e.getActionMasked() == android.view.MotionEvent.ACTION_MOVE && !pulling && starts(e)) { pulling = true; return true; }
+            return pulling || super.onInterceptTouchEvent(e);
+        }
+
+        @Override
+        @android.annotation.SuppressLint("ClickableViewAccessibility") // a pull, not a click
+        public boolean onTouchEvent(android.view.MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN -> { downY = e.getY(); pulling = false; }
+                case android.view.MotionEvent.ACTION_MOVE -> {
+                    if (!pulling && starts(e)) pulling = true;
+                    if (pulling) {
+                        pull = Math.max(0, (e.getY() - downY - slop) * 0.5f);
+                        listener.pulled(pull);
+                        return true;
+                    }
+                }
+                case android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    if (pulling) {
+                        pulling = false;
+                        listener.released(pull);
+                        pull = 0;
+                        return true;
+                    }
+                }
+                default -> {}
+            }
+            return super.onTouchEvent(e);
+        }
     }
 
     @Override
     void show() {
         visible = true;
-        if (last != null) render();
+        render();
         tick.removeCallbacks(refresher);
         tick.post(refresher);
     }
@@ -296,9 +420,84 @@ final class HomeTab extends Page {
         p.body().addView(f);
     }
 
-    /** The [ ] that ticks helm's block now (see HelmTick); null when there's no block to tick. */
+    /** The [ ] that ticks helm's block now; null when there's no block to tick. */
     View helmTick(Helm.Status h) {
-        return null;
+        if (h.nowId() < 0) return null;
+        boolean done = h.done().contains(h.nowId());
+        TextView t = ui.text(done ? "[x]" : "[ ]", 13, done ? Ui.BLUE_BRIGHT : Ui.FG_MID, false);
+        t.setPadding(ui.dp(4), ui.dp(2), ui.dp(4), ui.dp(2));
+        if (done) return t;
+        t.setTextColor(Ui.pressText(Ui.FG_MID));
+        t.setBackground(ui.invert(0, Ui.FG, false));
+        t.setOnClickListener(v -> tickHelm(t, h.nowId()));
+        return t;
+    }
+
+    private boolean ticking;
+
+    /**
+     * Tick helm's block from here: [x] at once, then (once helm says yes) the window is paid
+     * like a tick seen in /plan, a line types out, and every bank that was due fills with a sweep.
+     * If helm can't be reached it goes back to [ ] and says so.
+     */
+    private void tickHelm(TextView box, int id) {
+        if (ticking) return;
+        ticking = true;
+        box.setText("[x]");
+        box.setTextColor(Ui.BLUE_BRIGHT);
+        box.setClickable(false);
+        List<BankRow> due = new ArrayList<>();
+        for (BankRow r : rows) if (r.bank().due()) due.add(r);
+        s.bg.execute(() -> {
+            boolean ok = Helm.tick(s, id);
+            List<Bank> after = new ArrayList<>();
+            if (ok) {
+                Config.sawTick(s, id);
+                Config.refreshAll(s, "ticked #" + id + " in h0urglass"); // its banner posts to the main thread itself
+                for (BankRow r : due) after.add(Bank.of(s, r.bank().id()));
+            }
+            s.runOnUiThread(() -> {
+                ticking = false;
+                if (!ok) {
+                    box.setText("[ ]");
+                    box.setTextColor(Ui.pressText(Ui.FG_MID));
+                    box.setClickable(true);
+                    if (helmToast != null) { helmToast.setVisibility(View.VISIBLE); helmToast.setTextColor(Ui.RED_BRIGHT); helmToast.setText("helm unreachable"); }
+                    return;
+                }
+                if (helmToast != null) {
+                    helmToast.setVisibility(View.VISIBLE);
+                    helmToast.setTextColor(Ui.BLUE_BRIGHT);
+                    Ui.type(helmToast, "ticked · every app refreshed this window", 70, null);
+                }
+                refill(due, after, 0);
+                Widgets.updateAll(s);
+            });
+        });
+    }
+
+    /** Fill each newly refreshed bank in turn, blue while it fills, then back to red. */
+    private void refill(List<BankRow> rowsDue, List<Bank> after, int i) {
+        if (i >= rowsDue.size() || i >= after.size()) { load(); return; }
+        BankRow r = rowsDue.get(i);
+        Bank b = after.get(i);
+        r.pips().set(Config.window(), 'r');
+        r.sub().setText(Config.SHORT.equals(b.id()) ? r.sub().getText() : "");
+        r.bar().colors(Ui.BLUE_BRIGHT, Ui.SELECTION);
+        r.row().setBackgroundColor(0x335a9fd4);
+        r.row().animate().setDuration(1400).withEndAction(() -> r.row().setBackgroundColor(0)).start();
+        int target = Math.round(r.bar().count() * b.fraction());
+        int from = r.bar().lit();
+        r.bar().fillTo(target, 22, () -> {
+            r.value().setText(valueText(b, b.leftMin()));
+            r.bar().postDelayed(() -> { r.bar().colors(Ui.RED, Ui.SELECTION); refill(rowsDue, after, i + 1); }, 300);
+        });
+        // count the minutes up alongside the dots
+        int steps = Math.max(1, target - from);
+        for (int k = 1; k <= steps; k++) {
+            int n = k;
+            r.value().postDelayed(() -> r.value().setText(valueText(b, Math.round(b.leftMin() * (float) n / steps))), k * 22L);
+        }
     }
 
     // ── banks

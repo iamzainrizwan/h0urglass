@@ -36,6 +36,10 @@ final class Unlock {
         this.a = a;
         this.ui = ui;
         this.gain = gainMin;
+        View black = new View(a); // what's left once the screen collapses
+        black.setBackgroundColor(Ui.BG);
+        black.setClickable(true);
+        root.addView(black, new FrameLayout.LayoutParams(-1, -1));
         FrameLayout layer = new FrameLayout(a);
         layer.setBackgroundColor(Ui.BG);
         layer.setClickable(true);
