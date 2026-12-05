@@ -40,6 +40,9 @@ public class QuizActivity extends Activity {
     private boolean morning;
     private PageQuiz pageQuiz;
     private int misses;
+    /** Where this earning quiz's progress is saved (null for practice), and when that save lapses. */
+    private String saveKey;
+    private long saveUntil;
 
     /** Cards needed: 5 normally; TikTok's is 10, plus 2 per miss. */
     private int target() {
@@ -81,6 +84,7 @@ public class QuizActivity extends Activity {
         });
         setContentView(root);
         topic = getIntent().getStringExtra("topic");
+        restore();
         if (page == null) { next(); return; }
         java.util.concurrent.Executors.newSingleThreadExecutor().execute(() -> {
             Notes.Doc d = Notes.read(this, page);
@@ -299,6 +303,7 @@ public class QuizActivity extends Activity {
         }
         justScored = false;
         if ((pkg != null || morning) && right >= target()) {
+            clearSave();
             if (morning) {
                 Config.morningDone(this, right + "/" + asked + " cards");
             } else if (page != null) {
@@ -318,7 +323,58 @@ public class QuizActivity extends Activity {
             handler.postDelayed(this::won, 2200);
             return;
         }
+        save();
         explain(card, ok, body, v -> next());
+    }
+
+    // ── saved progress: leaving an earning quiz keeps its score and misses (so leaving can't reset
+    // a steep quiz's extra cards) until the clock hour ends, or 10 minutes into the next hour if
+    // the quiz was started in the hour's last 5 minutes
+
+    private android.content.SharedPreferences saves() {
+        return getSharedPreferences("quiz_progress", MODE_PRIVATE);
+    }
+
+    static long saveExpiry(long startedAt) {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.setTimeInMillis(startedAt);
+        boolean late = c.get(java.util.Calendar.MINUTE) >= 55;
+        c.set(java.util.Calendar.MINUTE, 0);
+        c.set(java.util.Calendar.SECOND, 0);
+        c.set(java.util.Calendar.MILLISECOND, 0);
+        return c.getTimeInMillis() + 3600_000L + (late ? 10 * 60_000L : 0);
+    }
+
+    private void restore() {
+        if (pkg == null && !morning) return; // practice has nothing to earn
+        String mode = morning ? "morning" : page != null ? "page:" + page : refresh ? "refresh" : steep ? "extra" : "grant";
+        saveKey = (pkg == null ? "-" : pkg) + "|" + mode;
+        long now = System.currentTimeMillis();
+        String[] v = saves().getString(saveKey, "").split(",");
+        if (v.length == 4) {
+            try {
+                long until = Long.parseLong(v[3]);
+                if (now < until) {
+                    right = Integer.parseInt(v[0]);
+                    misses = Integer.parseInt(v[1]);
+                    asked = Integer.parseInt(v[2]);
+                    saveUntil = until;
+                    return;
+                }
+            } catch (NumberFormatException ignored) {}
+        }
+        saves().edit().remove(saveKey).apply();
+        saveUntil = saveExpiry(now);
+    }
+
+    private void save() {
+        if (saveKey == null) return;
+        saves().edit().putString(saveKey, right + "," + misses + "," + asked + "," + saveUntil).apply();
+    }
+
+    private void clearSave() {
+        if (saveKey != null) saves().edit().remove(saveKey).apply();
+        saveKey = null;
     }
 
     /** The why, in a red- or blue-edged box, then a next button (nothing auto-advances). */
