@@ -252,7 +252,8 @@ final class Ui {
      */
     LinearLayout leader(String name, String sub, View value) {
         LinearLayout r = row();
-        r.setGravity(Gravity.BOTTOM);
+        // text values sit on the name's baseline; controls (toggles, steppers) centre on the row
+        r.setGravity(value == null || value instanceof TextView && !(value.getBackground() != null) ? Gravity.BOTTOM : Gravity.CENTER_VERTICAL);
         r.setPadding(0, dp(11), 0, dp(11));
         LinearLayout k = column();
         k.addView(text(name, 13, FG, false));

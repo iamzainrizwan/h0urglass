@@ -30,7 +30,7 @@ final class AppPage extends Page {
         s.bg.execute(() -> {
             Bank b = Config.allowance(s, id) > 0 ? Bank.of(s, id) : null;
             List<Usage.Day> days = Usage.history(s, 7);
-            long today = usedOn(days.get(0)), sum = 0;
+            long today = Budget.used(s, id, days.get(0), 0, Config.window()), sum = 0; // reels/shorts and links counted as the bank counts them
             int n = 0;
             for (Usage.Day d : days) if (d.known()) { sum += usedOn(d); n++; }
             long avg = n == 0 ? 0 : sum / n;

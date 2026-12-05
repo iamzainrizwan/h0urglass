@@ -244,7 +244,7 @@ public class MainActivity extends Activity {
             addView(icon, new LayoutParams(ui.dp(21), ui.dp(21)));
             label = ui.text(" " + name + " ", 10.5f, Ui.FG_DIM, false);
             label.setPadding(0, ui.dp(6), 0, 0);
-            addView(label);
+            addView(label, new LayoutParams(-2, -2)); // a vertical LinearLayout would stretch it full width
             setContentDescription(name);
         }
 
