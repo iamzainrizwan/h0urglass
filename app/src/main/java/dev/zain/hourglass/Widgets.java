@@ -115,30 +115,15 @@ final class Widgets {
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    private static long lowestBank(Context c) {
-        long lowest = Long.MAX_VALUE;
-        for (String id : Config.limited(c)) {
-            if (!Config.SHORT.equals(id) && c.getPackageManager().getLaunchIntentForPackage(id) == null) continue;
-            lowest = Math.min(lowest, Math.max(0, Budget.left(c, id)));
-        }
-        return lowest;
-    }
-
-    // ── hero (5x1, on the wallpaper): the glass and the date in dots; helm's block now and next
+    // ── hero (5x1, on the wallpaper): the date in dots; helm's block now and next
 
     static RemoteViews hero(Context c, int[] px) {
         Ui ui = new Ui(c);
         LinearLayout root = ui.column();
         root.setGravity(Gravity.CENTER_VERTICAL);
         root.setPadding(ui.dp(4), 0, ui.dp(4), 0);
-        LinearLayout top = ui.row();
-        top.setGravity(Gravity.BOTTOM);
-        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-2, -2);
-        gp.rightMargin = ui.dp(12);
-        top.addView(image(c, glass(c, lowestBank(c))), gp);
         String date = new SimpleDateFormat("EEE d MMM", Locale.UK).format(new Date()).toUpperCase(Locale.UK);
-        top.addView(new DotView(c, date, 3.4f, Ui.FG_BRIGHT), new LinearLayout.LayoutParams(0, -2, 1));
-        root.addView(top);
+        root.addView(new DotView(c, date, 3.4f, Ui.FG_BRIGHT)); // the glass lives on the time widget only
 
         boolean helm = Config.helmBases(c).length > 0;
         if (helm) {
