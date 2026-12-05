@@ -383,6 +383,16 @@ final class Config {
         GateService.pill(Ui.UNLOCK, label + " · boost +" + min + "m", Ui.BLUE_BRIGHT);
     }
 
+    /** A bypass of the current helm focus block for one budget: lasts until that block ends. */
+    static boolean focusPassed(Context c, String id, String focus) {
+        return p(c).getString("focuspass_" + id, "").equals(Usage.iso(System.currentTimeMillis()) + "|" + focus);
+    }
+
+    static void passFocus(Context c, String id, String focus) {
+        p(c).edit().putString("focuspass_" + id, Usage.iso(System.currentTimeMillis()) + "|" + focus).apply();
+        History.add(c, "bypass", label(c, id) + " · past helm focus: " + focus);
+    }
+
     /** Helm block ids seen ticked today; returns the ones that are newly ticked. */
     static Set<Integer> newTicks(Context c, Set<Integer> doneNow) {
         String k = "ticks_" + Usage.iso(System.currentTimeMillis());

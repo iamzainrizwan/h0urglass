@@ -49,7 +49,7 @@ final class History {
             case "morning", "focus", "backup" -> Ui.PURPLE_BRIGHT;
             case "blocked", "limit", "downtime", "reels", "empty", "category" -> Ui.RED_BRIGHT;
             case "kicked" -> Ui.RED;
-            case "override", "request" -> Ui.PURPLE_BRIGHT;
+            case "override", "request", "bypass" -> Ui.PURPLE_BRIGHT;
             default -> Ui.FG_MID;
         };
     }

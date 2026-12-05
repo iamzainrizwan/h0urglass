@@ -211,6 +211,15 @@ public class LearnActivity extends Activity {
         boolean helmOn = Config.helmBases(this).length > 0;
         if ("focus".equals(kind)) {
             way(null, "tick the block in helm", "lifts the block, and refreshes every app this window", null);
+            if (helm != null && helm.focus() != null) {
+                String focus = helm.focus();
+                way(Ui.FG_MID, "open anyway", "until this helm block ends · time still comes out of the bank", () -> {
+                    Config.passFocus(this, pkg, focus);
+                    Intent launch = app == null ? null : getPackageManager().getLaunchIntentForPackage(app);
+                    if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    finish();
+                });
+            }
             return;
         }
         int cost = Config.missCost(this, pkg);

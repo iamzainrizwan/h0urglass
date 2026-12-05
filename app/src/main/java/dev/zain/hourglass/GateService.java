@@ -215,10 +215,10 @@ public class GateService extends AccessibilityService {
         }
 
         String prev = current;
+        setShort(false); // banks reel time to the app being left, before current moves on
         current = pkg;
         log(prev + " -> " + pkg);
         if (prev != null && prev.equals(linkFgPkg)) flushLinkTime();
-        setShort(false);
         if (pkg.equals(getPackageName())) return;
         if (ShortForm.watches(this, pkg)) { handler.removeCallbacks(shortTick); handler.post(shortTick); refreshShortLeft(); }
 
@@ -277,7 +277,7 @@ public class GateService extends AccessibilityService {
             return new Verdict("downtime", id, "downtime until " + Ui.hhmm(Config.downtimeEnd(this)), 0, 1);
         }
         Helm.Status helm = Helm.cached();
-        if (helm != null && helm.focus() != null) {
+        if (helm != null && helm.focus() != null && !Config.focusPassed(this, id, helm.focus())) {
             return new Verdict("focus", id, "you're meant to be on " + helm.focus().replace(" · ", ", "), 0, 1);
         }
         long remaining = Long.MAX_VALUE;
