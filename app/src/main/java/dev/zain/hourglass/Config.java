@@ -220,6 +220,15 @@ final class Config {
         return p(c).getInt("boosts_per_day", BOOSTS_PER_DAY);
     }
 
+    /** Boosts a day for one budget (the global number unless set on its page). */
+    static int boostsPerDay(Context c, String id) {
+        return p(c).getInt("boostsday_" + id, boostsPerDay(c));
+    }
+
+    static void setBoostsPerDay(Context c, String id, int n) {
+        p(c).edit().putInt("boostsday_" + id, Math.max(0, n)).apply();
+    }
+
     static void setBoost(Context c, int cards, int min, int perDay) {
         p(c).edit().putInt("boost_cards", cards).putInt("boost_min", min).putInt("boosts_per_day", perDay).apply();
     }
@@ -364,7 +373,7 @@ final class Config {
     static int boostsLeft(Context c, String id) {
         int used = 0;
         for (int w = 0; w < WINDOWS; w++) used += boostsIn(c, id, w);
-        return Math.max(0, boostsPerDay(c) - used);
+        return Math.max(0, boostsPerDay(c, id) - used);
     }
 
     /** Minutes each boost in window w added (stored, so changing the setting doesn't rewrite the day). */
@@ -452,6 +461,31 @@ final class Config {
     static void addShortMs(Context c, String pkg, long ms) {
         String k = "shortms_" + pkg + "_" + windowKey();
         if (ms > 0) p(c).edit().putLong(k, p(c).getLong(k, 0) + ms).apply();
+    }
+
+    // ── shell: animations that play once (per day, per window, per streak change)
+    /** True the first time it's asked on a given day (and records that). */
+    static boolean firstOpenToday(Context c) {
+        String today = Usage.iso(System.currentTimeMillis());
+        if (today.equals(p(c).getString("boot_day", ""))) return false;
+        p(c).edit().putString("boot_day", today).apply();
+        return true;
+    }
+
+    /** The window key home was last drawn in; returns the previous one and stores the current. */
+    static String swapHomeWindow(Context c) {
+        String prev = p(c).getString("home_window", "");
+        p(c).edit().putString("home_window", windowKey()).apply();
+        return prev;
+    }
+
+    /** The streak value last shown on the learn tab (-1 if never). */
+    static int streakSeen(Context c) {
+        return p(c).getInt("streak_seen", -1);
+    }
+
+    static void setStreakSeen(Context c, int n) {
+        p(c).edit().putInt("streak_seen", n).apply();
     }
 
     static String practiceTopic(Context c) {

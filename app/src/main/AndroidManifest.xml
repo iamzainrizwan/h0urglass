@@ -6,7 +6,7 @@
     <!-- labels and categories for every app you use; sideloaded, so no Play policy applies -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
     <application android:name=".Crash" android:label="h0urglass" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:usesCleartextTraffic="true" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -47,20 +47,13 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity="dev.zain.hourglass.block" />
-        <!-- its own home-screen icon, to put where tiktok used to be -->
+        <!-- the block screen: only ever opened by the service -->
         <activity
             android:name=".LearnActivity"
-            android:exported="true"
+            android:exported="false"
+            android:excludeFromRecents="true"
             android:launchMode="singleTask"
-            android:icon="@mipmap/ic_learn"
-            android:label="learn"
-            android:roundIcon="@mipmap/ic_learn"
-            android:taskAffinity="dev.zain.hourglass.learn">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:taskAffinity="dev.zain.hourglass.learn" />
         <activity android:name=".ReaderActivity" android:exported="false" />
         <activity android:name=".SetupActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <receiver android:name=".HeroWidget" android:exported="false" android:label="h0urglass · today">

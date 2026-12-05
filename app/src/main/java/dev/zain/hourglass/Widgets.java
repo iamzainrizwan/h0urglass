@@ -146,7 +146,7 @@ final class Widgets {
             v.setViewVisibility(R.id.now, View.GONE);
             v.setViewVisibility(R.id.bar, View.GONE);
             v.setViewVisibility(R.id.next, View.GONE);
-            v.setOnClickPendingIntent(R.id.root, open(c, new Intent(c, LearnActivity.class), 1));
+            v.setOnClickPendingIntent(R.id.root, open(c, new Intent(c, MainActivity.class).putExtra("tab", "learn"), 1));
             return v;
         }
         v.setTextViewText(R.id.next, h == null ? "helm offline"
@@ -223,7 +223,7 @@ final class Widgets {
     static RemoteViews learn(Context c, int id) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_learn);
         Cards.Card k = card(c, id);
-        v.setOnClickPendingIntent(R.id.head, open(c, new Intent(c, LearnActivity.class), 3));
+        v.setOnClickPendingIntent(R.id.head, open(c, new Intent(c, MainActivity.class).putExtra("tab", "learn"), 3));
         if (k == null) return v;
         int[] prog = Cards.progress(c);
         v.setTextViewText(R.id.topic, "learn · " + k.topic());

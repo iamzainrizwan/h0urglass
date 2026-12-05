@@ -2,43 +2,65 @@ package dev.zain.hourglass;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.text.SpannableStringBuilder;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Where every blocked open lands, and its own home-screen icon. With a blocked app it
- * leads with why and how to earn time; below that, always: helm, trivia practice, notes.
- * Extras: pkg (the budget: an app or short form), app (the app that was blocked),
- * kind (empty | category | downtime | focus), reason.
+ * Where every blocked open lands: the dot glass, what was blocked and why, every way back in
+ * as a tile, a countdown to the next refresh, then the learn tab's content below. Extras: pkg
+ * (the budget: an app, short form or "cat:x"), app (the app that was blocked), kind (empty |
+ * category | downtime | focus), reason. With nothing blocked it hands over to the learn tab.
  */
 public class LearnActivity extends Activity {
     private Ui ui;
-    private LinearLayout col; // whichever box is being built
-    private LinearLayout pageCol, top, helmBox, mid, readBox;
+    private LinearLayout col;
+    private ScrollView scroll;
+    private FrameLayout root;
     private String pkg, app, kind, reason;
-    private boolean animate;
+    /** True until the arrival sequence has played for the current block. */
+    private boolean fresh;
     private MatrixRain rain;
+    private final ExecutorService bg = Executors.newSingleThreadExecutor();
+    private LearnContent content;
+    private List<Bank> due = new ArrayList<>();
+    private Block block;
+
+    /** The parts of the block screen the arrival sequence moves. */
+    record Block(DotGlass glass, View meta, FrameLayout title, View ghost, TextView reason, List<View> rest) {}
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         ui = new Ui(this);
+        getWindow().setWindowAnimations(0);
         Config.seedDefaults(this);
         if (!Config.setupDone(this)) { startActivity(new Intent(this, SetupActivity.class)); finish(); return; }
-        pageCol = ui.column();
-        // a faint red rain behind the page, shown only while something is blocked
-        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        content = new LearnContent(this, ui);
+        root = new FrameLayout(this);
         root.setBackgroundColor(Ui.BG);
         rain = new MatrixRain(this);
-        root.addView(rain, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        android.widget.ScrollView page = ui.page(pageCol);
-        page.setBackgroundColor(0);
-        root.addView(page, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        rain.setAlpha(0.6f);
+        root.addView(rain, new FrameLayout.LayoutParams(-1, -1));
+        col = ui.column();
+        scroll = ui.page(col);
+        scroll.setBackgroundColor(0);
+        root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         take(getIntent());
     }
@@ -55,134 +77,54 @@ public class LearnActivity extends Activity {
         app = i.getStringExtra("app");
         kind = i.getStringExtra("kind");
         reason = i.getStringExtra("reason");
-        animate = true;
+        fresh = true;
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        // a block that's since been paid for (a refresh or boost) no longer applies
-        if ("empty".equals(kind) && Budget.left(this, pkg) > 0) { pkg = null; kind = null; }
-        if ("focus".equals(kind) && (Helm.cached() == null || Helm.cached().focus() == null)) { pkg = null; kind = null; }
-        if ("downtime".equals(kind) && !Config.inDowntime(this)) { pkg = null; kind = null; }
-        render(Helm.cached(), null, true);
-        Executors.newSingleThreadExecutor().execute(() -> {
+        // a block that's since been paid for (a refresh or boost) or has ended no longer applies
+        if ("empty".equals(kind) && pkg != null && Budget.left(this, pkg) > 0) pkg = null;
+        if ("focus".equals(kind) && (Helm.cached() == null || Helm.cached().focus() == null)) pkg = null;
+        if ("downtime".equals(kind) && !Config.inDowntime(this)) pkg = null;
+        if (pkg == null) {
+            startActivity(new Intent(this, MainActivity.class).putExtra("tab", "learn").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            finish();
+            return;
+        }
+        render(Helm.cached());
+        if (fresh) { fresh = false; Arrival.play(this, root, block); }
+        bg.execute(() -> {
             Helm.Status h = Helm.fetch(this);
-            List<Notes.Note> notes = Notes.list(this);
-            runOnUiThread(() -> render(h, notes, false));
+            List<Bank> d = new ArrayList<>();
+            for (String id : Bank.ids(this)) if (Config.refreshDue(this, id) && !id.equals(pkg)) d.add(Bank.of(this, id));
+            LearnContent.loadNotes(this);
+            runOnUiThread(() -> { due = d; refreshBelow(h); });
         });
     }
 
-    /**
-     * full builds the whole page; the later pass (once helm and notes load) only rebuilds the helm
-     * and reading boxes, so a tap on an earn button isn't lost to the page being rebuilt under it.
-     */
-    private void render(Helm.Status helm, List<Notes.Note> notes, boolean full) {
-        if (full) {
-            pageCol.removeAllViews();
-            top = ui.column(); helmBox = ui.column(); mid = ui.column(); readBox = ui.column();
-            for (LinearLayout box : new LinearLayout[]{top, helmBox, mid, readBox}) pageCol.addView(box, new LinearLayout.LayoutParams(-1, -2));
-            rain.setVisibility(pkg != null ? android.view.View.VISIBLE : android.view.View.GONE);
-        }
-        // the block card names helm's block, so it's redrawn once helm has loaded
-        if (full || pkg != null) {
-            top.removeAllViews();
-            col = top;
-            if (pkg != null) blocked(helm);
-            else header();
-        }
-        helmBox.removeAllViews();
-        col = helmBox;
-        if (helm != null && helm.now() != null) {
-            ui.section(col, "helm");
-            TextView now = ui.text(helm.now().replace(" · ", "\n"), 13, Ui.FG_BRIGHT, false);
-            now.setLineSpacing(0, 1.2f);
-            col.addView(now);
-        }
-
-        if (full) flashcards();
-        readBox.removeAllViews();
-        col = readBox;
-        reading(notes);
-        if (full && animate) {
-            animate = false;
-            Ui.stagger(pageCol, ui.dp(10), 20);
-        }
+    @Override
+    protected void onDestroy() {
+        bg.shutdownNow();
+        super.onDestroy();
     }
 
-    private void flashcards() {
-        col = mid;
-        ui.section(col, "flashcards");
-        TextView play = ui.button("practice cards  ›", Ui.BLUE_BRIGHT);
-        play.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class).putExtra("topic", Config.practiceTopic(this))));
-        ui.addButton(col, play);
-        // topic filter: tap to pick, tap again for all
-        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        LinearLayout chips = ui.row();
-        String sel = Config.practiceTopic(this);
-        for (String t : Cards.topics(this)) {
-            boolean on = t.equals(sel);
-            TextView chip = ui.text(t, 11, on ? Ui.PURPLE_BRIGHT : Ui.FG_MID, false);
-            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-            bg.setStroke(ui.dp(1), on ? Ui.PURPLE_BRIGHT : Ui.GREY0);
-            bg.setCornerRadius(ui.dp(12));
-            chip.setBackground(bg);
-            chip.setPadding(ui.dp(10), ui.dp(5), ui.dp(10), ui.dp(5));
-            chip.setOnClickListener(v -> { Config.setPracticeTopic(this, on ? null : t); onResume(); });
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
-            cp.rightMargin = ui.dp(6);
-            chips.addView(chip, cp);
-        }
-        hs.addView(chips);
-        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
-        hp.topMargin = ui.dp(10);
-        col.addView(hs, hp);
-        int[] p = Config.practiceToday(this);
-        int[] srs = Cards.progress(this);
-        TextView deck = ui.text(srs[0] + " of " + Cards.size(this) + " seen · " + srs[1] + " mastered" + (p[0] == 0 ? "" : " · " + p[0] + " today, "
-                + Math.round(100f * p[1] / p[0]) + "% right"), 11, Ui.FG_DIM, false);
-        deck.setPadding(0, ui.dp(8), 0, 0);
-        col.addView(deck);
+    private LinearLayout below;
+
+    private void render(Helm.Status helm) {
+        col.removeAllViews();
+        rain.setVisibility(View.VISIBLE);
+        blocked(helm);
+        below = ui.column();
+        col.addView(below, new LinearLayout.LayoutParams(-1, -2));
+        content.build(below, canRead() ? pkg : null, due, () -> refreshBelow(Helm.cached()));
     }
 
-    private void reading(List<Notes.Note> notes) {
-        // no notes set up (or none found): no reading section at all
-        if (!Notes.any(this)) return;
-        TextView right = ui.section(col, "read");
-        boolean earning = canRead();
-        if (earning) {
-            right.setText(Ui.mins(Config.readThisWindow(this, pkg)) + " / " + Ui.mins(Config.READ_TO_EARN_MS) + " to earn");
-            right.setTextColor(Ui.BLUE_BRIGHT);
-        }
-        String readFor = earning ? pkg : null;
-        if (notes == null) {
-            col.addView(ui.text("loading…", 12, Ui.FG_DIM, false));
-        } else {
-            for (Notes.Note n : notes) {
-                LinearLayout r = ui.row();
-                r.setPadding(0, ui.dp(11), 0, ui.dp(11));
-                r.addView(ui.text(n.title(), 14, Ui.FG, false), new LinearLayout.LayoutParams(0, -2, 1));
-                TextView arrow = ui.text("›", 14, Ui.FG_DIM, false);
-                arrow.setGravity(Gravity.END);
-                r.addView(arrow);
-                r.setOnClickListener(v -> startActivity(new Intent(this, ReaderActivity.class).putExtra("path", n.path()).putExtra("pkg", readFor)));
-                col.addView(r);
-            }
-        }
-    }
-
-    private void header() {
-        LinearLayout head = ui.row();
-        head.addView(ui.prompt("learn", 22), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView dash = ui.text("screen time ›", 12, Ui.FG_DIM, false);
-        dash.setOnClickListener(v -> startActivity(new Intent(this, MainActivity.class)));
-        head.addView(dash);
-        col.addView(head);
-        TextView s = ui.text("a few cards beats a few reels", 11, Ui.FG_DIM, false);
-        s.setPadding(0, ui.dp(6), 0, 0);
-        s.setLineSpacing(0, 1.2f);
-        col.addView(s);
+    /** Rebuild only the learn content under the ways (a tap up top isn't lost to a rebuild). */
+    private void refreshBelow(Helm.Status helm) {
+        if (below == null) return;
+        below.removeAllViews();
+        content.build(below, canRead() ? pkg : null, due, () -> refreshBelow(Helm.cached()));
     }
 
     /** Reading earns this window's refresh for a non-steep budget that still has one to earn. */
@@ -190,83 +132,247 @@ public class LearnActivity extends Activity {
         return pkg != null && "empty".equals(kind) && !Config.steep(this, pkg) && Config.refreshDue(this, pkg) && Notes.any(this);
     }
 
-    /** Why it's blocked, then every way out that applies right now. */
-    private void blocked(Helm.Status helm) {
-        boolean cat = pkg.startsWith("cat:");
-        String label = cat ? pkg.substring(4) + " apps" : Config.label(this, pkg);
-        String glyph = "downtime".equals(kind) ? Ui.MOON : Ui.LOCK;
-        LinearLayout head = ui.row();
-        TextView g = ui.text(glyph, 22, "downtime".equals(kind) ? Ui.PURPLE_BRIGHT : Ui.RED, false);
-        g.setPadding(0, 0, ui.dp(12), 0);
-        head.addView(g);
-        head.addView(ui.split(label, 26));
-        col.addView(head);
-        TextView why = ui.text(reason == null ? "" : reason, 13, Ui.RED_BRIGHT, false);
-        why.setPadding(0, ui.dp(10), 0, 0);
-        why.setLineSpacing(0, 1.2f);
-        col.addView(why);
-        if (cat || "downtime".equals(kind)) return; // nothing earns past a daily cap or downtime
+    private boolean downtime() {
+        return "downtime".equals(kind);
+    }
 
-        ui.section(col, "ways back in");
-        boolean helmOn = Config.helmBases(this).length > 0;
+    // ── the block
+
+    private void blocked(Helm.Status helm) {
+        int accent = downtime() ? Ui.PURPLE_BRIGHT : Ui.RED;
+        DotGlass glass = new DotGlass(this, 6, accent);
+        glass.set(0, DotGlass.CAP);
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-2, -2);
+        gp.topMargin = ui.dp(24);
+        col.addView(glass, gp);
+
+        String name = app != null ? Usage.label(this, app) : Config.label(this, pkg);
+        String at = new SimpleDateFormat("HH:mm", Locale.UK).format(new Date());
+        TextView meta = ui.text("$ blocked --at " + at + " --app " + name.replace(' ', '-'), 11, Ui.FG_DIM, false);
+        meta.setPadding(0, ui.dp(20), 0, 0);
+        col.addView(meta);
+
+        String big = name.toUpperCase(Locale.UK);
+        int w = getResources().getDisplayMetrics().widthPixels - ui.dp(44);
+        float pitch = Math.max(2.5f, Math.min(6, w / (ui.dp(1) * Math.max(1f, big.length() * 6f))));
+        FrameLayout title = new FrameLayout(this);
+        DotView ghost = new DotView(this, big, pitch, downtime() ? Ui.PURPLE_BRIGHT : Ui.RED);
+        ghost.setAlpha(0.85f);
+        ghost.setTranslationX(ui.dp(3));
+        ghost.setTranslationY(ui.dp(2));
+        title.addView(ghost);
+        title.addView(new DotView(this, big, pitch, Ui.FG_BRIGHT));
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
+        tp.topMargin = ui.dp(12);
+        col.addView(title, tp);
+
+        TextView why = ui.text("", 13, downtime() ? Ui.PURPLE_BRIGHT : Ui.RED_BRIGHT, false);
+        why.setLineSpacing(0, 1.3f);
+        why.setPadding(0, ui.dp(14), 0, 0);
+        why.setMinHeight(ui.dp(40));
+        why.setText(reasonText());
+        col.addView(why);
+
+        List<View> rest = new ArrayList<>();
+        LinearLayout ways = ui.column();
+        ways.setPadding(0, ui.dp(14), 0, 0);
+        col.addView(ways);
+        ways(ways, helm, rest);
+        View wait = waitLine();
+        if (wait != null) { col.addView(wait); rest.add(wait); }
+        TextView home = ui.text("[ go home ]", 12, Ui.FG_DIM, false);
+        home.setTextColor(Ui.pressText(Ui.FG_DIM));
+        home.setGravity(Gravity.CENTER);
+        home.setPadding(0, ui.dp(22), 0, ui.dp(10));
+        home.setOnClickListener(v -> goHome());
+        col.addView(home, new LinearLayout.LayoutParams(-1, -2));
+        rest.add(home);
+        block = new Block(glass, meta, title, ghost, why, rest);
+    }
+
+    /** "bank empty · 20m of 20m used today": the headline and the detail, the detail in grey. */
+    CharSequence reasonText() {
+        String head = switch (kind == null ? "" : kind) {
+            case "focus" -> "helm focus block";
+            case "downtime" -> "downtime";
+            case "category" -> "daily cap reached";
+            default -> Config.SHORT.equals(pkg) ? "short form is out" : "bank empty";
+        };
+        String detail = reason == null ? "" : reason;
+        if (downtime()) detail = "every limited app rests until " + Ui.hhmm(Config.downtimeEnd(this));
+        SpannableStringBuilder b = new SpannableStringBuilder(head);
+        if (!detail.isEmpty()) {
+            int at = b.length();
+            b.append(" · ").append(detail);
+            b.setSpan(new ForegroundColorSpan(Ui.FG_MID), at, b.length(), 0);
+        }
+        return b;
+    }
+
+    private void ways(LinearLayout ways, Helm.Status helm, List<View> rest) {
+        if (pkg.startsWith("cat:")) {
+            rest.add(info(ways, "nothing earns past a daily cap", "it resets at midnight"));
+            return;
+        }
+        if (downtime()) {
+            rest.add(tile(ways, Ui.PURPLE_BRIGHT, "learn instead", "›", Cards.dueCount(this) + " cards due · nothing earns past downtime", 0, 0,
+                    () -> scroll.smoothScrollTo(0, below == null ? 0 : below.getTop())));
+            return;
+        }
         if ("focus".equals(kind)) {
-            way(null, "tick the block in helm", "lifts the block, and refreshes every app this window", null);
+            String block = helm != null && helm.nowLabel() != null ? helm.nowLabel().split(" ")[0] : "the block";
+            rest.add(info(ways, "tick " + block + " in helm", "lifts the block and refreshes every app this window"));
             if (helm != null && helm.focus() != null) {
                 String focus = helm.focus();
-                way(Ui.FG_MID, "open anyway", "until this helm block ends · time still comes out of the bank", () -> {
+                rest.add(tile(ways, Ui.FG, "open anyway", helm.nowTo() > 0 ? "until " + Ui.hhmm(helm.nowTo()) : "", "time still comes out of the bank", 0, 0, () -> {
                     Config.passFocus(this, pkg, focus);
-                    Intent launch = app == null ? null : getPackageManager().getLaunchIntentForPackage(app);
-                    if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                    finish();
-                });
+                    Unlock.launch(this, app);
+                }));
             }
             return;
         }
         int cost = Config.missCost(this, pkg);
         String misses = cost > 0 ? " · each miss adds " + cost : "";
         if (Config.refreshDue(this, pkg)) {
-            way(Ui.BLUE_BRIGHT, "refresh · +" + Config.allowance(this, pkg) + "m",
-                    Config.cards(this, pkg) + " cards right" + misses + saved("refresh"), () -> quiz("refresh", null));
+            int need = Config.cards(this, pkg), done = saved("refresh");
+            rest.add(tile(ways, Ui.BLUE_BRIGHT, "refresh", "+" + Config.allowance(this, pkg) + "m",
+                    need + " cards right" + misses + (done > 0 ? " · " + done + " done" : ""), need, done, () -> quiz("refresh", null)));
             if (canRead()) {
                 String last = Config.readPath(this, pkg);
                 if (Config.readEnough(this, pkg) && last != null) {
-                    way(Ui.BLUE_BRIGHT, "refresh · +" + Config.allowance(this, pkg) + "m",
-                            Config.PAGE_QUESTIONS + " questions on " + Notes.title(last), () -> quiz("refresh", last));
+                    rest.add(tile(ways, Ui.BLUE_BRIGHT, "check", "+" + Config.allowance(this, pkg) + "m",
+                            Config.PAGE_QUESTIONS + " questions on " + Notes.title(last), 0, 0, () -> quiz("refresh", last)));
                 } else {
-                    way(null, "or read any note below for " + Ui.mins(Config.READ_TO_EARN_MS),
-                            Ui.mins(Config.readThisWindow(this, pkg)) + " so far, then " + Config.PAGE_QUESTIONS + " questions on it", null);
+                    View t = tile(ways, Ui.BLUE_BRIGHT, "read " + Ui.mins(Config.READ_TO_EARN_MS), "+" + Config.allowance(this, pkg) + "m",
+                            "any note below, then " + Config.PAGE_QUESTIONS + " questions on it · " + Ui.mins(Config.readThisWindow(this, pkg)) + " so far",
+                            0, 0, () -> scroll.smoothScrollTo(0, below == null ? 0 : below.getTop()));
+                    t.setBackground(ui.invert(Ui.BLUE_BRIGHT, Ui.BLUE_BRIGHT, true));
+                    rest.add(t);
                 }
             }
         } else {
-            way(null, "refresh · used", "the next one opens at " + Config.nextWindowLabel(), null);
+            rest.add(info(ways, "refresh · used", "the next one opens at " + Config.nextWindowLabel()));
         }
         int boosts = Config.boostsLeft(this, pkg);
         if (boosts > 0) {
-            way(Ui.PURPLE_BRIGHT, "boost · +" + Config.boostMinutes(this) + "m",
-                    Config.boostCards(this) + " cards right" + misses + " · " + boosts + " of " + Config.boostsPerDay(this) + " left today" + saved("boost"),
-                    () -> quiz("boost", null));
+            int done = saved("boost");
+            rest.add(tile(ways, Ui.PURPLE_BRIGHT, "boost", "+" + Config.boostMinutes(this) + "m",
+                    Config.boostCards(this) + " cards right" + misses + " · " + boosts + " left today" + (done > 0 ? " · " + done + " done" : ""),
+                    0, 0, () -> quiz("boost", null)));
         } else {
-            way(null, "boosts · used", "back tomorrow", null);
+            rest.add(info(ways, "boosts · used", "back tomorrow"));
         }
-        if (helmOn) {
-            String block = helm != null && helm.nowLabel() != null ? "on now: " + helm.nowLabel() : "refreshes every app this window";
-            way(null, "tick a helm block", block, null);
+        if (Config.helmBases(this).length > 0) {
+            String on = helm != null && helm.nowLabel() != null ? " · on now: " + helm.nowLabel().split(" ")[0] : "";
+            rest.add(info(ways, "tick a helm block", "refreshes every app this window" + on));
         }
         if (app != null && Config.linksOnly(this, app)) {
-            way(null, "links from chats", "open " + Usage.label(this, app) + " for 10m each, free", null);
+            rest.add(info(ways, "links from chats", "open " + Usage.label(this, app) + " for 10m each, free"));
         }
     }
 
-    /** " · n saved" when a quiz of this mode has progress waiting, so it's clear leaving didn't lose it. */
-    private String saved(String mode) {
+    /** Right answers already saved for an earning quiz of this mode (0 if none or lapsed). */
+    private int saved(String mode) {
         String[] v = getSharedPreferences("quiz_progress", MODE_PRIVATE).getString(pkg + "|" + mode, "").split(",");
-        if (v.length != 4) return "";
+        if (v.length != 4) return 0;
         try {
-            if (System.currentTimeMillis() >= Long.parseLong(v[3]) || Integer.parseInt(v[0]) == 0) return "";
-            return " · " + v[0] + " done";
+            return System.currentTimeMillis() >= Long.parseLong(v[3]) ? 0 : Integer.parseInt(v[0]);
         } catch (NumberFormatException e) {
-            return "";
+            return 0;
         }
+    }
+
+    /** A way back in: "> name ....... gain", a detail line, optional progress dots; inverts on press. */
+    private View tile(LinearLayout into, int color, String name, String gain, String detail, int dots, int lit, Runnable go) {
+        LinearLayout t = ui.column();
+        t.setPadding(ui.dp(14), ui.dp(13), ui.dp(14), ui.dp(13));
+        LinearLayout top = ui.row();
+        top.setGravity(Gravity.BOTTOM);
+        top.addView(ui.text("> " + name, 14, color, false), new LinearLayout.LayoutParams(0, -2, 1));
+        if (gain != null && !gain.isEmpty()) top.addView(ui.text(gain, gain.startsWith("+") ? 18 : 12, gain.startsWith("+") ? color : Ui.FG_DIM, gain.startsWith("+")));
+        t.addView(top);
+        TextView d = ui.text(detail, 11, Ui.FG_MID, false);
+        d.setLineSpacing(0, 1.3f);
+        d.setPadding(0, ui.dp(6), 0, 0);
+        t.addView(d);
+        DotCells cells = null;
+        if (dots > 0) {
+            cells = DotCells.bar(this, dots, lit, color).stretch(false).size(7, 5);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
+            cp.topMargin = ui.dp(11);
+            t.addView(cells, cp);
+        }
+        t.setBackground(ui.invert(color == Ui.FG ? Ui.GREY0 : color, color, false));
+        t.setClickable(true);
+        Ui.invertText(t);
+        if (cells != null) cells.setDuplicateParentStateEnabled(false);
+        t.setOnClickListener(v -> go.run());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = ui.dp(8);
+        into.addView(t, lp);
+        return t;
+    }
+
+    /** Something else that works, not a button: a dashed box with "# name" and a detail. */
+    private View info(LinearLayout into, String name, String detail) {
+        LinearLayout t = ui.column();
+        t.setPadding(ui.dp(14), ui.dp(13), ui.dp(14), ui.dp(13));
+        SpannableStringBuilder b = new SpannableStringBuilder("# ");
+        b.setSpan(new ForegroundColorSpan(Ui.COMMENT), 0, 2, 0);
+        b.append(name);
+        TextView n = ui.text("", 14, Ui.FG_MID, false);
+        n.setText(b);
+        t.addView(n);
+        TextView d = ui.text(detail, 11, Ui.FG_MID, false);
+        d.setLineSpacing(0, 1.3f);
+        d.setPadding(0, ui.dp(6), 0, 0);
+        t.addView(d);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setStroke(ui.dp(1), Ui.GREY0, ui.dp(4), ui.dp(3));
+        t.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = ui.dp(8);
+        into.addView(t, lp);
+        return t;
+    }
+
+    /** "or wait for the 18:00 refresh" with a dot countdown, for an empty bank. */
+    private View waitLine() {
+        if (!"empty".equals(kind)) return null;
+        LinearLayout r = ui.row();
+        r.setPadding(0, ui.dp(14), 0, 0);
+        r.addView(ui.text("or wait for the " + Config.nextWindowLabel() + " refresh", 11, Ui.FG_DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
+        DotView cd = new DotView(this, "", 2.4f, Ui.FG);
+        r.addView(cd);
+        Runnable tick = new Runnable() {
+            @Override
+            public void run() {
+                long now = System.currentTimeMillis();
+                long left = Math.max(0, Config.windowStart(now) + Config.WINDOW_HOURS * 3600_000L - now) / 1000;
+                cd.setText(String.format(Locale.UK, "%d:%02d:%02d", left / 3600, left / 60 % 60, left % 60));
+                if (cd.isAttachedToWindow()) cd.postDelayed(this, 1000);
+            }
+        };
+        tick.run();
+        cd.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { v.removeCallbacks(tick); v.post(tick); }
+            @Override public void onViewDetachedFromWindow(View v) { v.removeCallbacks(tick); }
+        });
+        LinearLayout wrap = ui.column();
+        LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, ui.dp(1));
+        dp.topMargin = ui.dp(18);
+        View rule = new View(this);
+        rule.setBackground(dashed());
+        wrap.addView(rule, dp);
+        wrap.addView(r);
+        return wrap;
+    }
+
+    private android.graphics.drawable.Drawable dashed() {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.LINE);
+        g.setStroke(ui.dp(1), Ui.GREY0, ui.dp(3), ui.dp(3));
+        return g;
     }
 
     private void quiz(String mode, String page) {
@@ -275,38 +381,14 @@ public class LearnActivity extends Activity {
         startActivity(i);
     }
 
-    /** One way back in: a button when go != null, otherwise a line saying what else works. */
-    private void way(Integer accent, String title, String detail, Runnable go) {
-        if (go != null) {
-            TextView b = ui.button(title + "  ›", accent);
-            b.setOnClickListener(v -> go.run());
-            ui.addButton(col, b);
-            TextView d = ui.text(detail, 11, Ui.FG_DIM, false);
-            d.setPadding(ui.dp(2), ui.dp(4), 0, 0);
-            col.addView(d);
-            return;
-        }
-        LinearLayout r = ui.column();
-        r.setPadding(0, ui.dp(12), 0, 0);
-        r.addView(ui.text(title, 13, Ui.FG, false));
-        TextView d = ui.text(detail, 11, Ui.FG_DIM, false);
-        d.setPadding(0, ui.dp(2), 0, 0);
-        r.addView(d);
-        col.addView(r);
-    }
-
-    private void hint(String s) {
-        TextView t = ui.text(s, 11, Ui.FG_DIM, false);
-        t.setPadding(0, ui.dp(8), 0, 0);
-        t.setLineSpacing(0, 1.2f);
-        col.addView(t);
+    private void goHome() {
+        startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        finish();
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (pkg == null) { super.onBackPressed(); return; }
-        startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        finish();
+        goHome();
     }
 }

@@ -31,7 +31,8 @@ public class QuizActivity extends Activity {
     private String pkg;
     private int right, asked, streak;
     private TextView scoreView;
-    private LinearLayout segView;
+    private DotCells dots;
+    private LinearLayout card;
     private boolean answered, justScored;
     /** "refresh" or "boost" (null: practice); app: what to open after winning. */
     private String mode, app;
@@ -67,7 +68,7 @@ public class QuizActivity extends Activity {
         col = ui.column();
         // "next" lives in a bar pinned under the scroll, always in the same spot under your thumb
         ScrollView scroll = ui.page(col);
-        nextBar = ui.button("next  ›", Ui.FG_MID);
+        nextBar = ui.button("next ›", Ui.FG_MID);
         nextBar.setVisibility(View.GONE);
         LinearLayout root = ui.column();
         root.setBackgroundColor(Ui.BG);
@@ -108,26 +109,44 @@ public class QuizActivity extends Activity {
 
         boolean practice = pkg == null;
         LinearLayout head = ui.row();
+        TextView close = ui.text("[x]", 12, Ui.FG_MID, false);
+        close.setTextColor(Ui.pressText(Ui.FG_MID));
+        close.setBackground(ui.invert(0, Ui.FG, false));
+        close.setPadding(ui.dp(4), ui.dp(2), ui.dp(4), ui.dp(2));
+        close.setOnClickListener(v -> finish());
+        head.addView(close);
         int cost = practice ? 0 : Config.missCost(this, pkg);
         String title = page != null ? "check · " + Notes.title(page)
-                : practice ? "practice · " + Config.practiceToday(this)[0] + " cards today"
-                : ("boost".equals(mode) ? "boost · +" + Config.boostMinutes(this) + "m of " : "refresh · +" + Config.allowance(this, pkg) + "m of ")
-                        + Config.label(this, pkg) + (cost > 0 ? " · misses add " + cost : "");
-        head.addView(ui.text(title, 12, Ui.FG_DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView score = ui.text(practice ? (streak > 0 ? streak + " in a row" : "") : right + " / " + target(),
-                14, Ui.PURPLE_BRIGHT, true);
+                : practice ? "practice · " + Config.practiceToday(this)[0] + " today"
+                : ("boost".equals(mode) ? "boost · " : "refresh · ") + Config.label(this, pkg);
+        TextView t = ui.text(title, 12, Ui.FG_DIM, false);
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.setPadding(ui.dp(10), 0, ui.dp(10), 0);
+        head.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView score = ui.text(practice ? (streak > 0 ? streak + " in a row" : "") : right + "/" + target(),
+                14, Ui.BLUE_BRIGHT, true);
         head.addView(score);
         col.addView(head);
         scoreView = score;
-        segView = practice ? null : segments();
-        if (segView != null) col.addView(segView);
+        dots = practice ? null : DotCells.bar(this, target(), right, Ui.BLUE_BRIGHT).glow(true);
+        if (dots != null) {
+            LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, -2);
+            dp.topMargin = ui.dp(14);
+            col.addView(dots, dp);
+        }
 
         LinearLayout body = ui.column();
-        TextView topic = ui.text(card.topic(), 11, Ui.RED_BRIGHT, false);
-        topic.setPadding(0, ui.dp(32), 0, ui.dp(10));
+        this.card = body;
+        android.text.SpannableStringBuilder tb = new android.text.SpannableStringBuilder("[" + card.topic() + "]");
+        tb.setSpan(new android.text.style.ForegroundColorSpan(Ui.COMMENT), 0, 1, 0);
+        tb.setSpan(new android.text.style.ForegroundColorSpan(Ui.COMMENT), tb.length() - 1, tb.length(), 0);
+        TextView topic = ui.text("", 11, Ui.RED_BRIGHT, false);
+        topic.setText(tb);
+        topic.setPadding(0, ui.dp(28), 0, ui.dp(10));
         body.addView(topic);
         if (Cards.isPhoto(card)) { photo(card, body); col.addView(body); Ui.stagger(body, ui.dp(10), 45); return; }
-        TextView q = ui.text("", 19, Ui.FG_BRIGHT, false);
+        TextView q = ui.text("", 18, Ui.FG_BRIGHT, false);
         q.setText(Markup.inline(card.question()));
         q.setLineSpacing(0, 1.3f);
         q.setPadding(0, 0, 0, ui.dp(20));
@@ -135,20 +154,24 @@ public class QuizActivity extends Activity {
 
         List<TextView> buttons = new ArrayList<>();
         for (String opt : card.options()) {
-            TextView o = option(opt);
+            TextView o = option(opt, buttons.size());
             o.setOnClickListener(v -> answer(card, (TextView) v, buttons, body));
             buttons.add(o);
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-            p.topMargin = ui.dp(10);
+            p.topMargin = ui.dp(7);
             body.addView(o, p);
         }
         // honest "don't know": shows the answer, costs nothing but the card coming back soon
-        TextView idk = ui.text("idk · show me", 12, Ui.FG_DIM, false);
+        LinearLayout foot = ui.row();
+        foot.setPadding(0, ui.dp(16), 0, ui.dp(4));
+        TextView idk = ui.text("idk · show me", 11, Ui.FG_DIM, false);
+        idk.setTextColor(Ui.pressText(Ui.FG_DIM));
+        idk.setPadding(0, ui.dp(4), ui.dp(12), ui.dp(4));
         idkView = idk;
-        idk.setGravity(android.view.Gravity.CENTER);
-        idk.setPadding(0, ui.dp(16), 0, ui.dp(4));
         idk.setOnClickListener(v -> { answer(card, null, buttons, body); v.setVisibility(View.GONE); });
-        body.addView(idk, new LinearLayout.LayoutParams(-1, -2));
+        foot.addView(idk, new LinearLayout.LayoutParams(0, -2, 1));
+        foot.addView(ui.text(cost > 0 ? "each miss adds " + cost : "idk is free", 11, Ui.FG_DIM, false));
+        body.addView(foot, new LinearLayout.LayoutParams(-1, -2));
         col.addView(body);
 
         Ui.stagger(body, ui.dp(10), 45);
@@ -220,42 +243,40 @@ public class QuizActivity extends Activity {
         ui.addButton(col, go);
     }
 
-    /** One bar per card needed; the one just earned fills in. */
-    private LinearLayout segments() {
-        LinearLayout dots = ui.row();
-        dots.setPadding(0, ui.dp(12), 0, 0);
-        for (int i = 0; i < target(); i++) {
-            FrameLayout track = new FrameLayout(this);
-            track.setBackgroundColor(Ui.SELECTION);
-            View fill = new View(this);
-            fill.setBackgroundColor(Ui.PURPLE_BRIGHT);
-            fill.setPivotX(0);
-            boolean earned = i < right, fresh = justScored && i == right - 1;
-            fill.setScaleX(earned && !fresh ? 1 : 0);
-            if (fresh) fill.animate().scaleX(1).setDuration(450).setInterpolator(new DecelerateInterpolator(2)).start();
-            track.addView(fill, new FrameLayout.LayoutParams(-1, -1));
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ui.dp(4), 1);
-            if (i > 0) p.leftMargin = ui.dp(4);
-            dots.addView(track, p);
-        }
-        return dots;
-    }
-
-    private TextView option(String s) {
+    private TextView option(String s, int i) {
         TextView o = ui.text("", 14, Ui.FG, false);
-        o.setText(Markup.inline(s));
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder("abcdefgh".charAt(Math.min(i, 7)) + "   ");
+        b.setSpan(new android.text.style.ForegroundColorSpan(Ui.COMMENT), 0, 1, 0);
+        b.append(Markup.inline(s));
+        o.setText(b);
         o.setTag(s);
-        box(o, 1, Ui.GREY0);
+        o.setBackground(ui.invert(Ui.GREY0, Ui.FG, false));
+        o.setTextColor(Ui.pressText(Ui.FG));
         o.setLineSpacing(0, 1.25f);
-        o.setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16));
+        o.setPadding(ui.dp(14), ui.dp(13), ui.dp(14), ui.dp(13));
         return o;
     }
 
-    private void box(TextView o, int strokeDp, int stroke) {
-        GradientDrawable box = new GradientDrawable();
-        box.setStroke(ui.dp(strokeDp), stroke);
-        box.setColor(Ui.SURFACE);
-        o.setBackground(box);
+    /** Settled look for an option: right fills blue (black text), a wrong pick is struck through in red. */
+    private void mark(TextView o, boolean rightOne, boolean picked) {
+        o.setClickable(false);
+        if (rightOne) {
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(Ui.BLUE_BRIGHT);
+            o.setBackground(g);
+            android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(o.getText());
+            for (Object span : b.getSpans(0, b.length(), android.text.style.ForegroundColorSpan.class)) b.removeSpan(span);
+            o.setText(b);
+            o.setTextColor(Ui.BG);
+        } else if (picked) {
+            GradientDrawable g = new GradientDrawable();
+            g.setStroke(ui.dp(1), Ui.RED_BRIGHT);
+            o.setBackground(g);
+            o.setTextColor(Ui.RED_BRIGHT);
+            o.setPaintFlags(o.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
+        } else {
+            o.animate().alpha(.3f).setDuration(300).start();
+        }
     }
 
     /** chosen == null means "idk": the answer shows, nothing is lost but the card's spacing. */
@@ -267,9 +288,7 @@ public class QuizActivity extends Activity {
         boolean ok = !idk && picked.equals(card.answer());
         for (TextView b : buttons) {
             String t = (String) b.getTag();
-            if (t.equals(card.answer())) { box(b, 2, Ui.BLUE_BRIGHT); b.setTextColor(Ui.FG_BRIGHT); }
-            else if (t.equals(picked)) { box(b, 2, Ui.RED_BRIGHT); b.setTextColor(Ui.RED_BRIGHT); }
-            else b.animate().alpha(.35f).setDuration(200).start();
+            mark(b, t.equals(card.answer()), t.equals(picked));
         }
         settle(card, ok, idk, chosen, body);
     }
@@ -282,8 +301,8 @@ public class QuizActivity extends Activity {
         if (ok) {
             right++;
         } else if (!idk && chosen != null) {
-            Ui.shake(chosen, ui.dp(8));
             misses++; // a guess that missed; idk never costs a steep quiz extra cards
+            if (this.card != null) Tear.play(this.card, ui.dp(1));
         }
         justScored = ok;
         Cards.record(this, card, ok);
@@ -292,10 +311,16 @@ public class QuizActivity extends Activity {
             Config.countPractice(this, ok);
         }
         // the score and bar move as soon as the answer lands, not on the next card
-        if (scoreView != null) scoreView.setText(segView == null ? (streak > 0 ? streak + " in a row" : "") : right + " / " + target());
-        if (segView != null) {
-            int at = col.indexOfChild(segView);
-            if (at >= 0) { col.removeViewAt(at); segView = segments(); col.addView(segView, at); }
+        if (scoreView != null) scoreView.setText(dots == null ? (streak > 0 ? streak + " in a row" : "") : right + "/" + target());
+        if (dots != null) {
+            int had = dots.count();
+            dots.setCount(target());
+            for (int i = had; i < target(); i++) { // the extra cards a miss costs flash red, then join the bar
+                int k = i;
+                dots.override(k, Ui.RED_BRIGHT);
+                dots.postDelayed(() -> dots.override(k, 0), 700);
+            }
+            dots.setLit(right);
         }
         if (ok && scoreView != null) {
             scoreView.setScaleX(1.4f);
@@ -313,7 +338,7 @@ public class QuizActivity extends Activity {
                 Config.refresh(this, pkg, right + "/" + asked + " cards");
             }
             explain(card, ok, body, null);
-            handler.postDelayed(this::won, 2200);
+            handler.postDelayed(this::won, 1400);
             return;
         }
         save();
@@ -373,7 +398,7 @@ public class QuizActivity extends Activity {
     private void explain(Cards.Card card, boolean ok, LinearLayout body, View.OnClickListener onNext) {
         LinearLayout box = ui.row();
         box.setGravity(Gravity.TOP);
-        box.setBackgroundColor(Ui.SURFACE);
+        box.setBackgroundColor(ok ? 0xff05080a : 0xff0a0505);
         View edge = new View(this);
         edge.setBackgroundColor(ok ? Ui.BLUE_BRIGHT : Ui.RED_BRIGHT);
         box.addView(edge, new LinearLayout.LayoutParams(ui.dp(2), -1));
@@ -410,27 +435,19 @@ public class QuizActivity extends Activity {
         handler.post(() -> ((ScrollView) col.getParent()).smoothScrollTo(0, body.getBottom()));
     }
 
-    /** Full-screen "+30m", then the app opens. */
+    /** The unlock: the glass flips blue, the gain scrambles in, the bank fills, then the app opens. */
     private void won() {
-        col.removeAllViews();
-        col.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView icon = ui.text(Ui.HOURGLASS_START, 48, Ui.PURPLE_BRIGHT, false);
-        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-2, -2);
-        ip.topMargin = ui.dp(160);
-        col.addView(icon, ip);
-        int gained = "boost".equals(mode) ? Config.boostMinutes(this) : Config.allowance(this, pkg);
-        TextView plus = ui.text("+" + gained + "m", 56, Ui.FG_BRIGHT, true);
-        plus.setPadding(0, ui.dp(24), 0, ui.dp(8));
-        col.addView(plus);
-        col.addView(ui.text(Config.label(this, pkg) + " · " + ("boost".equals(mode) ? "boost" : Config.windowLabel() + " refresh") + " · " + right + "/" + asked + " right", 12, Ui.FG_MID, false));
-        Ui.flip(icon, 0);
-        handler.postDelayed(() -> {
-            String open = app != null ? app : Config.SHORT.equals(pkg) ? null : pkg;
-            if (open == null) { finish(); return; }
-            Intent launch = getPackageManager().getLaunchIntentForPackage(open);
-            if (launch != null) startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            finish();
-        }, 1300);
+        boolean boost = "boost".equals(mode);
+        int gained = boost ? Config.boostMinutes(this) : Config.allowance(this, pkg);
+        String caption = (boost ? "boost" : Config.windowLabel() + " refresh") + (page != null ? " · reading" : "") + " · " + right + "/" + asked + " right";
+        String open = app != null ? app : Config.SHORT.equals(pkg) ? null : pkg;
+        FrameLayout root = getWindow().getDecorView().findViewById(android.R.id.content);
+        Unlock u = Unlock.play(this, ui, root, Config.label(this, pkg), gained, caption, open);
+        String id = pkg;
+        java.util.concurrent.Executors.newSingleThreadExecutor().execute(() -> {
+            int now = (int) Math.round(Math.max(0, Budget.left(this, id)) / 60_000.0);
+            runOnUiThread(() -> u.setFrom(now - gained));
+        });
     }
 
     @Override

@@ -22,6 +22,9 @@ public class DotCells extends View {
     /** Bar mode: lit count, lit and unlit colours, glow on the lit dots. */
     private int lit, on = Ui.RED, off = Ui.SELECTION;
     private boolean bar, glow;
+    /** A cell with a ring round it (today, on a heatmap), -1 for none. */
+    private int ring = -1, ringColor;
+    private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** A cell that blinks (the window strip's "now"), -1 for none. */
     private int blink = -1;
     private boolean blinkOn = true;
@@ -149,6 +152,12 @@ public class DotCells extends View {
         sweep.start();
     }
 
+    void ring(int index, int color) {
+        ring = index;
+        ringColor = color;
+        invalidate();
+    }
+
     /** The cell at index (row-major) blinks on and off, drawn in color when on. */
     void blink(int index, int color) {
         blink = index;
@@ -201,7 +210,14 @@ public class DotCells extends View {
                 paint.setColor(color);
                 if (glow && litDot) paint.setShadowLayer(3 * density, 0, 0, (color & 0x00ffffff) | 0xaa000000);
                 else paint.clearShadowLayer();
-                c.drawCircle(getPaddingLeft() + col * step + r, top + row * (dot + gap) + r, r, paint);
+                float cx = getPaddingLeft() + col * step + r, cy = top + row * (dot + gap) + r;
+                c.drawCircle(cx, cy, r, paint);
+                if (i == ring) {
+                    ringPaint.setStyle(Paint.Style.STROKE);
+                    ringPaint.setStrokeWidth(density);
+                    ringPaint.setColor(ringColor);
+                    c.drawCircle(cx, cy, r + 2 * density, ringPaint);
+                }
             }
         }
     }

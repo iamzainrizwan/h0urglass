@@ -455,10 +455,7 @@ final class Ui {
         TextView cursor = text("▊", sp * 0.9f, RED, false);
         cursor.setPadding(dp(3), 0, 0, 0);
         r.addView(cursor);
-        android.animation.ObjectAnimator blink = android.animation.ObjectAnimator.ofFloat(cursor, "alpha", 1f, 1f, 0f, 0f);
-        blink.setDuration(1100);
-        blink.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-        blink.start();
+        blink(cursor, 1100);
         return r;
     }
 
@@ -472,6 +469,38 @@ final class Ui {
         f.addView(ghost);
         f.addView(text(word, sp, FG_BRIGHT, true));
         return f;
+    }
+
+    /** Hard on/off blink (a terminal cursor), forever. */
+    static void blink(View v, long periodMs) {
+        android.animation.ObjectAnimator b = android.animation.ObjectAnimator.ofFloat(v, "alpha", 1f, 1f, 0f, 0f);
+        b.setDuration(periodMs);
+        b.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        b.start();
+    }
+
+    /**
+     * Type text into t a character at a time behind a block cursor, at cps characters a second;
+     * then() runs once it's all there. A newer type() on the same view cancels this one.
+     */
+    static void type(TextView t, CharSequence text, int cps, Runnable then) {
+        Object token = new Object();
+        t.setTag(token);
+        long step = Math.max(4, 1000 / Math.max(1, cps));
+        for (int i = 0; i <= text.length(); i++) {
+            int n = i;
+            t.postDelayed(() -> {
+                if (t.getTag() != token) return;
+                if (n < text.length()) {
+                    android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(text.subSequence(0, n));
+                    b.append("▌");
+                    t.setText(b);
+                } else {
+                    t.setText(text);
+                    if (then != null) then.run();
+                }
+            }, n * step);
+        }
     }
 
     /** InputStream.transferTo needs Android 13; this works everywhere. */

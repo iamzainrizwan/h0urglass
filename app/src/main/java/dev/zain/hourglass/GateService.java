@@ -40,8 +40,9 @@ public class GateService extends AccessibilityService {
     static final long NOTIF_WINDOW_MS = 2_000L;
     /** How often the app in front is re-checked against its limits. */
     static final long WATCH_MS = 20_000L;
-    /** Warn when this much of the window's allowance is left (largest first). */
-    static final long[] WARN_AT = {5 * 60_000L, 60_000L};
+    /** Warn when this much of the window's allowance is left (largest first); the last minute gets a Countdown. */
+    static final long[] WARN_AT = {5 * 60_000L};
+    static final long LAST_MINUTE = 60_000L;
     static final String SYSTEM_UI = "com.android.systemui";
 
     static final ArrayDeque<String> LOG = new ArrayDeque<>();
@@ -216,6 +217,7 @@ public class GateService extends AccessibilityService {
 
         String prev = current;
         setShort(false); // banks reel time to the app being left, before current moves on
+        Countdown.hide();
         current = pkg;
         log(prev + " -> " + pkg);
         if (prev != null && prev.equals(linkFgPkg)) flushLinkTime();
@@ -251,6 +253,17 @@ public class GateService extends AccessibilityService {
             History.add(this, v.kind(), Config.label(this, v.id()) + " · " + v.reason());
             toLearn(v.id(), pkg, v.kind(), v.reason());
             return;
+        }
+        // the last minute: a seconds countdown at the top of the app, then the block
+        if (v.remainingMs() <= LAST_MINUTE) {
+            Countdown.show(this, Config.label(this, v.id()), SystemClock.elapsedRealtime() + v.remainingMs(), () -> {
+                enforce(pkg, false);
+                handler.postDelayed(() -> { if (pkg.equals(current)) enforce(pkg, false); }, 3000); // usage stats can lag a moment
+            });
+            return;
+        }
+        if (v.remainingMs() <= LAST_MINUTE + WATCH_MS) { // the minute starts before the next watch: look again then
+            handler.postDelayed(() -> { if (pkg.equals(current)) enforce(pkg, false); }, v.remainingMs() - LAST_MINUTE + 200);
         }
         // only speak up when time is actually running out, once per threshold per window
         String key = pkg + "@" + Config.windowKey();
@@ -301,16 +314,56 @@ public class GateService extends AccessibilityService {
         return new Verdict(null, id, null, remaining, used);
     }
 
-    /** Sends whatever was blocked to the learn screen, with why. id is the budget; pkg the app it came from. */
+    /**
+     * Sends whatever was blocked to the block screen, with why. id is the budget; pkg the app it
+     * came from. On Android 11+ the app on screen is screenshotted first, so the block screen can
+     * power it off like a CRT; the screen opens with no system transition either way.
+     */
     void toLearn(String id, String pkg, String kind, String reason) {
+        Runnable open = () -> {
+            try {
+                startActivity(new Intent(this, LearnActivity.class)
+                        .putExtra("pkg", id).putExtra("app", pkg).putExtra("kind", kind).putExtra("reason", reason)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+            } catch (RuntimeException ex) {
+                performGlobalAction(GLOBAL_ACTION_HOME);
+            }
+        };
+        Countdown.hide();
+        if (android.os.Build.VERSION.SDK_INT >= 30) screenshotThen(open);
+        else open.run();
+    }
+
+    /** Screenshot the display into Crt, then run next (at most ~400ms later, whatever happens). */
+    @android.annotation.TargetApi(30)
+    private void screenshotThen(Runnable next) {
+        boolean[] done = {false};
+        Runnable once = () -> { if (!done[0]) { done[0] = true; next.run(); } };
+        handler.postDelayed(once, 400);
         try {
-            startActivity(new Intent(this, LearnActivity.class)
-                    .putExtra("pkg", id).putExtra("app", pkg).putExtra("kind", kind).putExtra("reason", reason)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
-        } catch (RuntimeException ex) {
-            performGlobalAction(GLOBAL_ACTION_HOME);
+            takeScreenshot(android.view.Display.DEFAULT_DISPLAY, getMainExecutor(), new TakeScreenshotCallback() {
+                @Override
+                public void onSuccess(ScreenshotResult r) {
+                    try (android.hardware.HardwareBuffer hb = r.getHardwareBuffer()) {
+                        android.graphics.Bitmap hw = android.graphics.Bitmap.wrapHardwareBuffer(hb, r.getColorSpace());
+                        if (hw != null) {
+                            android.graphics.Bitmap soft = hw.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+                            hw.recycle();
+                            if (soft != null) Crt.keep(android.graphics.Bitmap.createScaledBitmap(soft, soft.getWidth() / 2, soft.getHeight() / 2, true));
+                        }
+                    } catch (RuntimeException ignored) {
+                    }
+                    once.run();
+                }
+
+                @Override
+                public void onFailure(int code) {
+                    once.run();
+                }
+            });
+        } catch (RuntimeException e) {
+            once.run();
         }
-        if (id != null) Pill.show(this, Ui.LOCK, Config.label(this, id) + " · blocked", Ui.RED_BRIGHT, 0, -1, false);
     }
 
     private void scheduleShortCheck() {
@@ -336,6 +389,7 @@ public class GateService extends AccessibilityService {
             shortSinceLeft += ms;
         }
         if (on != inShort) log((on ? "short form on " : "short form off ") + current);
+        if (inShort && !on) Countdown.hide();
         inShort = on;
         shortMark = now;
         if (!on) shortBlocked = false;
@@ -349,7 +403,10 @@ public class GateService extends AccessibilityService {
         boolean on = ShortForm.onScreen(this, pkg);
         setShort(on); // also banks the time since the last look
         if (!on || shortBlocked) return;
-        if (shortLeft - shortSinceLeft > 0) return;
+        long left = shortLeft - shortSinceLeft;
+        if (left > 0 && left <= LAST_MINUTE && !Countdown.showing())
+            Countdown.show(this, "short form", SystemClock.elapsedRealtime() + left, null);
+        if (left > 0) return;
         shortBlocked = true;
         log("short form empty: closing the reel in " + pkg);
         History.add(this, "empty", "short form · " + Usage.label(this, pkg));

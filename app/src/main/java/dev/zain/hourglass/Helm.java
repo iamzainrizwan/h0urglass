@@ -38,6 +38,11 @@ final class Helm {
         return fetch(c);
     }
 
+    /** Before 05:00 helm's day hasn't started (every block shows unticked), so it's ignored. */
+    static boolean beforeCutoff() {
+        return Config.minutesOfDay(System.currentTimeMillis()) < 5 * 60;
+    }
+
     /** Blocking; call off the main thread. Null when helm isn't set up, is unreachable, or it's past 1am. */
     static Status fetch(android.content.Context c) {
         Calendar cal = Calendar.getInstance();

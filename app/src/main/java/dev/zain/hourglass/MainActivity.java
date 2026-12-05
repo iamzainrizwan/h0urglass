@@ -1,49 +1,45 @@
 package dev.zain.hourglass;
 
 import android.app.Activity;
-import android.app.TimePickerDialog;
+import android.content.Context;
 import android.content.Intent;
-import android.content.res.ColorStateList;
-import android.net.Uri;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.provider.Settings;
-import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.CheckBox;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.HashSet;
+import java.util.Deque;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Dashboard: today, 7 and 30 days, limits, apps, categories, downtime, history, settings. */
+/**
+ * The app: three tabs (home, learn, settings) under a bottom bar of dot icons, with pages
+ * pushed over them (an app's rules, stats, decks...) and back to pop. Tabs swap through a dot
+ * dissolve; the first open of the day plays the boot. Extra "tab" opens on a given tab.
+ */
 public class MainActivity extends Activity {
-    private Ui ui;
-    private LinearLayout col;
-    private final ExecutorService bg = Executors.newSingleThreadExecutor();
-    private final Handler tick = new Handler(Looper.getMainLooper());
-    private final Runnable refresher = new Runnable() {
-        @Override
-        public void run() {
-            load();
-            tick.postDelayed(this, 60_000);
-        }
-    };
-    private boolean showAllApps, showDebug;
+    static final String[] TABS = {"home", "learn", "settings"};
 
-    private record Snapshot(List<Usage.Day> days, Helm.Status helm, List<History.Event> events) {}
+    Ui ui;
+    final ExecutorService bg = Executors.newSingleThreadExecutor();
+    private FrameLayout stage;
+    private Dissolve dissolve;
+    private Boot boot;
+    private final Page[] tabs = new Page[3];
+    private final Deque<Page> stack = new ArrayDeque<>();
+    private final List<NavButton> nav = new ArrayList<>();
+    private int tab;
+    /** Setup's steps (decks, notes, helm, links), opened as pages; they need activity results. */
+    Steps steps;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -51,492 +47,272 @@ public class MainActivity extends Activity {
         ui = new Ui(this);
         Config.seedDefaults(this);
         if (!Config.setupDone(this)) { startActivity(new Intent(this, SetupActivity.class)); finish(); return; }
-        col = ui.column();
-        setContentView(ui.page(col));
+        steps = new Steps(this, ui, this::refresh);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Ui.BG);
+        LinearLayout column = ui.column();
+        stage = new FrameLayout(this);
+        column.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout bar = navBar();
+        column.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        root.addView(column, new FrameLayout.LayoutParams(-1, -1));
+
+        tabs[0] = new HomeTab(this);
+        tabs[1] = new LearnTab(this);
+        tabs[2] = new SettingsTab(this);
+        for (Page p : tabs) {
+            p.view().setVisibility(View.GONE);
+            stage.addView(p.view(), new FrameLayout.LayoutParams(-1, -1));
+        }
+        dissolve = new Dissolve(this);
+        stage.addView(dissolve, new FrameLayout.LayoutParams(-1, -1));
+
+        root.setOnApplyWindowInsetsListener((v, in) -> {
+            int[] bars = Ui.bars(in, false);
+            stage.setPadding(bars[0], bars[1], bars[2], 0);
+            bar.setPadding(bars[0], 0, bars[2], bars[3]);
+            if (boot != null) boot.setPadding(0, bars[1], 0, bars[3]);
+            return Ui.consumed(in);
+        });
+        setContentView(root);
+
+        tab = Math.max(0, java.util.Arrays.asList(TABS).indexOf(getIntent().getStringExtra("tab")));
+        tabs[tab].view().setVisibility(View.VISIBLE);
+        markNav();
+        if (Config.firstOpenToday(this)) playBoot(root);
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        int t = java.util.Arrays.asList(TABS).indexOf(i.getStringExtra("tab"));
+        if (t >= 0) go(t, true);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        tick.post(refresher);
+        top().show();
     }
 
     @Override
     protected void onPause() {
-        tick.removeCallbacks(refresher);
+        top().hide();
         super.onPause();
     }
 
-    private void load() {
-        bg.execute(() -> {
-            Snapshot s = new Snapshot(Usage.history(this, 84), Helm.fetch(this), History.all(this));
-            runOnUiThread(() -> render(s));
-        });
+    /** The page in view: the top pushed page, else the current tab. */
+    Page top() {
+        return stack.isEmpty() ? tabs[tab] : stack.peek();
     }
 
-    private Snapshot last;
-
-    private void rerender() {
-        if (last != null) render(last);
-        load();
+    /** Re-render what's in view (after a dialog or a step changes something). */
+    void refresh() {
+        top().render();
     }
 
-    private void render(Snapshot s) {
-        last = s;
-        col.removeAllViews();
-        header();
-        if (s.helm() != null && (s.helm().now() != null || s.helm().next() != null)) helm(s.helm());
-        Usage.Day today = s.days().get(0);
-        today(today);
-        week(s.days());
-        month(s.days().subList(0, 30));
-        heatmap(s.days());
-        limits(today);
-        apps(today, s.days());
-        categories(today);
-        downtime();
-        history(s.events());
-        settings();
-        debug();
+    // ── tabs
+
+    void go(int t, boolean instant) {
+        if (dissolve.running()) return;
+        if (t == tab && stack.isEmpty()) return;
+        Runnable swap = () -> {
+            while (!stack.isEmpty()) { Page p = stack.pop(); p.hide(); stage.removeView(p.view()); }
+            tabs[tab].hide();
+            tabs[tab].view().setVisibility(View.GONE);
+            tab = t;
+            tabs[tab].scroll.scrollTo(0, 0);
+            tabs[tab].view().setVisibility(View.VISIBLE);
+            markNav();
+            tabs[tab].show();
+        };
+        if (instant) swap.run();
+        else dissolve.run(swap);
     }
 
-    // ── sections
-
-    private void header() {
-        LinearLayout head = ui.row();
-        head.addView(ui.prompt("h0urglass", 22), new LinearLayout.LayoutParams(0, -2, 1));
-        boolean on = GateService.instance != null;
-        head.addView(ui.text("●", 12, on ? Ui.RED : Ui.COMMENT, false));
-        TextView st = ui.text(on ? "on" : "off", 13, on ? Ui.FG : Ui.RED_BRIGHT, false);
-        st.setPadding(ui.dp(6), 0, 0, 0);
-        head.addView(st);
-        col.addView(head);
-        TextView tag = ui.text("screen time · limits · downtime", 11, Ui.FG_DIM, false);
-        tag.setPadding(0, ui.dp(6), 0, 0);
-        col.addView(tag);
-        TextView learn = ui.button("learn instead  ›", Ui.BLUE_BRIGHT);
-        learn.setOnClickListener(v -> startActivity(new Intent(this, LearnActivity.class)));
-        ui.addButton(col, learn);
-
-        if (!on) {
-            TextView b = ui.button("enable in accessibility settings  ›", Ui.RED_BRIGHT);
-            b.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-            ui.addButton(col, b);
-        }
-        if (!Usage.hasAccess(this)) {
-            TextView b = ui.button("allow usage access  ›", Ui.RED_BRIGHT);
-            b.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
-            ui.addButton(col, b);
-        }
+    private void markNav() {
+        for (int i = 0; i < nav.size(); i++) nav.get(i).setOn(i == tab);
     }
 
-    private void helm(Helm.Status h) {
-        TextView right = ui.section(col, "helm");
-        if (h.behind() > 0) {
-            right.setText(h.behind() + " behind");
-            right.setTextColor(Ui.RED_BRIGHT);
-        }
-        if (h.now() != null) line("now", h.now(), Ui.FG_BRIGHT);
-        if (h.next() != null) line("next", h.next(), Ui.FG_MID);
+    // ── pushed pages
+
+    void push(Page p) {
+        top().hide();
+        View v = p.view();
+        stage.addView(v, stage.indexOfChild(dissolve), new FrameLayout.LayoutParams(-1, -1));
+        stack.push(p);
+        p.show();
+        v.setTranslationX(stage.getWidth() > 0 ? stage.getWidth() : getResources().getDisplayMetrics().widthPixels);
+        v.animate().translationX(0).setDuration(380).setInterpolator(new DecelerateInterpolator(2.5f)).start();
     }
 
-    private void line(String label, String value, int color) {
-        LinearLayout r = ui.row();
-        r.setGravity(Gravity.TOP);
-        r.setPadding(0, ui.dp(3), 0, ui.dp(3));
-        r.addView(ui.text(label, 12, Ui.FG_DIM, false), new LinearLayout.LayoutParams(ui.dp(48), -2));
-        TextView v = ui.text(value.replace(" · ", "\n"), 12, color, false);
-        v.setLineSpacing(0, 1.2f);
-        r.addView(v, new LinearLayout.LayoutParams(0, -2, 1));
-        col.addView(r);
+    void pop() {
+        if (stack.isEmpty()) return;
+        Page p = stack.pop();
+        p.hide();
+        View v = p.view();
+        v.animate().translationX(stage.getWidth()).setDuration(260).setInterpolator(new DecelerateInterpolator())
+                .withEndAction(() -> stage.removeView(v)).start();
+        top().show();
     }
 
-    private void today(Usage.Day d) {
-        ui.section(col, "today");
-        col.addView(ui.text(Ui.mins(d.total()), 48, Ui.FG_BRIGHT, true));
-        List<String> bits = new ArrayList<>();
-        bits.add(d.pickups() + " pickups");
-        String first = d.topFirst();
-        if (first != null) bits.add("first: " + Usage.label(this, first));
-        String sess = GateService.activeSession();
-        if (sess != null) bits.add(Usage.label(this, sess) + " link " + Ui.mins(GateService.sessionRemainingMs(sess)) + " left");
-        TextView sub = ui.text(String.join("  ·  ", bits), 12, Ui.FG_MID, false);
-        sub.setPadding(0, ui.dp(8), 0, 0);
-        col.addView(sub);
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (boot != null) { boot.finish(); return; }
+        if (!stack.isEmpty()) { pop(); return; }
+        if (tab != 0) { go(0, false); return; }
+        super.onBackPressed();
     }
-
-    private void week(List<Usage.Day> days) {
-        ui.section(col, "last 7 days");
-        long max = 1;
-        for (int i = 0; i < 7; i++) max = Math.max(max, days.get(i).total());
-        SimpleDateFormat fmt = new SimpleDateFormat("EEE d", Locale.UK);
-        for (int i = 0; i < 7; i++) {
-            Usage.Day d = days.get(i);
-            String label = i == 0 ? "today" : fmt.format(new Date(Usage.dayStart(i))).toLowerCase(Locale.UK);
-            col.addView(ui.barRow(label, 64, (float) d.total() / max, i == 0 ? Ui.RED_BRIGHT : Ui.RED,
-                    d.known() ? Ui.mins(d.total()) : "–", null, i == 0));
-        }
-    }
-
-    /** 12 weeks, Monday-first columns: screen time in reds, and cards answered in purples below. */
-    private void heatmap(List<Usage.Day> days) {
-        TextView right = ui.section(col, "12 weeks");
-        right.setText("less ▪ more");
-        java.util.Calendar cal = java.util.Calendar.getInstance();
-        int dow = (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7; // mon=0 .. sun=6
-        int weeks = 12, todayIdx = (weeks - 1) * 7 + dow;          // today's cell, counting from the first monday
-        int[] reds = {0xff3a1414, 0xff6b0a1a, 0xff8b0000, Ui.RED, Ui.RED_BRIGHT};
-        long[] lo = {Long.MAX_VALUE}, hi = {0};
-        for (Usage.Day d : days) if (d.known() && d.total() > 0) { lo[0] = Math.min(lo[0], d.total()); hi[0] = Math.max(hi[0], d.total()); }
-        if (lo[0] == Long.MAX_VALUE) lo[0] = 0;
-        int[] purples = {0xff2a2240, 0xff3d2d66, 0xff5b44a0, 0xff7c4dff, Ui.PURPLE_BRIGHT};
-        col.addView(grid(weeks, todayIdx, i -> {
-            if (i >= days.size() || !days.get(i).known()) return Ui.SELECTION;
-            // five shades across your own range, so 8h and 14h days look different
-            long v = days.get(i).total();
-            return v == 0 ? Ui.SELECTION : reds[(int) Math.min(4, 5 * (v - lo[0]) / Math.max(1, hi[0] - lo[0] + 1))];
-        }));
-        TextView lbl = ui.text("cards answered", 10, Ui.FG_DIM, false);
-        lbl.setPadding(0, ui.dp(12), 0, ui.dp(6));
-        col.addView(lbl);
-        col.addView(grid(weeks, todayIdx, i -> {
-            int n = Config.practiceOn(this, Usage.iso(Usage.dayStart(i)));
-            return n == 0 ? Ui.SELECTION : purples[Math.min(4, n / 5)];
-        }));
-    }
-
-    private interface Shade { int of(int daysAgo); }
-
-    private LinearLayout grid(int weeks, int todayIdx, Shade shade) {
-        LinearLayout cols = ui.row();
-        cols.setGravity(Gravity.TOP);
-        int cell = ui.dp(15), gap = ui.dp(3);
-        for (int w = 0; w < weeks; w++) {
-            LinearLayout c = ui.column();
-            for (int d = 0; d < 7; d++) {
-                int idx = w * 7 + d, ago = todayIdx - idx;
-                View sq = new View(this);
-                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-                bg.setCornerRadius(ui.dp(3));
-                bg.setColor(ago < 0 ? Ui.BG : shade.of(ago));
-                if (ago == 0) bg.setStroke(ui.dp(1), Ui.FG_MID); // today
-                sq.setBackground(bg);
-                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(cell, cell);
-                p.bottomMargin = gap;
-                c.addView(sq, p);
-            }
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
-            cp.rightMargin = gap;
-            cols.addView(c, cp);
-        }
-        return cols;
-    }
-
-    private void month(List<Usage.Day> days) {
-        TextView right = ui.section(col, "last 30 days");
-        long max = 1, sum = 0;
-        int known = 0;
-        for (Usage.Day d : days) {
-            max = Math.max(max, d.total());
-            if (d.known()) { sum += d.total(); known++; }
-        }
-        right.setText(known > 0 ? "avg " + Ui.mins(sum / known) : "");
-        LinearLayout chart = ui.row();
-        chart.setGravity(Gravity.BOTTOM);
-        int h = ui.dp(72);
-        for (int i = days.size() - 1; i >= 0; i--) {
-            Usage.Day d = days.get(i);
-            LinearLayout slot = new LinearLayout(this);
-            slot.setGravity(Gravity.BOTTOM);
-            View bar = new View(this);
-            bar.setBackgroundColor(!d.known() ? Ui.SELECTION : i == 0 ? Ui.RED_BRIGHT : Ui.RED);
-            int bh = d.known() ? Math.max(ui.dp(2), (int) (h * (float) d.total() / max)) : ui.dp(2);
-            slot.addView(bar, new LinearLayout.LayoutParams(-1, bh));
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, h, 1);
-            p.leftMargin = ui.dp(1);
-            p.rightMargin = ui.dp(1);
-            chart.addView(slot, p);
-        }
-        col.addView(chart);
-        LinearLayout axis = ui.row();
-        axis.setPadding(0, ui.dp(6), 0, 0);
-        axis.addView(ui.text("30d ago", 10, Ui.FG_DIM, false), new LinearLayout.LayoutParams(0, -2, 1));
-        axis.addView(ui.text("today", 10, Ui.FG_DIM, false));
-        col.addView(axis);
-        TextView note = ui.text("saved on this phone from the day you installed it; android only keeps ~a week", 10, Ui.FG_DIM, false);
-        note.setPadding(0, ui.dp(8), 0, 0);
-        col.addView(note);
-    }
-
-    private void limits(Usage.Day today) {
-        TextView right = ui.section(col, "limits · today");
-        right.setText("next refresh " + Config.nextWindowLabel());
-        Set<String> ids = Config.limited(this);
-        Set<String> cats = Config.limitedCategories(this);
-        if (ids.isEmpty() && cats.isEmpty()) {
-            col.addView(ui.text("none yet: tap an app or category below", 12, Ui.FG_DIM, false));
-            return;
-        }
-        for (String id : ids) {
-            if (!Config.SHORT.equals(id) && getPackageManager().getLaunchIntentForPackage(id) == null) continue; // e.g. a regional build that isn't installed
-            Budget.Status b = Budget.status(this, id);
-            boolean out = b.left() <= 0;
-            LinearLayout r = ui.barRow(Config.label(this, id) + (Config.steep(this, id) ? " ·s" : ""), 120,
-                    (float) b.used() / Math.max(1, b.deposited()), out ? Ui.RED_BRIGHT : Ui.RED,
-                    Ui.mins(b.used()), b.deposited() > 0 ? Ui.mins(b.deposited()) : "locked", true);
-            r.setOnClickListener(v -> appDialog(id));
-            col.addView(r);
-        }
-        for (String c : cats) {
-            long used = Budget.categoryUsed(this, c, today);
-            long lim = Config.categoryLimit(this, c) * 60_000L;
-            LinearLayout r = ui.barRow(c + " (all)", 120, (float) used / lim, used >= lim ? Ui.RED_BRIGHT : Ui.RED,
-                    Ui.mins(used), Ui.mins(lim), true);
-            r.setOnClickListener(v -> categoryDialog(c));
-            col.addView(r);
-        }
-        TextView hint = ui.text("used / earned today · ·s = steep (its bank empties every window)", 10, Ui.FG_DIM, false);
-        hint.setPadding(0, ui.dp(8), 0, 0);
-        col.addView(hint);
-    }
-
-    private void apps(Usage.Day today, List<Usage.Day> days) {
-        TextView right = ui.section(col, "apps today");
-        right.setText(showAllApps ? "top only" : "all 7d");
-        right.setOnClickListener(v -> { showAllApps = !showAllApps; rerender(); });
-        Map<String, Long> per = new HashMap<>(today.perApp());
-        if (showAllApps) for (int i = 1; i < 7; i++) for (String p : days.get(i).perApp().keySet()) per.putIfAbsent(p, 0L);
-        List<Map.Entry<String, Long>> rows = new ArrayList<>(per.entrySet());
-        rows.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
-        long max = rows.isEmpty() ? 1 : Math.max(1, rows.get(0).getValue());
-        int n = 0;
-        for (var e : rows) {
-            if (!showAllApps && (n >= 12 || e.getValue() < 60_000)) break;
-            n++;
-            String p = e.getKey();
-            int lim = Config.allowance(this, Config.budgetOf(this, p));
-            String tag = lim > 0 ? lim + "m" : null;
-            LinearLayout r = ui.barRow(Usage.label(this, p), 120, (float) e.getValue() / max, Ui.RED,
-                    Ui.mins(e.getValue()), tag == null ? "" : tag, true);
-            r.setOnClickListener(v -> appDialog(p));
-            col.addView(r);
-        }
-        if (n == 0) col.addView(ui.text(Usage.hasAccess(this) ? "nothing over a minute yet" : "needs usage access", 12, Ui.FG_DIM, false));
-        TextView hint = ui.text("tap an app to set its limit · the number is minutes per refresh", 10, Ui.FG_DIM, false);
-        hint.setPadding(0, ui.dp(8), 0, 0);
-        col.addView(hint);
-    }
-
-    private Map<String, Long> byCategory(Usage.Day d) {
-        Map<String, Long> out = new HashMap<>();
-        for (var e : d.perApp().entrySet()) out.merge(Usage.category(this, e.getKey()), e.getValue(), Long::sum);
-        return out;
-    }
-
-    private void categories(Usage.Day today) {
-        ui.section(col, "categories today");
-        List<Map.Entry<String, Long>> rows = new ArrayList<>(byCategory(today).entrySet());
-        rows.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
-        long max = rows.isEmpty() ? 1 : Math.max(1, rows.get(0).getValue());
-        for (var e : rows) {
-            if (e.getValue() < 60_000) continue;
-            String c = e.getKey();
-            int lim = Config.categoryLimit(this, c);
-            LinearLayout r = ui.barRow(c, 120, (float) e.getValue() / max, Ui.RED, Ui.mins(e.getValue()),
-                    lim > 0 ? Ui.mins(lim * 60_000L) + "/day" : "", true);
-            r.setOnClickListener(v -> categoryDialog(c));
-            col.addView(r);
-        }
-    }
-
-    private void downtime() {
-        TextView right = ui.section(col, "downtime");
-        boolean on = Config.downtimeOn(this);
-        right.setText(on ? "on" : "off");
-        right.setTextColor(on ? Ui.RED_BRIGHT : Ui.FG_DIM);
-        TextView t = ui.text(Ui.hhmm(Config.downtimeStart(this)) + " – " + Ui.hhmm(Config.downtimeEnd(this)), 20, on ? Ui.FG_BRIGHT : Ui.FG_DIM, true);
-        col.addView(t);
-        TextView apps = ui.text("shuts every limited app", 12, Ui.FG_MID, false);
-        apps.setPadding(0, ui.dp(8), 0, 0);
-        apps.setLineSpacing(0, 1.2f);
-        col.addView(apps);
-        View.OnClickListener edit = v -> ui.menu("downtime", new String[]{on ? "turn off" : "turn on",
-                "start " + Ui.hhmm(Config.downtimeStart(this)), "end " + Ui.hhmm(Config.downtimeEnd(this))}, -1, which -> {
-            if (which == 0) { Config.setDowntimeOn(this, !on); rerender(); }
-            else pickTime(which == 1);
-        });
-        t.setOnClickListener(edit);
-        right.setOnClickListener(edit);
-    }
-
-    private void pickTime(boolean start) {
-        int cur = start ? Config.downtimeStart(this) : Config.downtimeEnd(this);
-        new TimePickerDialog(this, android.R.style.Theme_DeviceDefault_Dialog_Alert, (v, h, m) -> {
-            int val = h * 60 + m;
-            if (start) Config.setDowntime(this, val, Config.downtimeEnd(this));
-            else Config.setDowntime(this, Config.downtimeStart(this), val);
-            rerender();
-        }, cur / 60, cur % 60, true).show();
-    }
-
-    private void history(List<History.Event> events) {
-        ui.section(col, "history");
-        SimpleDateFormat time = new SimpleDateFormat("EEE HH:mm", Locale.UK);
-        int shown = 0;
-        for (int i = events.size() - 1; i >= 0 && shown < 80; i--) {
-            History.Event e = events.get(i);
-            if (e.type().equals("screen")) continue;
-            shown++;
-            LinearLayout r = ui.row();
-            r.setPadding(0, ui.dp(4), 0, ui.dp(4));
-            r.addView(ui.text(time.format(new Date(e.at())).toLowerCase(Locale.UK), 11, Ui.FG_DIM, false),
-                    new LinearLayout.LayoutParams(ui.dp(84), -2));
-            r.addView(ui.text(e.type(), 11, History.color(e.type()), false), new LinearLayout.LayoutParams(ui.dp(68), -2));
-            TextView det = ui.text(pretty(e.detail()), 11, Ui.FG, false);
-            det.setSingleLine(true);
-            det.setEllipsize(TextUtils.TruncateAt.END);
-            r.addView(det, new LinearLayout.LayoutParams(0, -2, 1));
-            col.addView(r);
-        }
-        if (shown == 0) col.addView(ui.text("nothing yet", 12, Ui.FG_DIM, false));
-    }
-
-    /** URLs as host/path, package names as app labels. */
-    private String pretty(String d) {
-        int http = d.indexOf("http");
-        if (http >= 0) { // "tiktok · https://..." or a bare url
-            Uri u = Uri.parse(d.substring(http));
-            return d.substring(0, http) + u.getHost() + u.getPath();
-        }
-        int i = d.indexOf("opened from ");
-        if (i >= 0) {
-            String pkg = d.substring(i + 12);
-            return d.substring(0, i) + (pkg.equals("null") ? "opened directly" : "from " + Usage.label(this, pkg));
-        }
-        return d;
-    }
-
-    private void settings() {
-        ui.section(col, "settings");
-        TextView setup = ui.button("apps, decks and helm · run setup  ›", Ui.BLUE_BRIGHT);
-        setup.setOnClickListener(v -> startActivity(new Intent(this, SetupActivity.class)));
-        ui.addButton(col, setup);
-        View gap = new View(this);
-        col.addView(gap, new LinearLayout.LayoutParams(1, ui.dp(12)));
-        check("notifications from links-only apps open them", "a tap on their notification counts as a link (10 minutes)",
-                Config.allowNotifications(this), on -> Config.setAllowNotifications(this, on));
-        TextView deck = ui.text("each app has a bank that empties at midnight. every 6h (00 free, 06, 12, 18) one refresh adds its minutes: "
-                + Config.DEFAULT_CARDS + " cards, or " + Ui.mins(Config.READ_TO_EARN_MS) + " reading + " + Config.PAGE_QUESTIONS
-                + " questions. boosts: " + Config.boostCards(this) + " cards for +" + Config.boostMinutes(this) + "m, "
-                + Config.boostsPerDay(this) + " a day. short form = tiktok + reels + shorts.", 10, Ui.FG_DIM, false);
-        deck.setLineSpacing(0, 1.2f);
-        deck.setPadding(0, ui.dp(16), 0, 0);
-        col.addView(deck);
-
-        ui.section(col, "backup");
-        String last = getSharedPreferences("config", MODE_PRIVATE).getString("backup_day", null);
-        TextView info = ui.text("saved nightly to Downloads/" + Backup.NAME + (last == null ? "" : " · last " + last)
-                + ". it survives an uninstall: import it after reinstalling.", 11, Ui.FG_DIM, false);
-        info.setLineSpacing(0, 1.2f);
-        col.addView(info);
-        LinearLayout row = ui.row();
-        TextView exp = ui.button("export now", Ui.FG_MID);
-        exp.setOnClickListener(v -> bg.execute(() -> {
-            boolean ok = Backup.export(this);
-            runOnUiThread(() -> { android.widget.Toast.makeText(this, ok ? "saved to Downloads" : "export failed", android.widget.Toast.LENGTH_SHORT).show(); rerender(); });
-        }));
-        TextView imp = ui.button("import backup", Ui.FG_MID);
-        imp.setOnClickListener(v -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(Intent.CATEGORY_OPENABLE).setType("application/json"), IMPORT));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
-        lp.rightMargin = ui.dp(6);
-        row.addView(exp, lp);
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -2, 1);
-        rp.leftMargin = ui.dp(6);
-        row.addView(imp, rp);
-        LinearLayout.LayoutParams rowp = new LinearLayout.LayoutParams(-1, -2);
-        rowp.topMargin = ui.dp(12);
-        col.addView(row, rowp);
-    }
-
-    private static final int IMPORT = 41;
 
     @Override
     @SuppressWarnings("deprecation")
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req != IMPORT || res != RESULT_OK || data == null || data.getData() == null) return;
-        Uri uri = data.getData();
+        if (req == SettingsTab.IMPORT_BACKUP) {
+            if (res == RESULT_OK && data != null && data.getData() != null) SettingsTab.importBackup(this, data.getData());
+            return;
+        }
+        steps.onResult(req, res, data);
+    }
+
+    @Override
+    protected void onDestroy() {
+        bg.shutdownNow();
+        super.onDestroy();
+    }
+
+    // ── boot
+
+    private void playBoot(FrameLayout root) {
+        boot = new Boot(this, ui);
+        root.addView(boot, new FrameLayout.LayoutParams(-1, -1));
         bg.execute(() -> {
-            String msg;
-            try {
-                Backup.restore(this, uri);
-                msg = "backup restored";
-            } catch (Exception e) {
-                Crash.note("backup import", e);
-                msg = "couldn't read that file";
+            List<Boot.Line> lines = new ArrayList<>();
+            boolean on = GateService.instance != null, usage = Usage.hasAccess(this);
+            lines.add(new Boot.Line("gate service", on ? "ok" : "off", on ? Ui.BLUE_BRIGHT : Ui.RED_BRIGHT));
+            lines.add(new Boot.Line("usage access", usage ? "ok" : "off", usage ? Ui.BLUE_BRIGHT : Ui.RED_BRIGHT));
+            int banks = 0;
+            for (String id : Config.limited(this)) if (Config.SHORT.equals(id) || getPackageManager().getLaunchIntentForPackage(id) != null) banks++;
+            lines.add(new Boot.Line("banks", banks + " loaded", Ui.FG));
+            if (Config.helmBases(this).length > 0) {
+                Helm.Status h = Helm.recent(this, 5 * 60_000L);
+                String v = h == null ? "offline" : h.nowLabel() != null ? h.nowLabel().split(" ")[0] + " now" : "free";
+                lines.add(new Boot.Line("helm", v, h == null ? Ui.RED_BRIGHT : Ui.FG));
             }
-            String m = msg;
-            runOnUiThread(() -> { android.widget.Toast.makeText(this, m, android.widget.Toast.LENGTH_SHORT).show(); rerender(); });
+            lines.add(new Boot.Line("window", Config.windowLabel() + ", refresh " + Config.nextWindowLabel(), Ui.FG));
+            runOnUiThread(() -> { if (boot != null) boot.play(lines, () -> boot = null); });
         });
     }
 
-    private interface Toggle { void set(boolean on); }
+    // ── nav bar
 
-    private void check(String label, String hint, boolean value, Toggle t) {
-        CheckBox c = new CheckBox(this);
-        c.setText(label);
-        c.setTextColor(Ui.FG);
-        c.setTextSize(13);
-        c.setTypeface(ui.mono());
-        c.setButtonTintList(ColorStateList.valueOf(Ui.RED));
-        c.setChecked(value);
-        c.setOnCheckedChangeListener((v, on) -> t.set(on));
-        col.addView(c);
-        TextView h = ui.text(hint, 11, Ui.FG_DIM, false);
-        h.setPadding(ui.dp(32), 0, 0, ui.dp(8));
-        col.addView(h);
-    }
-
-    private void debug() {
-        TextView toggle = ui.text((showDebug ? "⌄" : "›") + " debug log", 12, Ui.FG_DIM, false);
-        toggle.setPadding(0, ui.dp(28), 0, ui.dp(8));
-        toggle.setOnClickListener(v -> { showDebug = !showDebug; render(last); });
-        col.addView(toggle);
-        if (!showDebug) return;
-        TextView log = ui.text("", 10, Ui.FG_DIM, false);
-        log.setTextIsSelectable(true);
-        synchronized (GateService.class) {
-            log.setText(String.join("\n", GateService.LOG));
+    private LinearLayout navBar() {
+        LinearLayout bar = ui.row();
+        bar.setBackgroundColor(Ui.BG);
+        View rule = new View(this);
+        rule.setBackgroundColor(Ui.GREY0);
+        LinearLayout wrap = ui.column();
+        wrap.addView(rule, new LinearLayout.LayoutParams(-1, ui.dp(1)));
+        LinearLayout row = ui.row();
+        for (int i = 0; i < TABS.length; i++) {
+            NavButton b = new NavButton(this, ui, TABS[i]);
+            int t = i;
+            b.setOnClickListener(v -> go(t, false));
+            nav.add(b);
+            row.addView(b, new LinearLayout.LayoutParams(0, ui.dp(58), 1));
         }
-        col.addView(log);
-        String crashes = Crash.read();
-        if (!crashes.isEmpty()) {
-            TextView c = ui.text("crashes\n" + crashes, 10, Ui.RED_BRIGHT, false);
-            c.setTextIsSelectable(true);
-            c.setPadding(0, ui.dp(16), 0, 0);
-            col.addView(c);
+        wrap.addView(row);
+        bar.addView(wrap, new LinearLayout.LayoutParams(-1, -2));
+        return bar;
+    }
+
+    /** A dot-glyph icon over its label; the active tab gets [brackets] and red accent dots. */
+    @android.annotation.SuppressLint("ViewConstructor") // built in code only
+    static final class NavButton extends LinearLayout {
+        private final Icon icon;
+        private final TextView label;
+        private final String name;
+
+        NavButton(Context c, Ui ui, String name) {
+            super(c);
+            this.name = name;
+            setOrientation(VERTICAL);
+            setGravity(Gravity.CENTER);
+            icon = new Icon(c, name);
+            addView(icon, new LayoutParams(ui.dp(21), ui.dp(21)));
+            label = ui.text(" " + name + " ", 10.5f, Ui.FG_DIM, false);
+            label.setPadding(0, ui.dp(6), 0, 0);
+            addView(label);
+            setContentDescription(name);
+        }
+
+        void setOn(boolean on) {
+            icon.on = on;
+            icon.invalidate();
+            if (on) {
+                android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder("[" + name + "]");
+                b.setSpan(new android.text.style.ForegroundColorSpan(Ui.RED), 0, 1, 0);
+                b.setSpan(new android.text.style.ForegroundColorSpan(Ui.RED), b.length() - 1, b.length(), 0);
+                label.setText(b);
+                label.setTextColor(Ui.FG_BRIGHT);
+            } else {
+                label.setText(" " + name + " ");
+                label.setTextColor(Ui.FG_DIM);
+            }
         }
     }
 
-    // ── dialogs
+    /** 7x7 dot glyphs: an hourglass (sand as accent), a book, three sliders (knobs as accent). */
+    @android.annotation.SuppressLint("ViewConstructor") // built in code only
+    static final class Icon extends View {
+        private static final String[] HOME = {"1111111", "0100010", "0011100", "0001000", "0010100", "0111110", "1111111"};
+        private static final String[] LEARN = {"0011111", "0010001", "1111101", "1000101", "1000101", "1000111", "1111100"};
+        private static final String[] SETTINGS = {"0000000", "1101111", "0000000", "1111011", "0000000", "1011111", "0000000"};
+        private static final int[][] HOME_KEY = {{2, 3}, {3, 3}, {4, 3}, {5, 2}, {5, 3}, {5, 4}};
+        private static final int[][] SETTINGS_KEY = {{1, 2}, {3, 4}, {5, 1}}, NO_KEY = {};
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final String name;
+        boolean on;
 
-    private static int indexOf(int[] choices, int v) {
-        for (int i = 0; i < choices.length; i++) if (choices[i] == v) return i;
-        return 0;
+        Icon(Context c, String name) {
+            super(c);
+            this.name = name;
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            String[] g = name.equals("home") ? HOME : name.equals("learn") ? LEARN : SETTINGS;
+            float pitch = getWidth() / 7f, r = pitch * 0.37f;
+            p.setColor(on ? Ui.FG_BRIGHT : Ui.FG_DIM);
+            for (int row = 0; row < 7; row++)
+                for (int col = 0; col < 7; col++)
+                    if (g[row].charAt(col) == '1') c.drawCircle(col * pitch + pitch / 2, row * pitch + pitch / 2, r, p);
+            int[][] key = name.equals("home") ? HOME_KEY : name.equals("settings") ? SETTINGS_KEY : NO_KEY;
+            p.setColor(on ? Ui.RED : Ui.FG_DIM);
+            float kr = name.equals("settings") ? pitch * 0.47f : r;
+            for (int[] k : key) c.drawCircle(k[1] * pitch + pitch / 2, k[0] * pitch + pitch / 2, kr, p);
+        }
     }
 
-    private void appDialog(String pkg) {
-        String id = Config.budgetOf(this, pkg);
-        AppRules.menu(this, ui, id, this::rerender);
-    }
+    // ── shared bits for pages
 
-    private void categoryDialog(String cat) {
-        String[] labels = new String[Config.CATEGORY_CHOICES.length];
-        for (int i = 0; i < labels.length; i++) labels[i] = Config.CATEGORY_CHOICES[i] == 0 ? "no cap" : Ui.mins(Config.CATEGORY_CHOICES[i] * 60_000L) + " a day, combined";
-        ui.menu(cat + " apps", labels, indexOf(Config.CATEGORY_CHOICES, Config.categoryLimit(this, cat)), i -> {
-            Config.setCategoryLimit(this, cat, Config.CATEGORY_CHOICES[i]);
-            rerender();
-        });
+    /** Rows for missing permissions, red, each opening its settings screen. */
+    void permissionRows(LinearLayout col) {
+        if (GateService.instance == null) {
+            LinearLayout b = ui.bigButton("enable in accessibility settings", Ui.RED_BRIGHT);
+            b.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = ui.dp(14);
+            col.addView(b, lp);
+        }
+        if (!Usage.hasAccess(this)) {
+            LinearLayout b = ui.bigButton("allow usage access", Ui.RED_BRIGHT);
+            b.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = ui.dp(14);
+            col.addView(b, lp);
+        }
     }
 }
