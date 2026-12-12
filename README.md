@@ -1,8 +1,14 @@
-# h0urglass
+<p align="center">
+  <img src="docs/img/logo.svg" width="112" alt="h0urglass logo">
+</p>
+
+<h1 align="center">h0urglass</h1>
 
 screen time you have to earn. an android app that limits the apps you scroll, and makes the way back in useful: answer flashcards or read your own notes.
 
-## how it works
+all black, dot-matrix type, red accents. plain java on platform apis: no androidx, no kotlin, no libraries, no accounts.
+
+## what's in it
 
 - **every limited app has a bank** of minutes that empties at midnight. each 6-hour window (00, 06, 12, 18) gives one refresh that adds the app's allowance: 5 flashcards right, or 5 minutes of reading plus 3 questions on what you read. the midnight refresh is free.
 - **boosts** add a bigger chunk (10 cards for +30m) a couple of times a day, per app.
