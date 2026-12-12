@@ -308,10 +308,8 @@ public class QuizActivity extends Activity {
         }
         justScored = ok;
         Cards.record(this, card, ok);
-        if (pkg == null && !idk) {
-            streak = ok ? streak + 1 : 0;
-            Config.countPractice(this, ok);
-        }
+        if (!idk) Config.countPractice(this, ok); // every answer counts on the heatmap, earning ones too
+        if (pkg == null && !idk) streak = ok ? streak + 1 : 0;
         // the score and bar move as soon as the answer lands, not on the next card
         if (scoreView != null) scoreView.setText(dots == null ? (streak > 0 ? streak + " in a row" : "") : right + "/" + target());
         if (dots != null) {

@@ -35,7 +35,7 @@ final class Config {
         if (!p.getBoolean("seeded", false)) {
             // a fresh install: nothing is limited until the setup flow says so
             p.edit().putBoolean("seeded", true).putBoolean("seeded_v2", true).putBoolean("seeded_v3", true)
-                    .putBoolean("seeded_v4", true).putBoolean("seeded_v5", true).putBoolean("seeded_v6", true)
+                    .putBoolean("seeded_v4", true).putBoolean("seeded_v5", true).putBoolean("seeded_v6", true).putBoolean("seeded_v7", true)
                     .putBoolean("downtime_on", false).putInt("downtime_start", 60).putInt("downtime_end", 600).apply();
             return;
         }
@@ -62,6 +62,31 @@ final class Config {
                     .putStringSet("decks_on", Set.of("cs-interview")).apply();
         }
         if (!p.getBoolean("seeded_v6", false)) migrateToBanks(p);
+        if (!p.getBoolean("seeded_v7", false)) backfillPractice(c, p);
+    }
+
+    /**
+     * v7: cards answered to earn time count on the cards heatmap too. Until now only free
+     * practice did, so the earning quizzes logged in history ("5/6 cards", "3/3 on note")
+     * are added to their days.
+     */
+    private static void backfillPractice(Context c, SharedPreferences p) {
+        SharedPreferences.Editor e = p.edit().putBoolean("seeded_v7", true);
+        java.util.Map<String, int[]> add = new java.util.HashMap<>();
+        java.util.regex.Pattern score = java.util.regex.Pattern.compile("(\\d+)/(\\d+) (?:cards|on )");
+        for (History.Event ev : History.all(c)) {
+            if (!ev.type().equals("refresh") && !ev.type().equals("quiz")) continue;
+            java.util.regex.Matcher m = score.matcher(ev.detail());
+            if (!m.find()) continue;
+            int[] day = add.computeIfAbsent(Usage.iso(ev.at()), k -> new int[2]);
+            day[0] += Integer.parseInt(m.group(2));
+            day[1] += Integer.parseInt(m.group(1));
+        }
+        for (var d : add.entrySet()) {
+            e.putInt("practice_n_" + d.getKey(), p.getInt("practice_n_" + d.getKey(), 0) + d.getValue()[0]);
+            e.putInt("practice_ok_" + d.getKey(), p.getInt("practice_ok_" + d.getKey(), 0) + d.getValue()[1]);
+        }
+        e.apply();
     }
 
     /**
@@ -288,13 +313,13 @@ final class Config {
         p(c).edit().putBoolean("allow_notifications", on).apply();
     }
 
-    /** {answered, right} on the learn screen today. */
+    /** {answered, right} today, every quiz included. */
     static int[] practiceToday(Context c) {
         String d = Usage.iso(System.currentTimeMillis());
         return new int[]{p(c).getInt("practice_n_" + d, 0), p(c).getInt("practice_ok_" + d, 0)};
     }
 
-    /** Cards answered on a given yyyy-MM-dd. */
+    /** Cards answered on a given yyyy-MM-dd (practice and earning time alike). */
     static int practiceOn(Context c, String date) {
         return p(c).getInt("practice_n_" + date, 0);
     }
