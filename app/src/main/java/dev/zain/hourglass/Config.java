@@ -35,7 +35,7 @@ final class Config {
         if (!p.getBoolean("seeded", false)) {
             // a fresh install: nothing is limited until the setup flow says so
             p.edit().putBoolean("seeded", true).putBoolean("seeded_v2", true).putBoolean("seeded_v3", true)
-                    .putBoolean("seeded_v4", true).putBoolean("seeded_v5", true).putBoolean("seeded_v6", true).putBoolean("seeded_v7", true)
+                    .putBoolean("seeded_v4", true).putBoolean("seeded_v5", true).putBoolean("seeded_v6", true).putBoolean("seeded_v7", true).putBoolean("seeded_v8", true)
                     .putBoolean("downtime_on", false).putInt("downtime_start", 60).putInt("downtime_end", 600).apply();
             return;
         }
@@ -63,6 +63,11 @@ final class Config {
         }
         if (!p.getBoolean("seeded_v6", false)) migrateToBanks(p);
         if (!p.getBoolean("seeded_v7", false)) backfillPractice(c, p);
+        if (!p.getBoolean("seeded_v8", false)) {
+            // v8: a helm notes source with no folder read the whole server; drop it and its saved copies
+            for (Notes.Source s : Notes.sources(c)) if ("helm".equals(s.type()) && Notes.folder(s.sub()).isEmpty()) Notes.remove(c, s.id());
+            p.edit().putBoolean("seeded_v8", true).apply();
+        }
     }
 
     /**

@@ -236,7 +236,7 @@ final class Steps {
             r.setPadding(0, ui.dp(12), 0, ui.dp(12));
             LinearLayout txt = ui.column();
             txt.addView(ui.text(s.name(), 14, Ui.FG, false));
-            String kind = switch (s.type()) { case "folder" -> "folder on this phone"; case "github" -> "github · " + s.where(); case "local" -> "pasted"; default -> "helm · " + s.sub(); };
+            String kind = switch (s.type()) { case "folder" -> "folder on this phone"; case "github" -> "github · " + s.where(); case "local" -> "pasted"; default -> s.sub().isEmpty() ? "helm · no folder: reads nothing, remove it" : "helm · " + s.sub(); };
             txt.addView(ui.text(kind, 11, Ui.FG_DIM, false));
             r.addView(txt, new LinearLayout.LayoutParams(0, -2, 1));
             TextView del = ui.text("remove", 11, Ui.FG_DIM, false);
@@ -300,8 +300,9 @@ final class Steps {
         if (Config.helmBases(a).length > 0) {
             TextView notes = ui.button("read notes from it  ›", Ui.FG_MID);
             notes.setOnClickListener(v -> pasteBox("helm notes", "folder on the server (e.g. notes)", null, (folder, unused) -> {
-                String sub = folder.trim().isEmpty() ? "" : folder.trim().replaceAll("/?$", "/");
-                Notes.add(a, "helm", "helm notes", "", sub);
+                String sub = Notes.folder(folder);
+                if (sub.isEmpty()) return "name a folder: only notes inside it are read";
+                Notes.add(a, "helm", "helm · " + sub.replaceAll("/$", ""), "", sub);
                 Toast.makeText(a, "added", Toast.LENGTH_SHORT).show();
                 return null;
             }));

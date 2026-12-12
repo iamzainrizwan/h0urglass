@@ -105,6 +105,7 @@ final class Notes {
                     default -> listHelm(c, s);
                 };
                 write(idx, String.join("\n", paths));
+                prune(c, s, paths);
                 prefetch(c, s, paths);
             } catch (Exception e) {
                 paths = new ArrayList<>();
@@ -150,7 +151,7 @@ final class Notes {
     private static List<String> listGithub(Source s) throws Exception {
         JSONObject tree = new JSONObject(get("https://api.github.com/repos/" + s.where() + "/git/trees/HEAD?recursive=1"));
         JSONArray items = tree.getJSONArray("tree");
-        String sub = s.sub().isEmpty() ? "" : s.sub().replaceAll("/?$", "/");
+        String sub = folder(s.sub());
         List<String> out = new ArrayList<>();
         for (int i = 0; i < items.length(); i++) {
             JSONObject it = items.getJSONObject(i);
@@ -162,12 +163,18 @@ final class Notes {
         return out;
     }
 
-    /** helm's file API: markdown under the source's folder. */
+    /**
+     * helm's file API: notes under the source's folder and nothing else. A source with no
+     * folder lists nothing: helm serves the whole server (applications, plans, everything),
+     * so reading all of it is never what a source means.
+     */
     private static List<String> listHelm(Context c, Source s) throws Exception {
+        String root = folder(s.sub());
+        if (root.isEmpty()) return new ArrayList<>();
         for (String base : Config.helmBases(c)) {
             try {
                 List<String> found = new ArrayList<>();
-                walkHelm(new JSONObject(get(base + "/files/tree")), found, s.sub());
+                walkHelm(new JSONObject(get(base + "/files/tree")), found, root);
                 return found;
             } catch (Exception ignored) {
             }
@@ -175,15 +182,35 @@ final class Notes {
         throw new Exception("helm unreachable");
     }
 
-    private static void walkHelm(JSONObject node, List<String> out, String root) throws Exception {
-        String path = node.optString("path");
+    /** root is a folder ending in "/": only files inside it, and only folders on the way to or inside it are walked. */
+    static void walkHelm(JSONObject node, List<String> out, String root) throws Exception {
+        String path = node.optString("path").replaceFirst("^/+", "");
         if ("file".equals(node.optString("type"))) {
             if (path.startsWith(root) && supported(path) && !path.endsWith(".pdf") && !path.endsWith(".docx")) out.add(path);
             return;
         }
-        if (!root.isEmpty() && !path.isEmpty() && !path.equals(root.replaceAll("/$", "")) && !path.startsWith(root) && !root.startsWith(path + "/")) return;
+        String dir = path.isEmpty() ? "" : path.replaceAll("/?$", "/");
+        if (!dir.startsWith(root) && !root.startsWith(dir)) return;
         JSONArray kids = node.optJSONArray("children");
         if (kids != null) for (int i = 0; i < kids.length(); i++) walkHelm(kids.getJSONObject(i), out, root);
+    }
+
+    /** "notes", "/notes/", "./notes" -> "notes/"; blank -> "" (the whole source). */
+    static String folder(String sub) {
+        String f = sub == null ? "" : sub.trim().replaceFirst("^(\\./|/)+", "").replaceAll("/+$", "");
+        return f.isEmpty() ? "" : f + "/";
+    }
+
+    /** Drops saved copies of notes no longer in a source's listing (a narrowed folder, deleted notes). */
+    private static void prune(Context c, Source s, List<String> paths) {
+        java.util.Set<String> keep = new java.util.HashSet<>();
+        keep.add("index.txt");
+        for (String rest : paths) {
+            String path = rest.contains("\t") ? rest.substring(0, rest.indexOf('\t')) : rest;
+            keep.add(cached(c, s, path).getName());
+        }
+        File[] fs = dir(c, s.id()).listFiles();
+        if (fs != null) for (File f : fs) if (!keep.contains(f.getName()) && !f.getName().endsWith(".part")) f.delete();
     }
 
     // ── pasted notes: a "local" source in the app's own storage
