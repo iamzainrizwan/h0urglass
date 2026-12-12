@@ -60,7 +60,6 @@ final class LearnContent {
         chips(col, redraw);
         if (dueBanks != null && !dueBanks.isEmpty()) earnBack(col, dueBanks);
         reading(col, readFor);
-        remnote(col);
         week(col);
     }
 
@@ -174,7 +173,7 @@ final class LearnContent {
     }
 
     private void reading(LinearLayout col, String readFor) {
-        if (!Notes.any(a)) return;
+        if (!Notes.any(a) && RemCards.modules(a).isEmpty()) return;
         TextView right = ui.section(col, "read");
         if (readFor != null) {
             right.setText(Ui.mins(Config.readThisWindow(a, readFor)) + " / " + Ui.mins(Config.READ_TO_EARN_MS) + " to earn");
@@ -182,6 +181,8 @@ final class LearnContent {
         } else {
             right.setText(Ui.mins(Config.READ_TO_EARN_MS) + " earns a refresh");
         }
+        remnote(col);
+        if (!Notes.any(a)) return;
         List<Notes.Note> notes = notesCache;
         if (notes == null) {
             col.addView(ui.text("loading…", 12, Ui.FG_DIM, false));
@@ -190,11 +191,23 @@ final class LearnContent {
         if (notes.isEmpty()) col.addView(ui.text("no notes found in your sources", 12, Ui.FG_DIM, false));
         LinearLayout list = ui.column();
         col.addView(list);
+        // grouped by where they come from (notes arrive source by source), a heading per source
+        java.util.Map<String, Integer> counts = new java.util.HashMap<>();
+        String[] origins = new String[notes.size()];
+        List<Notes.Source> sources = Notes.sources(a);
+        for (int i = 0; i < notes.size(); i++) {
+            origins[i] = Notes.origin(sources, notes.get(i).path());
+            counts.merge(origins[i], 1, Integer::sum);
+        }
         int[] built = {0};
         Runnable more = () -> {
             int to = Math.min(notes.size(), Math.max(notesShown, built[0] + PAGE));
             if (built[0] > 0) notesShown = to;
-            for (int i = built[0]; i < to; i++) noteRow(list, notes.get(i), readFor);
+            for (int i = built[0]; i < to; i++) {
+                if (i == 0 || !origins[i].equals(origins[i - 1])) originHead(list, origins[i], counts.get(origins[i]));
+                noteRow(list, notes.get(i), origins[i], readFor);
+            }
+            built[0] = to;
         };
         more.run();
         if (built[0] >= notes.size()) return;
@@ -213,11 +226,24 @@ final class LearnContent {
         if (list.isAttachedToWindow()) list.getViewTreeObserver().addOnScrollChangedListener(near); // a re-render: already on screen
     }
 
-    /** The RemNote modules being studied, each opening its cards to read through. */
+    /** A source's heading in the notes list. */
+    private void originHead(LinearLayout list, String name, int n) {
+        LinearLayout r = ui.row();
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, ui.dp(list.getChildCount() == 0 ? 4 : 22), 0, ui.dp(4));
+        r.addView(ui.text(name.toLowerCase(java.util.Locale.UK), 11, Ui.PURPLE_BRIGHT, true), new LinearLayout.LayoutParams(0, -2, 1));
+        r.addView(ui.text(n + (n == 1 ? " note" : " notes"), 10, Ui.FG_DIM, false));
+        list.addView(r);
+    }
+
+    /** The RemNote modules being studied, under their own heading, each opening its cards to read through. */
     private void remnote(LinearLayout col) {
         List<String> mods = RemCards.modules(a);
         if (mods.isEmpty()) return;
-        ui.section(col, "remnote cards").setText("read through");
+        LinearLayout list = ui.column();
+        col.addView(list);
+        originHead(list, "remnote", mods.size());
+        ((TextView) ((LinearLayout) list.getChildAt(0)).getChildAt(1)).setText(mods.size() + (mods.size() == 1 ? " module" : " modules"));
         for (String m : mods) {
             LinearLayout r = ui.row();
             r.setGravity(Gravity.CENTER_VERTICAL);
@@ -229,11 +255,14 @@ final class LearnContent {
             bg.addState(new int[]{android.R.attr.state_pressed}, new android.graphics.drawable.ColorDrawable(Ui.SURFACE));
             r.setBackground(bg);
             r.setOnClickListener(v -> a.startActivity(new Intent(a, RemBrowseActivity.class).putExtra("module", m)));
-            col.addView(r);
+            list.addView(r);
         }
     }
 
-    private void noteRow(LinearLayout list, Notes.Note n, String readFor) {
+    private void noteRow(LinearLayout list, Notes.Note note, String origin, String readFor) {
+        // the source is the heading above: drop it from the title ("helm notes · patterns · x")
+        String full = note.title().startsWith(origin + " · ") ? note.title().substring(origin.length() + 3) : note.title();
+        Notes.Note n = new Notes.Note(note.path(), full);
         LinearLayout r = ui.row();
         r.setPadding(0, ui.dp(12), 0, ui.dp(12));
         LinearLayout t = ui.column();

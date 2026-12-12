@@ -404,6 +404,14 @@ final class Notes {
         throw new Exception("helm unreachable");
     }
 
+    /** Where a note comes from, as a heading: "built-in", or its source's name. */
+    static String origin(List<Source> sources, String id) {
+        if (isBuiltIn(id)) return "built-in";
+        String src = id.substring(0, Math.max(0, id.indexOf(':')));
+        for (Source s : sources) if (s.id().equals(src)) return s.name();
+        return "notes";
+    }
+
     /** "sub/patterns/sliding-window.md" -> "patterns · sliding window". */
     static String title(String path, String sub) {
         String rel = !sub.isEmpty() && path.startsWith(sub) ? path.substring(sub.length()) : path;
