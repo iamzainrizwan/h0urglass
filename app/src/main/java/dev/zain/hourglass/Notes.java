@@ -109,7 +109,7 @@ final class Notes {
             if (files != null) Collections.addAll(have, files);
         } catch (Exception ignored) {
         }
-        for (String[] b : BUILT_IN) if (have.contains(b[0])) out.add(new Note(BUILTIN + ":" + b[0], "cs · " + b[1]));
+        for (String[] b : BUILT_IN) if (have.contains(b[0])) out.add(new Note(BUILTIN + ":" + b[0], "built-in · " + b[1]));
         return out;
     }
 

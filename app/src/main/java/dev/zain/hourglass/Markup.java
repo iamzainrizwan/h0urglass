@@ -84,7 +84,7 @@ final class Markup {
                 out.append(latex(m.group(2)));
                 tint(out, start, Ui.PURPLE_BRIGHT);
             } else if (m.group(3) != null) {
-                out.append(m.group(3));
+                out.append(format(m.group(3))); // **O(n^2)**: exponents and code inside bold still render
                 out.setSpan(new StyleSpan(Typeface.BOLD), start, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 tint(out, start, Ui.FG_BRIGHT);
             } else if (m.group(4) != null) {
