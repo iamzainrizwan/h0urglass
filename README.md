@@ -23,6 +23,7 @@ flashcards:
 - json: `[{"q": "...", "a": "...", "w": ["...", "...", "..."], "x": "why", "t": "topic"}]`
 - pasted text, one card per line: `question :: answer`
 - photos of paper flashcards, marked yourself
+- remnote, through a helm server: the cards of the modules you've set to "currently studying", put there by [m3m0](https://github.com/iamzainrizwan/m3m0)'s `sync`. maths, pictures, cloze gaps and lists show as they do in remnote; you mark them yourself (again, hard, good, easy), and a list shows one line at a time with a tick or a cross each. a card is due when remnote and the phone both say so, and answers stay on the phone
 - cards without wrong answers get them from other cards in the deck; everything uses spaced repetition
 
 notes:

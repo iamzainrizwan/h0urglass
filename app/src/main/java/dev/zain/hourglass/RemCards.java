@@ -106,7 +106,8 @@ final class RemCards {
                     Widgets.updateAll(c);
                 }
                 return;
-            } catch (Exception ignored) { // next base
+            } catch (Exception e) { // next base
+                android.util.Log.i("h0urglass", "remnote fetch from " + base + ": " + e);
             }
         }
         synchronized (RemCards.class) { lastFetch = 0; } // nothing answered: try again next open
