@@ -215,7 +215,7 @@ public class LearnActivity extends Activity {
             return;
         }
         if (downtime()) {
-            rest.add(tile(ways, Ui.PURPLE_BRIGHT, "learn instead", "›", Cards.dueCount(this) + " cards due · nothing earns past downtime", 0, 0,
+            rest.add(tile(ways, Ui.PURPLE_BRIGHT, "learn instead", "›", (Cards.dueCount(this) + RemCards.dueCount(this)) + " cards due · nothing earns past downtime", 0, 0,
                     () -> scroll.smoothScrollTo(0, below == null ? 0 : below.getTop())));
             return;
         }

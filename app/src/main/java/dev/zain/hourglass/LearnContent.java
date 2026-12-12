@@ -66,7 +66,7 @@ final class LearnContent {
     private void due(LinearLayout col) {
         int[] week = weekRight();
         Ui.Pane p = ui.pane(col, "due today", week[0] == 0 ? null : Math.round(100f * week[1] / week[0]) + "% right this week");
-        int due = Cards.dueCount(a), size = Cards.size(a), seen = Cards.progress(a)[0];
+        int due = Cards.dueCount(a) + RemCards.dueCount(a), size = Cards.size(a), seen = Cards.progress(a)[0];
         LinearLayout r = ui.row();
         r.setGravity(Gravity.BOTTOM);
         r.addView(new DotView(a, String.valueOf(due), 7, Ui.PURPLE_BRIGHT));
@@ -121,6 +121,7 @@ final class LearnContent {
 
     private void chips(LinearLayout col, Runnable redraw) {
         List<String> topics = Cards.topics(a);
+        for (String m : RemCards.modules(a)) if (!topics.contains(m)) topics.add(m); // RemNote modules being studied
         if (topics.isEmpty()) return;
         HorizontalScrollView hs = new HorizontalScrollView(a);
         hs.setHorizontalScrollBarEnabled(false);

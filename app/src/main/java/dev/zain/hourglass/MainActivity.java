@@ -95,6 +95,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (steps != null) top().show(); // null: setup hasn't run, and this is closing
         CardSync.now(this); // pick up cards answered in Claude Code
+        RemCards.refresh(this); // RemNote cards m3m0 put on helm
     }
 
     @Override

@@ -48,6 +48,11 @@ public class QuizActivity extends Activity {
     /** Where this earning quiz's progress is saved (null for practice), and when that save lapses. */
     private String saveKey;
     private long saveUntil;
+    /** The RemNote card showing (null: a deck card), and how it was graded. */
+    private RemCards.Card rem;
+    private int remGrade;
+    private String remLines;
+    private static final java.util.Random RNG = new java.util.Random();
 
     /** Right answers needed: the budget's cards (or the boost's), plus its miss cost per wrong guess. */
     private int target() {
@@ -103,9 +108,12 @@ public class QuizActivity extends Activity {
     private void next() {
         Cards.Card fromPage = pageCards ? Cards.nextIn(this, page, Config.readSections(this, page), Config.PAGE_QUESTIONS)
                 : pageQuiz != null ? pageQuiz.next() : null;
-        Cards.Card card = fromPage != null ? fromPage : Cards.next(this, topic); // trivia if the page has too little to ask about
+        RemCards.Card rc = page == null ? pickRem() : null;
+        Cards.Card card = rc != null ? null : fromPage != null ? fromPage : Cards.next(this, topic); // trivia if the page has too little to ask about
+        if (card == null && rc == null && page == null) rc = RemCards.next(this, null, true); // no decks on: RemNote alone
         nextBar.setVisibility(View.GONE);
-        if (card == null) { empty(); return; }
+        if (card == null && rc == null) { empty(); return; }
+        rem = rc;
         answered = false;
         asked++;
         col.removeAllViews();
@@ -144,13 +152,14 @@ public class QuizActivity extends Activity {
 
         LinearLayout body = ui.column();
         this.card = body;
-        android.text.SpannableStringBuilder tb = new android.text.SpannableStringBuilder("[" + card.topic() + "]");
+        android.text.SpannableStringBuilder tb = new android.text.SpannableStringBuilder("[" + (rc != null ? rc.module() : card.topic()) + "]");
         tb.setSpan(new android.text.style.ForegroundColorSpan(Ui.COMMENT), 0, 1, 0);
         tb.setSpan(new android.text.style.ForegroundColorSpan(Ui.COMMENT), tb.length() - 1, tb.length(), 0);
         TextView topic = ui.text("", 11, Ui.RED_BRIGHT, false);
         topic.setText(tb);
         topic.setPadding(0, ui.dp(28), 0, ui.dp(10));
         body.addView(topic);
+        if (rc != null) { remCard(rc, body); col.addView(body); Ui.stagger(body, ui.dp(10), 45); return; }
         if (Cards.isPhoto(card)) { photo(card, body); col.addView(body); Ui.stagger(body, ui.dp(10), 45); return; }
         TextView q = ui.text("", 18, Ui.FG_BRIGHT, false);
         q.setText(Markup.inline(card.question()));
@@ -181,6 +190,128 @@ public class QuizActivity extends Activity {
         col.addView(body);
 
         Ui.stagger(body, ui.dp(10), 45);
+    }
+
+    /**
+     * A RemNote card for this quiz, or null for a deck card: only that module's cards when practice
+     * is on a RemNote module, none on a deck topic, otherwise half the time when one is due.
+     */
+    private RemCards.Card pickRem() {
+        if (topic != null) return RemCards.isModule(this, topic) ? RemCards.next(this, topic, true) : null;
+        return RNG.nextBoolean() ? RemCards.next(this, null, false) : null;
+    }
+
+    /**
+     * A RemNote card, self-graded. Basic and cloze: show the answer, then again / hard / good / easy.
+     * List: each line shows in turn and gets a tick or a cross (all ticked = good, one cross =
+     * hard, more = again); a line missed last time carries a red dot.
+     */
+    private void remCard(RemCards.Card rc, LinearLayout body) {
+        remLines = null;
+        if (!rc.path().isEmpty()) {
+            TextView where = ui.text(rc.path().toLowerCase(java.util.Locale.UK), 11, Ui.FG_DIM, false);
+            where.setPadding(0, 0, 0, ui.dp(12));
+            body.addView(where);
+        }
+        for (int i = 0; i < rc.q().length(); i++) body.addView(RemView.line(ui, rc.q().optJSONArray(i), 18, Ui.FG_BRIGHT));
+        View rule = new View(this);
+        rule.setBackgroundColor(Ui.GREY0);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, ui.dp(1));
+        rp.topMargin = ui.dp(18);
+        rp.bottomMargin = ui.dp(14);
+        LinearLayout answer = ui.column();
+        TextView show = ui.button(rc.list() ? "show the first line" : "show answer", Ui.FG_MID);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
+        sp.topMargin = ui.dp(20);
+        if (rc.list()) {
+            java.util.Set<Integer> before = RemCards.missedLines(this, rc);
+            int n = rc.a().length();
+            View[] hidden = new View[n];
+            LinearLayout[] rows = new LinearLayout[n];
+            java.util.Set<Integer> crosses = new java.util.TreeSet<>();
+            for (int i = 0; i < n; i++) {
+                LinearLayout row = ui.row();
+                row.setGravity(Gravity.TOP);
+                row.setPadding(0, ui.dp(6), 0, ui.dp(6));
+                TextView num = ui.text(rc.ordered() ? (i + 1) + "." : "•", 15, before.contains(i) ? Ui.RED_BRIGHT : Ui.COMMENT, false);
+                if (before.contains(i)) num.setText((rc.ordered() ? (i + 1) + "." : "•") + "●");
+                num.setMinWidth(ui.dp(30));
+                row.addView(num);
+                TextView dots = ui.text("· · ·", 15, Ui.COMMENT, false);
+                hidden[i] = dots;
+                row.addView(dots, new LinearLayout.LayoutParams(0, -2, 1));
+                rows[i] = row;
+                answer.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            }
+            int[] at = {0};
+            Runnable[] reveal = new Runnable[1];
+            reveal[0] = () -> {
+                int i = at[0];
+                LinearLayout row = rows[i];
+                row.removeView(hidden[i]);
+                row.addView(RemView.line(ui, rc.a().optJSONArray(i), 15, Ui.FG_BRIGHT), 1, new LinearLayout.LayoutParams(0, -2, 1));
+                LinearLayout marks = ui.row();
+                TextView no = ui.text(" ✗ ", 16, Ui.RED_BRIGHT, true), yes = ui.text(" ✓ ", 16, Ui.BLUE_BRIGHT, true);
+                for (TextView m : new TextView[]{no, yes}) {
+                    m.setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(4));
+                    m.setBackground(ui.invert(Ui.GREY0, Ui.FG, false));
+                }
+                LinearLayout.LayoutParams yp = new LinearLayout.LayoutParams(-2, -2);
+                yp.leftMargin = ui.dp(8);
+                marks.addView(no);
+                marks.addView(yes, yp);
+                row.addView(marks);
+                View.OnClickListener mark = v -> {
+                    if (answered) return;
+                    boolean miss = v == no;
+                    row.removeView(marks);
+                    TextView done = ui.text(miss ? "✗" : "✓", 15, miss ? Ui.RED_BRIGHT : Ui.BLUE_BRIGHT, true);
+                    done.setPadding(ui.dp(10), 0, 0, 0);
+                    row.addView(done);
+                    if (miss) crosses.add(i);
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                    if (++at[0] < n) { reveal[0].run(); return; }
+                    answered = true;
+                    remLines = (n - crosses.size()) + "/" + n + " lines";
+                    remSettle(rc, RemCards.gradeForLines(n, crosses.size()), crosses, v, body);
+                };
+                no.setOnClickListener(mark);
+                yes.setOnClickListener(mark);
+                handler.post(() -> ((ScrollView) col.getParent()).smoothScrollTo(0, body.getBottom()));
+            };
+            show.setOnClickListener(v -> { show.setVisibility(View.GONE); if (n > 0) reveal[0].run(); else remSettle(rc, 2, crosses, v, body); });
+            body.addView(rule, rp);
+            body.addView(answer);
+            body.addView(show, sp);
+            return;
+        }
+        show.setOnClickListener(v -> {
+            show.setVisibility(View.GONE);
+            body.addView(rule, body.indexOfChild(show), rp);
+            for (int i = 0; i < rc.a().length(); i++) answer.addView(RemView.line(ui, rc.a().optJSONArray(i), 16, Ui.FG_BRIGHT));
+            body.addView(answer, body.indexOfChild(show));
+            LinearLayout grades = ui.row();
+            for (int g = 0; g < 4; g++) {
+                int grade = g;
+                TextView b = ui.button(RemCards.GRADES[g], g == 0 ? Ui.RED_BRIGHT : g == 2 ? Ui.BLUE_BRIGHT : Ui.FG_MID);
+                b.setOnClickListener(x -> { if (answered) return; answered = true; grades.setVisibility(View.GONE); remSettle(rc, grade, null, x, body); });
+                LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(0, -2, 1);
+                if (g > 0) gp.leftMargin = ui.dp(6);
+                grades.addView(b, gp);
+            }
+            LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, -2);
+            gp.topMargin = ui.dp(20);
+            body.addView(grades, gp);
+            handler.post(() -> ((ScrollView) col.getParent()).smoothScrollTo(0, body.getBottom()));
+        });
+        body.addView(show, sp);
+    }
+
+    /** Again is honest, like idk: it costs no extra cards, but it counts as wrong on the heatmap. */
+    private void remSettle(RemCards.Card rc, int grade, java.util.Set<Integer> missedLines, View chosen, LinearLayout body) {
+        RemCards.grade(this, rc, grade, missedLines);
+        remGrade = grade;
+        settle(null, grade > 0, false, grade > 0 ? chosen : null, body);
     }
 
     /** A photo card: the front, then "show answer" reveals the back, then you mark it yourself. */
@@ -311,7 +442,7 @@ public class QuizActivity extends Activity {
             if (this.card != null) Tear.play(this.card, ui.dp(1));
         }
         justScored = ok;
-        Cards.record(this, card, ok);
+        if (rem == null) Cards.record(this, card, ok); // a RemNote card is recorded with its grade
         if (!idk) Config.countPractice(this, ok); // every answer counts on the heatmap, earning ones too
         if (pkg == null && !idk) streak = ok ? streak + 1 : 0;
         // the score and bar move as soon as the answer lands, not on the next card
@@ -409,23 +540,24 @@ public class QuizActivity extends Activity {
         LinearLayout text = ui.column();
         text.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(14));
         TextView verdict = ui.text("", 12, ok ? Ui.BLUE_BRIGHT : Ui.RED_BRIGHT, true);
-        verdict.setText(Cards.isPhoto(card) ? (ok ? "got it" : "not yet: it'll come back soon")
+        verdict.setText(rem != null ? (remLines == null ? "" : remLines + " · ") + RemCards.GRADES[remGrade] + (ok ? "" : ": it'll come back soon")
+                : Cards.isPhoto(card) ? (ok ? "got it" : "not yet: it'll come back soon")
                 : ok ? "right" : android.text.TextUtils.concat("the answer: ", Markup.inline(card.answer())));
         text.addView(verdict);
-        if (!card.why().isEmpty()) {
+        if (rem == null && !card.why().isEmpty()) {
             TextView why = ui.text("", 14, Ui.FG, false);
             why.setText(Markup.inline(card.why()));
             why.setLineSpacing(0, 1.35f);
             why.setPadding(0, ui.dp(8), 0, 0);
             text.addView(why);
         }
-        long back = Cards.dueIn(this, card);
+        long back = rem != null ? RemCards.dueIn(this, rem) : Cards.dueIn(this, card);
         if (back >= 0) {
             TextView when = ui.text("back in " + Ui.span(back), 11, Ui.FG_DIM, false);
             when.setPadding(0, ui.dp(10), 0, 0);
             text.addView(when);
         }
-        String link = page == null ? Cards.link(this, card) : null; // mid-check you've just read it
+        String link = page == null && rem == null ? Cards.link(this, card) : null; // mid-check you've just read it
         if (link != null) {
             String note = link.substring(0, link.indexOf('#')), section = link.substring(link.indexOf('#') + 1);
             TextView read = ui.text("read: " + Notes.title(note) + " › " + section.toLowerCase(java.util.Locale.UK) + "  ›", 12, Ui.PURPLE_BRIGHT, false);
