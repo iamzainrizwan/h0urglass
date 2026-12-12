@@ -30,7 +30,7 @@ import java.util.concurrent.Executors;
  */
 final class RemCards {
     /** A card: kind is basic, cloze or list; q and a are lines of parts (see m3m0's sync.rs). */
-    record Card(String id, String module, String path, String kind, boolean ordered, long remDue, JSONArray q, JSONArray a) {
+    record Card(String id, String rem, String dir, String module, String path, String kind, boolean ordered, long remDue, JSONArray q, JSONArray a) {
         boolean list() { return "list".equals(kind); }
     }
 
@@ -172,7 +172,7 @@ final class RemCards {
         for (int i = 0; a != null && i < a.length(); i++) {
             JSONObject o = a.optJSONObject(i);
             if (o == null || o.optJSONArray("q") == null) continue;
-            deck.add(new Card(o.optString("id"), o.optString("module"), o.optString("path"), o.optString("kind", "basic"),
+            deck.add(new Card(o.optString("id"), o.optString("rem"), o.optString("dir", "f"), o.optString("module"), o.optString("path"), o.optString("kind", "basic"),
                     o.optBoolean("ordered"), o.optLong("due"), o.optJSONArray("q"),
                     o.optJSONArray("a") == null ? new JSONArray() : o.optJSONArray("a")));
         }
@@ -192,6 +192,21 @@ final class RemCards {
     static synchronized int size(Context c) {
         load(c);
         return deck.size();
+    }
+
+    /**
+     * A module's cards to read through, in outline order: one per rem (its forward card, the
+     * backward one only when there's no other), so a two-way card isn't listed twice.
+     */
+    static synchronized List<Card> browse(Context c, String module) {
+        load(c);
+        java.util.LinkedHashMap<String, Card> byRem = new java.util.LinkedHashMap<>();
+        for (Card k : deck) {
+            if (!module.equals(k.module())) continue;
+            Card had = byRem.get(k.rem());
+            if (had == null || ("b".equals(had.dir()) && !"b".equals(k.dir()))) byRem.put(k.rem(), k);
+        }
+        return new ArrayList<>(byRem.values());
     }
 
     /** Phone due time, 0 if never answered here. */

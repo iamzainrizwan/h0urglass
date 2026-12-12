@@ -55,6 +55,7 @@
             android:launchMode="singleTask"
             android:taskAffinity="dev.zain.hourglass.learn" />
         <activity android:name=".ReaderActivity" android:exported="false" />
+        <activity android:name=".RemBrowseActivity" android:exported="false" />
         <activity android:name=".SetupActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <receiver android:name=".HeroWidget" android:exported="false" android:label="h0urglass · today">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>

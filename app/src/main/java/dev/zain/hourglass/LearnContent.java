@@ -60,6 +60,7 @@ final class LearnContent {
         chips(col, redraw);
         if (dueBanks != null && !dueBanks.isEmpty()) earnBack(col, dueBanks);
         reading(col, readFor);
+        remnote(col);
         week(col);
     }
 
@@ -210,6 +211,26 @@ final class LearnContent {
             @Override public void onViewDetachedFromWindow(View v) { v.getViewTreeObserver().removeOnScrollChangedListener(near); }
         });
         if (list.isAttachedToWindow()) list.getViewTreeObserver().addOnScrollChangedListener(near); // a re-render: already on screen
+    }
+
+    /** The RemNote modules being studied, each opening its cards to read through. */
+    private void remnote(LinearLayout col) {
+        List<String> mods = RemCards.modules(a);
+        if (mods.isEmpty()) return;
+        ui.section(col, "remnote cards").setText("read through");
+        for (String m : mods) {
+            LinearLayout r = ui.row();
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.setPadding(0, ui.dp(12), 0, ui.dp(12));
+            r.addView(ui.text(m, 13, Ui.FG, false), new LinearLayout.LayoutParams(0, -2, 1));
+            TextView n = ui.text(RemCards.browse(a, m).size() + " cards  ›", 11, Ui.PURPLE_BRIGHT, false);
+            r.addView(n);
+            android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
+            bg.addState(new int[]{android.R.attr.state_pressed}, new android.graphics.drawable.ColorDrawable(Ui.SURFACE));
+            r.setBackground(bg);
+            r.setOnClickListener(v -> a.startActivity(new Intent(a, RemBrowseActivity.class).putExtra("module", m)));
+            col.addView(r);
+        }
     }
 
     private void noteRow(LinearLayout list, Notes.Note n, String readFor) {
