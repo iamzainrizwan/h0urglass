@@ -8,6 +8,10 @@ screen time you have to earn. an android app that limits the apps you scroll, an
 
 all black, dot-matrix type, red accents. plain java on platform apis: no androidx, no kotlin, no libraries, no accounts.
 
+| home | learn | earning time back |
+|---|---|---|
+| ![home tab: screen time, windows, banks, 12-week heatmaps](docs/img/home.png) | ![learn tab: cards due, notes](docs/img/learn.png) | ![a flashcard](docs/img/quiz.png) |
+
 ## what's in it
 
 - **every limited app has a bank** of minutes that empties at midnight. each 6-hour window (00, 06, 12, 18) gives one refresh that adds the app's allowance: 5 flashcards right, or 5 minutes of reading plus 3 questions on what you read. the midnight refresh is free.
@@ -19,6 +23,10 @@ all black, dot-matrix type, red accents. plain java on platform apis: no android
 - **category caps and downtime:** a daily total across a category, and a time every limited app rests.
 - **one icon, three tabs:** home (screen time, the four windows, each bank, 12-week heatmaps; pull down to refresh), learn (cards due, earn back, notes, your streak) and settings.
 - **widgets:** today's date and helm, screen time with a dot hourglass that drains a grain a minute, and a flashcard you answer from the home screen.
+
+| reading your notes | widgets |
+|---|---|
+| ![the reader, with a reading timer](docs/img/reader.png) | ![date, screen time and flashcard widgets](docs/img/widgets.png) |
 
 ## bring your own study material
 
