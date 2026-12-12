@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320" font-family="IBM Plex Mono, monospace" font-size="20" fill="#e0e0e0"><rect width="640" height="320" fill="#000000"/>
+<text x="20" y="30" fill="#777777">full: size 3, capacity 3</text>
+<g fill="none" stroke="#e0e0e0" stroke-width="2"><rect x="20" y="44" width="60" height="50"/><rect x="80" y="44" width="60" height="50"/><rect x="140" y="44" width="60" height="50"/></g>
+<text x="44" y="77">1</text><text x="104" y="77">2</text><text x="164" y="77">3</text>
+<text x="20" y="128" fill="#ff4444">p = &amp;v[0]  (old buffer)</text>
+<text x="20" y="176" fill="#777777">push_back(4): allocate 2x, copy, free old</text>
+<g fill="none" stroke="#5a9fd4" stroke-width="2"><rect x="20" y="192" width="60" height="50"/><rect x="80" y="192" width="60" height="50"/><rect x="140" y="192" width="60" height="50"/><rect x="200" y="192" width="60" height="50"/></g>
+<g fill="none" stroke="#777777" stroke-width="2"><rect x="260" y="192" width="60" height="50"/><rect x="320" y="192" width="60" height="50"/></g>
+<g fill="#5a9fd4"><text x="44" y="225">1</text><text x="104" y="225">2</text><text x="164" y="225">3</text><text x="224" y="225">4</text></g>
+<text x="20" y="278" fill="#5a9fd4">new buffer: size 4, capacity 6</text>
+<text x="20" y="308" fill="#ff4444">p now dangles: iterators invalid</text>
+</svg>

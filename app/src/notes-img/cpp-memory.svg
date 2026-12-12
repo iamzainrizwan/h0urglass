@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="312" viewBox="0 0 640 312" font-family="IBM Plex Mono, monospace" font-size="20" fill="#e0e0e0"><rect width="640" height="300" fill="#000000"/>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5a9fd4"/></marker></defs>
+<text x="20" y="32" fill="#777777">STACK</text><text x="400" y="32" fill="#777777">HEAP</text>
+<rect x="20" y="46" width="240" height="60" fill="none" stroke="#e0e0e0" stroke-width="2"/>
+<text x="36" y="84">u: unique_ptr</text>
+<rect x="20" y="126" width="240" height="60" fill="none" stroke="#e0e0e0" stroke-width="2"/>
+<text x="36" y="164">n: int = 5</text>
+<rect x="400" y="46" width="220" height="60" fill="none" stroke="#5a9fd4" stroke-width="2"/>
+<text x="416" y="84" fill="#5a9fd4">int 7 (owned)</text>
+<line x1="260" y1="76" x2="396" y2="76" stroke="#5a9fd4" stroke-width="2" marker-end="url(#a)"/>
+<text x="20" y="226" fill="#ff4444">scope ends: stack freed</text>
+<text x="20" y="256" fill="#ff4444">u's destructor deletes int 7</text>
+<text x="20" y="286" fill="#777777">raw new with no owner: leaks</text>
+</svg>

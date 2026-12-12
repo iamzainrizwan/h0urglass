@@ -88,6 +88,14 @@ final class LearnContent {
         LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(-1, -2);
         gp.topMargin = ui.dp(16);
         p.body().addView(go, gp);
+        String topic = Config.practiceTopic(a), note = topic == null ? null : Notes.forTopic(topic);
+        if (note != null && Notes.builtInOn(a)) {
+            TextView read = ui.text("read the " + topic + " notes first  ›", 12, Ui.PURPLE_BRIGHT, false);
+            read.setTextColor(Ui.pressText(Ui.PURPLE_BRIGHT));
+            read.setPadding(0, ui.dp(14), 0, ui.dp(2));
+            read.setOnClickListener(v -> a.startActivity(new Intent(a, ReaderActivity.class).putExtra("path", note)));
+            p.body().addView(read);
+        }
     }
 
     private TextView count(int n, String what) {

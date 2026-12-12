@@ -47,7 +47,7 @@ final class PageQuiz {
         boolean inCode = false;
         for (String line : md.split("\n")) {
             if (line.startsWith("```")) { inCode = !inCode; flush(heading, para); continue; }
-            if (inCode || line.startsWith("|")) continue;
+            if (inCode || line.startsWith("|") || line.trim().startsWith("![")) continue;
             if (line.matches("#{1,4} .*")) { flush(heading, para); heading = line.replaceFirst("#+ ", ""); continue; }
             if (line.isBlank() || line.trim().matches("([-*]|\\d+\\.) .*")) flush(heading, para);
             if (!line.isBlank()) para.append(para.length() > 0 ? " " : "").append(line.trim().replaceFirst("^([-*]|\\d+\\.) ", ""));

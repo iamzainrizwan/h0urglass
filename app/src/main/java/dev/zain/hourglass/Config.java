@@ -551,5 +551,15 @@ final class Config {
         c.getSharedPreferences("reader_pos", Context.MODE_PRIVATE).edit().putFloat(path, at).apply();
     }
 
+    /** Sections (## headings) of a note that have been on screen: reading checks ask about these. */
+    static Set<String> readSections(Context c, String path) {
+        return new HashSet<>(c.getSharedPreferences("reader_pos", Context.MODE_PRIVATE).getStringSet("sections|" + path, Set.of()));
+    }
+
+    static void addReadSections(Context c, String path, Set<String> seen) {
+        Set<String> all = readSections(c, path);
+        if (all.addAll(seen)) c.getSharedPreferences("reader_pos", Context.MODE_PRIVATE).edit().putStringSet("sections|" + path, all).apply();
+    }
+
     private Config() {}
 }

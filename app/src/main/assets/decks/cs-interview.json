@@ -8,7 +8,8 @@
    "O(n)",
    "O(sqrt n)"
   ],
-  "x": "Arrays are contiguous, so the address is base + i * element size: one multiplication and one load, no scanning."
+  "x": "Arrays are contiguous, so the address is base + i * element size: one multiplication and one load, no scanning.",
+  "n": "data-structures.md#Arrays and Memory"
  },
  {
   "t": "data structures",
@@ -19,7 +20,8 @@
    "O(log n)",
    "O(n log n)"
   ],
-  "x": "Make a new node, point it at the old head, then move head. No traversal, unlike inserting at the tail without a tail pointer."
+  "x": "Make a new node, point it at the old head, then move head. No traversal, unlike inserting at the tail without a tail pointer.",
+  "n": "data-structures.md#Linked Lists"
  },
  {
   "t": "data structures",
@@ -30,7 +32,8 @@
    "O(log n)",
    "O(n log n)"
   ],
-  "x": "Everything after the insert position must shift right by one, so on average about n/2 moves. O(1) is only true at the end."
+  "x": "Everything after the insert position must shift right by one, so on average about n/2 moves. O(1) is only true at the end.",
+  "n": "data-structures.md#Arrays and Memory"
  },
  {
   "t": "data structures",
@@ -41,7 +44,8 @@
    "Sorted order",
    "Random order"
   ],
-  "x": "A stack pushes and pops at the same end, so the most recently added item comes out first: last in, first out."
+  "x": "A stack pushes and pops at the same end, so the most recently added item comes out first: last in, first out.",
+  "n": "data-structures.md#Stacks, Queues, Deques"
  },
  {
   "t": "data structures",
@@ -52,7 +56,8 @@
    "Largest first",
    "Hash order"
   ],
-  "x": "A queue adds at the back and removes from the front, so the oldest item leaves first: first in, first out."
+  "x": "A queue adds at the back and removes from the front, so the oldest item leaves first: first in, first out.",
+  "n": "data-structures.md#Stacks, Queues, Deques"
  },
  {
   "t": "data structures",
@@ -63,7 +68,8 @@
    "Random insert in the middle",
    "Sorted insertion"
   ],
-  "x": "A deque is usually a ring buffer or block list with head and tail access, so both ends are cheap. The middle is not."
+  "x": "A deque is usually a ring buffer or block list with head and tail access, so both ends are cheap. The middle is not.",
+  "n": "data-structures.md#Stacks, Queues, Deques"
  },
  {
   "t": "data structures",
@@ -74,7 +80,8 @@
    "O(n)",
    "O(n log n)"
   ],
-  "x": "Hashing jumps straight to a bucket, and with a decent hash and load factor buckets stay short. O(log n) would be a tree."
+  "x": "Hashing jumps straight to a bucket, and with a decent hash and load factor buckets stay short. O(log n) would be a tree.",
+  "n": "data-structures.md#Hash Maps"
  },
  {
   "t": "data structures",
@@ -85,7 +92,8 @@
    "O(log n)",
    "O(n^2)"
   ],
-  "x": "If all keys land in one bucket the structure degrades to one list, so you scan up to n entries. (Java 8+ treeifies long chains, giving O(log n), but plain lists are O(n).)"
+  "x": "If all keys land in one bucket the structure degrades to one list, so you scan up to n entries. (Java 8+ treeifies long chains, giving O(log n), but plain lists are O(n).)",
+  "n": "data-structures.md#Collisions and Load Factor"
  },
  {
   "t": "data structures",
@@ -96,7 +104,8 @@
    "collisions / entries",
    "bytes used / total memory"
   ],
-  "x": "Load factor = n / m. It decides when to resize: a higher value means longer chains or more probing."
+  "x": "Load factor = n / m. It decides when to resize: a higher value means longer chains or more probing.",
+  "n": "data-structures.md#Collisions and Load Factor"
  },
  {
   "t": "data structures",
@@ -107,7 +116,8 @@
    "1.0",
    "0.6667"
   ],
-  "x": "0.75 is the default trade-off between memory and collision cost. The table resizes once size exceeds capacity * 0.75."
+  "x": "0.75 is the default trade-off between memory and collision cost. The table resizes once size exceeds capacity * 0.75.",
+  "n": "data-structures.md#Collisions and Load Factor"
  },
  {
   "t": "data structures",
@@ -118,7 +128,8 @@
    "O(log n)",
    "O(n^2)"
   ],
-  "x": "Table size changes, so each key's bucket index (hash mod size) changes. Every entry must be reinserted, not just copied."
+  "x": "Table size changes, so each key's bucket index (hash mod size) changes. Every entry must be reinserted, not just copied.",
+  "n": "data-structures.md#Collisions and Load Factor"
  },
  {
   "t": "data structures",
@@ -129,7 +140,8 @@
    "O(n)",
    "O(n log n)"
   ],
-  "x": "A resize costs O(n) but happens only after doubling, so the total over n inserts is O(n) and each insert averages O(1)."
+  "x": "A resize costs O(n) but happens only after doubling, so the total over n inserts is O(n) and each insert averages O(1).",
+  "n": "data-structures.md#Collisions and Load Factor"
  },
  {
   "t": "data structures",
@@ -138,9 +150,10 @@
   "w": [
    "Separate chaining",
    "Bucket linked lists",
-   "Cuckoo trees"
+   "Bucket arrays of trees"
   ],
-  "x": "Open addressing stores entries in the table itself and probes other slots on collision. Chaining uses external lists."
+  "x": "Open addressing stores entries in the table itself and probes other slots on collision. Chaining uses external lists.",
+  "n": "data-structures.md#Collisions and Load Factor"
  },
  {
   "t": "data structures",
@@ -151,7 +164,8 @@
    "O(n)",
    "O(n log n)"
   ],
-  "x": "A balanced BST discards about half the remaining nodes each comparison, so the depth is about log2 n. O(1) needs hashing."
+  "x": "A balanced BST discards about half the remaining nodes each comparison, so the depth is about log2 n. O(1) needs hashing.",
+  "n": "data-structures.md#Binary Search Trees"
  },
  {
   "t": "data structures",
@@ -162,7 +176,8 @@
    "O(1)",
    "O(n log n)"
   ],
-  "x": "Sorted insertions make every node a right child, so the tree is a linked list of height n. Balancing (AVL, red-black) prevents this."
+  "x": "Sorted insertions make every node a right child, so the tree is a linked list of height n. Balancing (AVL, red-black) prevents this.",
+  "n": "data-structures.md#Binary Search Trees"
  },
  {
   "t": "data structures",
@@ -173,7 +188,8 @@
    "Insertion order",
    "Reverse sorted only"
   ],
-  "x": "Left subtree < node < right subtree, so visiting left, node, right produces ascending order. Level by level is BFS."
+  "x": "Left subtree < node < right subtree, so visiting left, node, right produces ascending order. Level by level is BFS.",
+  "n": "data-structures.md#Binary Search Trees"
  },
  {
   "t": "data structures",
@@ -184,7 +200,8 @@
    "Every leaf has the same depth",
    "Left subtree is never taller"
   ],
-  "x": "The height balance factor must stay in {-1, 0, 1} at every node. Equal node counts or equal leaf depth is far stricter than AVL requires."
+  "x": "The height balance factor must stay in {-1, 0, 1} at every node. Equal node counts or equal leaf depth is far stricter than AVL requires.",
+  "n": "data-structures.md#Balanced Trees"
  },
  {
   "t": "data structures",
@@ -195,7 +212,8 @@
    "sqrt(n)",
    "n / 2"
   ],
-  "x": "Red-black rules (no red-red, equal black height on all paths) mean the longest path is at most twice the shortest, giving height <= 2 log2(n+1)."
+  "x": "Red-black rules (no red-red, equal black height on all paths) mean the longest path is at most twice the shortest, giving height <= 2 log2(n+1).",
+  "n": "data-structures.md#Balanced Trees"
  },
  {
   "t": "data structures",
@@ -206,7 +224,8 @@
    "Not guaranteed O(log n)",
    "Gives O(1) lookups but slower inserts overall"
   ],
-  "x": "AVL is stricter (height about 1.44 log n vs 2 log n), so lookups are slightly faster. The cost is more rotations on insert and delete."
+  "x": "AVL is stricter (height about 1.44 log n vs 2 log n), so lookups are slightly faster. The cost is more rotations on insert and delete.",
+  "n": "data-structures.md#Balanced Trees"
  },
  {
   "t": "data structures",
@@ -217,7 +236,8 @@
    "O(n)",
    "O(n log n)"
   ],
-  "x": "The min is always at the root (index 0), so peeking is just a read. Extracting it is what costs O(log n)."
+  "x": "The min is always at the root (index 0), so peeking is just a read. Extracting it is what costs O(log n).",
+  "n": "data-structures.md#Heaps"
  },
  {
   "t": "data structures",
@@ -228,7 +248,8 @@
    "O(n)",
    "O(n log n)"
   ],
-  "x": "The new item goes at the end and sifts up at most the height of the tree, about log2 n swaps. Average is actually O(1), but worst case is O(log n)."
+  "x": "The new item goes at the end and sifts up at most the height of the tree, about log2 n swaps. Average is actually O(1), but worst case is O(log n).",
+  "n": "data-structures.md#Heaps"
  },
  {
   "t": "data structures",
@@ -239,7 +260,8 @@
    "O(log n)",
    "O(n^2)"
   ],
-  "x": "Bottom-up heapify does most of its work on nodes near the leaves, which sift down very little. The sum of heights is O(n), not n log n."
+  "x": "Bottom-up heapify does most of its work on nodes near the leaves, which sift down very little. The sum of heights is O(n), not n log n.",
+  "n": "data-structures.md#Heaps"
  },
  {
   "t": "data structures",
@@ -250,7 +272,8 @@
    "O(n)",
    "O(sqrt n)"
   ],
-  "x": "Remove the root, move the last element there, then sift down along one path of length log2 n. Peeking is O(1), extracting is not."
+  "x": "Remove the root, move the last element there, then sift down along one path of length log2 n. Peeking is O(1), extracting is not.",
+  "n": "data-structures.md#Heaps"
  },
  {
   "t": "data structures",
@@ -261,7 +284,8 @@
    "i+1 and i+2",
    "i/2 and i/2+1"
   ],
-  "x": "For 0-based indexing the children of i sit at 2i+1 and 2i+2 (parent is (i-1)/2). 2i and 2i+1 is the 1-based rule."
+  "x": "For 0-based indexing the children of i sit at 2i+1 and 2i+2 (parent is (i-1)/2). 2i and 2i+1 is the 1-based rule.",
+  "n": "data-structures.md#Heaps"
  },
  {
   "t": "data structures",
@@ -272,7 +296,8 @@
    "O(1)",
    "O(n log n)"
   ],
-  "x": "A heap only orders parent vs child, not siblings or subtrees, so you can't prune. A scan of all n items is needed."
+  "x": "A heap only orders parent vs child, not siblings or subtrees, so you can't prune. A scan of all n items is needed.",
+  "n": "data-structures.md#Heaps"
  },
  {
   "t": "data structures",
@@ -283,7 +308,8 @@
    "O(n)",
    "O(L * n)"
   ],
-  "x": "You follow one edge per character, so the cost depends on the word length L, not the number of stored words n."
+  "x": "You follow one edge per character, so the cost depends on the word length L, not the number of stored words n.",
+  "n": "data-structures.md#Tries"
  },
  {
   "t": "data structures",
@@ -294,7 +320,8 @@
    "Shortest paths",
    "Sorting integers"
   ],
-  "x": "A trie shares prefixes, so all words under a prefix sit in one subtree. That makes prefix queries and autocomplete cheap."
+  "x": "A trie shares prefixes, so all words under a prefix sit in one subtree. That makes prefix queries and autocomplete cheap.",
+  "n": "data-structures.md#Tries"
  },
  {
   "t": "data structures",
@@ -305,7 +332,8 @@
    "O(E)",
    "O(V log V)"
   ],
-  "x": "A V x V boolean grid needs V^2 cells regardless of how many edges exist. O(V + E) is the adjacency list."
+  "x": "A V x V boolean grid needs V^2 cells regardless of how many edges exist. O(V + E) is the adjacency list.",
+  "n": "data-structures.md#Graph Representations"
  },
  {
   "t": "data structures",
@@ -316,7 +344,8 @@
    "O(E^2)",
    "O(V * E)"
   ],
-  "x": "Each vertex has a list holding only its real neighbours: V heads plus E (or 2E) entries. Matrix would be V^2."
+  "x": "Each vertex has a list holding only its real neighbours: V heads plus E (or 2E) entries. Matrix would be V^2.",
+  "n": "data-structures.md#Graph Representations"
  },
  {
   "t": "data structures",
@@ -327,7 +356,8 @@
    "O(V)",
    "O(E)"
   ],
-  "x": "Look up matrix[u][v] directly. An adjacency list would need to scan u's neighbours, costing O(deg(u))."
+  "x": "Look up matrix[u][v] directly. An adjacency list would need to scan u's neighbours, costing O(deg(u)).",
+  "n": "data-structures.md#Graph Representations"
  },
  {
   "t": "data structures",
@@ -338,7 +368,8 @@
    "O(V)",
    "O(E) always"
   ],
-  "x": "The list for u holds exactly its neighbours, so walking it costs deg(u). Over the whole graph these sum to O(E), not per vertex."
+  "x": "The list for u holds exactly its neighbours, so walking it costs deg(u). Over the whole graph these sum to O(E), not per vertex.",
+  "n": "data-structures.md#Graph Representations"
  },
  {
   "t": "data structures",
@@ -349,7 +380,8 @@
    "O(sqrt n)",
    "O(n)"
   ],
-  "x": "Path compression flattens trees and union by rank keeps them shallow. Together the amortised cost is the inverse Ackermann function, under 5 for any real n."
+  "x": "Path compression flattens trees and union by rank keeps them shallow. Together the amortised cost is the inverse Ackermann function, under 5 for any real n.",
+  "n": "data-structures.md#Union-Find"
  },
  {
   "t": "data structures",
@@ -360,7 +392,8 @@
    "Sorted iteration",
    "Prefix matching"
   ],
-  "x": "Union-find answers 'are these in the same set?' quickly as sets merge, so it suits components and spotting a cycle-closing edge. It stores no weights or order."
+  "x": "Union-find answers 'are these in the same set?' quickly as sets merge, so it suits components and spotting a cycle-closing edge. It stores no weights or order.",
+  "n": "data-structures.md#Union-Find"
  },
  {
   "t": "data structures",
@@ -371,7 +404,8 @@
    "O(log n)",
    "O(alpha(n))"
   ],
-  "x": "Without union by rank or compression, repeated unions can build a chain of length n, so find may walk the whole chain."
+  "x": "Without union by rank or compression, repeated unions can build a chain of length n, so find may walk the whole chain.",
+  "n": "data-structures.md#Union-Find"
  },
  {
   "t": "data structures",
@@ -382,7 +416,8 @@
    "Heap + stack",
    "Trie + queue"
   ],
-  "x": "The map gives O(1) lookup of a key, and the doubly linked list gives O(1) move-to-front and eviction from the tail. Neither alone does both."
+  "x": "The map gives O(1) lookup of a key, and the doubly linked list gives O(1) move-to-front and eviction from the tail. Neither alone does both.",
+  "n": "data-structures.md#Design Combinations"
  },
  {
   "t": "data structures",
@@ -393,7 +428,8 @@
    "Shortest paths in unweighted graphs",
    "Prefix lookups"
   ],
-  "x": "Push on an opener, pop on a closer and check it matches. The most recent unmatched opener must be the one closed, which is LIFO."
+  "x": "Push on an opener, pop on a closer and check it matches. The most recent unmatched opener must be the one closed, which is LIFO.",
+  "n": "data-structures.md#Stacks, Queues, Deques"
  },
  {
   "t": "data structures",
@@ -404,7 +440,8 @@
    "Hash table",
    "Skip list"
   ],
-  "x": "Head and tail indices wrap around with modulo, so enqueue and dequeue need no shifting. The array size stays fixed."
+  "x": "Head and tail indices wrap around with modulo, so enqueue and dequeue need no shifting. The array size stays fixed.",
+  "n": "data-structures.md#Stacks, Queues, Deques"
  },
  {
   "t": "data structures",
@@ -415,7 +452,8 @@
    "O(log n)",
    "O(n) unless it is the head"
   ],
-  "x": "With prev and next pointers you can unlink the node directly: no search for its predecessor, as a singly linked list would need."
+  "x": "With prev and next pointers you can unlink the node directly: no search for its predecessor, as a singly linked list would need.",
+  "n": "data-structures.md#Linked Lists"
  },
  {
   "t": "data structures",
@@ -426,7 +464,8 @@
    "Recursion on the head only",
    "Reverse it first"
   ],
-  "x": "Move one pointer two steps per one step of the other. When the fast one reaches the end, the slow one is at the middle. No length count needed."
+  "x": "Move one pointer two steps per one step of the other. When the fast one reaches the end, the slow one is at the middle. No length count needed.",
+  "n": "data-structures.md#Linked Lists"
  },
  {
   "t": "data structures",
@@ -437,7 +476,8 @@
    "Sort the nodes",
    "BFS"
   ],
-  "x": "The fast pointer laps the slow one if there is a loop, and they meet. A HashSet works but uses O(n) space, which the question rules out."
+  "x": "The fast pointer laps the slow one if there is a loop, and they meet. A HashSet works but uses O(n) space, which the question rules out.",
+  "n": "data-structures.md#Linked Lists"
  },
  {
   "t": "data structures",
@@ -448,7 +488,8 @@
    "O(n)",
    "O(n log n)"
   ],
-  "x": "Occasional resizes cost O(n), but doubling makes them rare enough that the average per append is constant. Worst-case single append is still O(n)."
+  "x": "Occasional resizes cost O(n), but doubling makes them rare enough that the average per append is constant. Worst-case single append is still O(n).",
+  "n": "data-structures.md#Dynamic Arrays"
  },
  {
   "t": "data structures",
@@ -459,7 +500,8 @@
    "Makes lookups O(log n) instead of O(1)",
    "Avoids any copying"
   ],
-  "x": "Growing by a multiplicative factor means total copying is a geometric series, O(n) for n appends. It uses extra memory, and lookups stay O(1)."
+  "x": "Growing by a multiplicative factor means total copying is a geometric series, O(n) for n appends. It uses extra memory, and lookups stay O(1).",
+  "n": "data-structures.md#Dynamic Arrays"
  },
  {
   "t": "data structures",
@@ -470,7 +512,8 @@
    "Injective for all inputs",
    "Reversible so keys can be recovered"
   ],
-  "x": "Equal inputs must always hash equal, and spread evenly to avoid clustering. Hashes can't be injective (more keys than hash values) and needn't be reversible."
+  "x": "Equal inputs must always hash equal, and spread evenly to avoid clustering. Hashes can't be injective (more keys than hash values) and needn't be reversible.",
+  "n": "data-structures.md#Hash Maps"
  },
  {
   "t": "data structures",
@@ -481,7 +524,8 @@
    "To allow resizing",
    "So the table can resize without rehashing"
   ],
-  "x": "The bucket is chosen from the hash. If equal keys hashed differently, the same key could be stored in one bucket and searched for in another, and be missed."
+  "x": "The bucket is chosen from the hash. If equal keys hashed differently, the same key could be stored in one bucket and searched for in another, and be missed.",
+  "n": "data-structures.md#Hash Maps"
  },
  {
   "t": "data structures",
@@ -492,7 +536,8 @@
    "They are binary",
    "They store only leaves in memory"
   ],
-  "x": "Each B-tree node holds many keys and fills a disk page, so the tree is shallow (height about log base fanout of n). Each level costs one disk read."
+  "x": "Each B-tree node holds many keys and fills a disk page, so the tree is shallow (height about log base fanout of n). Each level costs one disk read.",
+  "n": "data-structures.md#Specialised Structures"
  },
  {
   "t": "data structures",
@@ -503,7 +548,8 @@
    "O(n)",
    "O(sqrt n) always"
   ],
-  "x": "A segment tree splits the range into O(log n) precomputed nodes that cover the query. O(1) would be a static prefix-sum array."
+  "x": "A segment tree splits the range into O(log n) precomputed nodes that cover the query. O(1) would be a static prefix-sum array.",
+  "n": "data-structures.md#Specialised Structures"
  },
  {
   "t": "data structures",
@@ -514,7 +560,8 @@
    "O(n) each",
    "O(log n) query, O(n) update"
   ],
-  "x": "A Fenwick tree stores partial sums indexed by lowest set bit, so both walking up for queries and updating take about log n steps."
+  "x": "A Fenwick tree stores partial sums indexed by lowest set bit, so both walking up for queries and updating take about log n steps.",
+  "n": "data-structures.md#Specialised Structures"
  },
  {
   "t": "data structures",
@@ -525,7 +572,8 @@
    "Both kinds equally",
    "Neither"
   ],
-  "x": "A Bloom filter only sets bits, so an inserted item is never missed (no false negatives). Different items can set the same bits, giving false positives."
+  "x": "A Bloom filter only sets bits, so an inserted item is never missed (no false negatives). Different items can set the same bits, giving false positives.",
+  "n": "data-structures.md#Specialised Structures"
  },
  {
   "t": "data structures",
@@ -536,7 +584,8 @@
    "O(n)",
    "O(sqrt n)"
   ],
-  "x": "Skip lists use random levels, so a search skips ahead like a balanced tree and takes expected O(log n) steps. Worst case is O(n), though unlikely."
+  "x": "Skip lists use random levels, so a search skips ahead like a balanced tree and takes expected O(log n) steps. Worst case is O(n), though unlikely.",
+  "n": "data-structures.md#Specialised Structures"
  },
  {
   "t": "data structures",
@@ -547,7 +596,8 @@
    "A stack",
    "A hash set"
   ],
-  "x": "A heap gives O(log n) insert and extract-min/max, which is exactly the priority queue interface (java.util.PriorityQueue, C++ std::priority_queue)."
+  "x": "A heap gives O(log n) insert and extract-min/max, which is exactly the priority queue interface (java.util.PriorityQueue, C++ std::priority_queue).",
+  "n": "data-structures.md#Heaps"
  },
  {
   "t": "data structures",
@@ -558,7 +608,8 @@
    "2^h + 2^(h-1)",
    "2h + 1"
   ],
-  "x": "A full tree has 1 + 2 + 4 + ... + 2^h nodes, a geometric series summing to 2^(h+1) - 1. 2^h is only the last level."
+  "x": "A full tree has 1 + 2 + 4 + ... + 2^h nodes, a geometric series summing to 2^(h+1) - 1. 2^h is only the last level.",
+  "n": "data-structures.md#Binary Trees"
  },
  {
   "t": "data structures",
@@ -569,7 +620,8 @@
    "ceil(log2(n)) + 1",
    "n - 1"
   ],
-  "x": "A complete tree fills levels left to right, so n lies between 2^h and 2^(h+1) - 1, and h = floor(log2 n)."
+  "x": "A complete tree fills levels left to right, so n lies between 2^h and 2^(h+1) - 1, and h = floor(log2 n).",
+  "n": "data-structures.md#Binary Trees"
  },
  {
   "t": "data structures",
@@ -580,7 +632,8 @@
    "n + 1",
    "2n"
   ],
-  "x": "Every node except the root has exactly one parent edge, so there are n - 1 edges. Adding one more would create a cycle."
+  "x": "Every node except the root has exactly one parent edge, so there are n - 1 edges. Adding one more would create a cycle.",
+  "n": "data-structures.md#Binary Trees"
  },
  {
   "t": "data structures",
@@ -591,7 +644,8 @@
    "Left, right, root",
    "Right, root, left"
   ],
-  "x": "Pre means the root comes before its children: visit root, then the left subtree, then the right."
+  "x": "Pre means the root comes before its children: visit root, then the left subtree, then the right.",
+  "n": "data-structures.md#Tree Traversals"
  },
  {
   "t": "data structures",
@@ -602,7 +656,8 @@
    "Left, root, right",
    "Root, right, left"
   ],
-  "x": "Post means the root comes after its children: left, right, then root. Used when children must be processed first, such as deleting a tree."
+  "x": "Post means the root comes after its children: left, right, then root. Used when children must be processed first, such as deleting a tree.",
+  "n": "data-structures.md#Tree Traversals"
  },
  {
   "t": "data structures",
@@ -613,7 +668,8 @@
    "A min-heap",
    "A trie"
   ],
-  "x": "A queue gives first-in first-out, so all nodes at depth d are processed before depth d+1. A stack would give DFS."
+  "x": "A queue gives first-in first-out, so all nodes at depth d are processed before depth d+1. A stack would give DFS.",
+  "n": "data-structures.md#Tree Traversals"
  },
  {
   "t": "data structures",
@@ -624,7 +680,8 @@
    "Edge-weight table of size V^2",
    "Incidence matrix"
   ],
-  "x": "Sparse means E is much smaller than V^2, so a V x V matrix wastes space and scanning for neighbours. A list uses O(V + E)."
+  "x": "Sparse means E is much smaller than V^2, so a V x V matrix wastes space and scanning for neighbours. A list uses O(V + E).",
+  "n": "data-structures.md#Graph Representations"
  },
  {
   "t": "data structures",
@@ -635,7 +692,8 @@
    "The root",
    "Its left child, then fix the heights"
   ],
-  "x": "The in-order successor (smallest in the right subtree) or predecessor is the closest key in value, so the BST ordering still holds after the swap."
+  "x": "The in-order successor (smallest in the right subtree) or predecessor is the closest key in value, so the BST ordering still holds after the swap.",
+  "n": "data-structures.md#Binary Search Trees"
  },
  {
   "t": "data structures",
@@ -646,7 +704,8 @@
    "O(n^2)",
    "O(log n)"
   ],
-  "x": "Each element is pushed once and popped once, so the total work is O(n) even though there is a loop inside a loop. Not n^2."
+  "x": "Each element is pushed once and popped once, so the total work is O(n) even though there is a loop inside a loop. Not n^2.",
+  "n": "data-structures.md#Stacks, Queues, Deques"
  },
  {
   "t": "data structures",
@@ -657,7 +716,8 @@
    "O(k log n)",
    "O(n)"
   ],
-  "x": "Keeping only k items makes each heap operation O(log k), done for n items. Keep the k largest by evicting the smallest: use a min-heap."
+  "x": "Keeping only k items makes each heap operation O(log k), done for n items. Keep the k largest by evicting the smallest: use a min-heap.",
+  "n": "data-structures.md#Heaps"
  },
  {
   "t": "algorithms",
@@ -668,7 +728,8 @@
    "O(n^2)",
    "O(log n)"
   ],
-  "x": "Merge sort always splits in half (log n levels) and merges each level in O(n), whatever the input order. The worst case equals the average."
+  "x": "Merge sort always splits in half (log n levels) and merges each level in O(n), whatever the input order. The worst case equals the average.",
+  "n": "algorithms.md#Merge sort"
  },
  {
   "t": "algorithms",
@@ -679,7 +740,8 @@
    "O(n)",
    "O(n!)"
   ],
-  "x": "A bad pivot (smallest or largest, as with sorted input and a first-element pivot) splits n into 0 and n-1, giving n levels of O(n) work."
+  "x": "A bad pivot (smallest or largest, as with sorted input and a first-element pivot) splits n into 0 and n-1, giving n levels of O(n) work.",
+  "n": "algorithms.md#Quicksort"
  },
  {
   "t": "algorithms",
@@ -690,7 +752,8 @@
    "O(n)",
    "O(log n)"
   ],
-  "x": "A typical pivot splits reasonably evenly, so there are about log n levels of O(n) work. The O(n^2) case is rare with random pivots."
+  "x": "A typical pivot splits reasonably evenly, so there are about log n levels of O(n) work. The O(n^2) case is rare with random pivots.",
+  "n": "algorithms.md#Quicksort"
  },
  {
   "t": "algorithms",
@@ -701,7 +764,8 @@
    "O(log n)",
    "O(n^2)"
   ],
-  "x": "Merging needs a temporary buffer holding up to n elements. (On linked lists the merge can relink nodes instead, needing no buffer.)"
+  "x": "Merging needs a temporary buffer holding up to n elements. (On linked lists the merge can relink nodes instead, needing no buffer.)",
+  "n": "algorithms.md#Merge sort"
  },
  {
   "t": "algorithms",
@@ -712,7 +776,8 @@
    "Quicksort",
    "Selection sort"
   ],
-  "x": "Merge takes from the left run first on ties, which preserves the order of equal elements. Heap sort, quicksort and selection sort swap over distance."
+  "x": "Merge takes from the left run first on ties, which preserves the order of equal elements. Heap sort, quicksort and selection sort swap over distance.",
+  "n": "algorithms.md#Heap sort, stability and TimSort"
  },
  {
   "t": "algorithms",
@@ -723,7 +788,8 @@
    "Stable and in-place",
    "Neither stable nor O(n log n)"
   ],
-  "x": "Heap sort sorts within the array using O(1) extra space, but swapping the root with the last element can reorder equal keys, so it is not stable."
+  "x": "Heap sort sorts within the array using O(1) extra space, but swapping the root with the last element can reorder equal keys, so it is not stable.",
+  "n": "algorithms.md#Heap sort, stability and TimSort"
  },
  {
   "t": "algorithms",
@@ -734,7 +800,8 @@
    "O(1)",
    "O(n^2)"
   ],
-  "x": "If already sorted, each element is compared once with its predecessor and not moved: n - 1 comparisons. O(n^2) is the reverse-order case."
+  "x": "If already sorted, each element is compared once with its predecessor and not moved: n - 1 comparisons. O(n^2) is the reverse-order case.",
+  "n": "algorithms.md#The simple sorts"
  },
  {
   "t": "algorithms",
@@ -745,7 +812,8 @@
    "Heap sort",
    "Bubble sort on reversed data"
   ],
-  "x": "Insertion sort's cost is proportional to the number of inversions, which is small when nearly sorted, so it runs close to O(n). It's why TimSort uses it for small runs."
+  "x": "Insertion sort's cost is proportional to the number of inversions, which is small when nearly sorted, so it runs close to O(n). It's why TimSort uses it for small runs.",
+  "n": "algorithms.md#The simple sorts"
  },
  {
   "t": "algorithms",
@@ -756,7 +824,8 @@
    "Omega(n^2)",
    "Omega(log n)"
   ],
-  "x": "Any comparison sort is a binary decision tree with at least n! leaves, so its height is at least log2(n!) which is Theta(n log n)."
+  "x": "Any comparison sort is a binary decision tree with at least n! leaves, so its height is at least log2(n!) which is Theta(n log n).",
+  "n": "algorithms.md#Sorting lower bound and linear sorts"
  },
  {
   "t": "algorithms",
@@ -767,7 +836,8 @@
    "O(n * k)",
    "O(k^2)"
   ],
-  "x": "It counts each key (O(n + k)) and prefix-sums the k counts (O(k)), then places items. It's not comparison-based, so it beats n log n when k is small."
+  "x": "It counts each key (O(n + k)) and prefix-sums the k counts (O(k)), then places items. It's not comparison-based, so it beats n log n when k is small.",
+  "n": "algorithms.md#Sorting lower bound and linear sorts"
  },
  {
   "t": "algorithms",
@@ -778,7 +848,8 @@
    "O(d * n * log n * k)",
    "O(n + d)"
   ],
-  "x": "Radix sort does d passes of a stable counting sort, each costing O(n + k). Fine for fixed-width keys, but worse than comparison sorts for long keys."
+  "x": "Radix sort does d passes of a stable counting sort, each costing O(n + k). Fine for fixed-width keys, but worse than comparison sorts for long keys.",
+  "n": "algorithms.md#Sorting lower bound and linear sorts"
  },
  {
   "t": "algorithms",
@@ -789,7 +860,8 @@
    "O(n)",
    "O(n^3)"
   ],
-  "x": "Compare adjacent pairs, and in the worst case (reverse order) every pair swaps: n(n-1)/2 swaps. Best case with early exit is O(n)."
+  "x": "Compare adjacent pairs, and in the worst case (reverse order) every pair swaps: n(n-1)/2 swaps. Best case with early exit is O(n).",
+  "n": "algorithms.md#The simple sorts"
  },
  {
   "t": "algorithms",
@@ -800,7 +872,8 @@
    "Stored in a linked list",
    "Of size power of two"
   ],
-  "x": "Each comparison eliminates half the range, which relies on order: if the data weren't sorted (or monotonic), discarding one half would be unjustified."
+  "x": "Each comparison eliminates half the range, which relies on order: if the data weren't sorted (or monotonic), discarding one half would be unjustified.",
+  "n": "algorithms.md#Binary search"
  },
  {
   "t": "algorithms",
@@ -811,7 +884,8 @@
    "O(1)",
    "O(n log n)"
   ],
-  "x": "Halve the search range each step, so at most log2 n steps are needed. O(n) would be a linear scan."
+  "x": "Halve the search range each step, so at most log2 n steps are needed. O(n) would be a linear scan.",
+  "n": "algorithms.md#Binary search"
  },
  {
   "t": "algorithms",
@@ -822,7 +896,8 @@
    "hi / 2 - lo",
    "lo * (hi - lo) / 2"
   ],
-  "x": "(lo + hi) can exceed Integer.MAX_VALUE for large int indices and wrap negative. Adding half the gap to lo never overflows."
+  "x": "(lo + hi) can exceed Integer.MAX_VALUE for large int indices and wrap negative. Adding half the gap to lo never overflows.",
+  "n": "algorithms.md#Binary search"
  },
  {
   "t": "algorithms",
@@ -833,7 +908,8 @@
    "A min-heap",
    "A trie"
   ],
-  "x": "BFS visits nodes level by level, FIFO, so a queue holds the frontier. A stack gives depth-first order instead."
+  "x": "BFS visits nodes level by level, FIFO, so a queue holds the frontier. A stack gives depth-first order instead.",
+  "n": "algorithms.md#BFS and DFS"
  },
  {
   "t": "algorithms",
@@ -844,7 +920,8 @@
    "A priority queue",
    "A deque used as FIFO"
   ],
-  "x": "DFS follows one path as deep as possible then backtracks, which is LIFO. The call stack does this for recursive DFS."
+  "x": "DFS follows one path as deep as possible then backtracks, which is LIFO. The call stack does this for recursive DFS.",
+  "n": "algorithms.md#BFS and DFS"
  },
  {
   "t": "algorithms",
@@ -855,7 +932,8 @@
    "Topological sort",
    "Prim"
   ],
-  "x": "BFS reaches nodes in order of edge count from the source, so the first time it reaches a node is a shortest path. DFS can find a long path first."
+  "x": "BFS reaches nodes in order of edge count from the source, so the first time it reaches a node is a shortest path. DFS can find a long path first.",
+  "n": "algorithms.md#BFS and DFS"
  },
  {
   "t": "algorithms",
@@ -866,7 +944,8 @@
    "O(V^2)",
    "O(E log V)"
   ],
-  "x": "Each vertex is enqueued/pushed once and each adjacency list is scanned once, giving V + E total. V*E would be an unnecessary overcount."
+  "x": "Each vertex is enqueued/pushed once and each adjacency list is scanned once, giving V + E total. V*E would be an unnecessary overcount.",
+  "n": "algorithms.md#BFS and DFS"
  },
  {
   "t": "algorithms",
@@ -877,7 +956,8 @@
    "Distinct",
    "Positive and below 100"
   ],
-  "x": "A negative edge can make a finalised node's distance improvable later, breaking Dijkstra's greedy assumption. Integers or distinct weights don't matter."
+  "x": "A negative edge can make a finalised node's distance improvable later, breaking Dijkstra's greedy assumption. Integers or distinct weights don't matter.",
+  "n": "algorithms.md#Shortest paths"
  },
  {
   "t": "algorithms",
@@ -888,7 +968,8 @@
    "O((V + E) log^2 V)",
    "O(V * E)"
   ],
-  "x": "Each of the E edge relaxations does a heap update costing O(log V), plus V extract-mins: O((V + E) log V). An array-based version is O(V^2)."
+  "x": "Each of the E edge relaxations does a heap update costing O(log V), plus V extract-mins: O((V + E) log V). An array-based version is O(V^2).",
+  "n": "algorithms.md#Shortest paths"
  },
  {
   "t": "algorithms",
@@ -899,7 +980,8 @@
    "O(E log V), non-negative only",
    "O(V^3), all pairs"
   ],
-  "x": "Bellman-Ford relaxes all E edges V-1 times, so O(VE), and because it doesn't finalise nodes greedily, it handles negative edges (and can detect negative cycles)."
+  "x": "Bellman-Ford relaxes all E edges V-1 times, so O(VE), and because it doesn't finalise nodes greedily, it handles negative edges (and can detect negative cycles).",
+  "n": "algorithms.md#Shortest paths"
  },
  {
   "t": "algorithms",
@@ -910,7 +992,8 @@
    "Any directed graph",
    "Trees only"
   ],
-  "x": "A topological order requires every edge to point forward, which is impossible if there is a cycle. So it only exists for DAGs. Undirected edges have no direction."
+  "x": "A topological order requires every edge to point forward, which is impossible if there is a cycle. So it only exists for DAGs. Undirected edges have no direction.",
+  "n": "algorithms.md#Topological sort and cycles"
  },
  {
   "t": "algorithms",
@@ -921,7 +1004,8 @@
    "Highest degree",
    "Lowest weight"
   ],
-  "x": "A node with in-degree 0 has no remaining prerequisites, so it can go next. Remove it and decrease its neighbours' in-degrees, then repeat."
+  "x": "A node with in-degree 0 has no remaining prerequisites, so it can go next. Remove it and decrease its neighbours' in-degrees, then repeat.",
+  "n": "algorithms.md#Topological sort and cycles"
  },
  {
   "t": "algorithms",
@@ -932,7 +1016,8 @@
    "O(V^2)",
    "O(E log E)"
   ],
-  "x": "Both Kahn's and DFS-based versions visit every vertex and edge once: O(V + E)."
+  "x": "Both Kahn's and DFS-based versions visit every vertex and edge once: O(V + E).",
+  "n": "algorithms.md#Topological sort and cycles"
  },
  {
   "t": "algorithms",
@@ -943,7 +1028,8 @@
    "Divide and conquer where subproblems never repeat",
    "Recursion and a heap"
   ],
-  "x": "DP needs the same subproblems recurring (so caching helps) and an optimal answer built from optimal sub-answers. Without repeats, that's just divide and conquer."
+  "x": "DP needs the same subproblems recurring (so caching helps) and an optimal answer built from optimal sub-answers. Without repeats, that's just divide and conquer.",
+  "n": "algorithms.md#Dynamic programming basics"
  },
  {
   "t": "algorithms",
@@ -954,7 +1040,8 @@
    "Pure greedy",
    "Randomised"
   ],
-  "x": "Memoization starts from the original problem, recurses, and caches each subproblem's result the first time it's computed."
+  "x": "Memoization starts from the original problem, recurses, and caches each subproblem's result the first time it's computed.",
+  "n": "algorithms.md#Dynamic programming basics"
  },
  {
   "t": "algorithms",
@@ -965,7 +1052,8 @@
    "Backtracking",
    "Branch and bound"
   ],
-  "x": "Tabulation starts from base cases and fills a table in dependency order with loops, with no recursion."
+  "x": "Tabulation starts from base cases and fills a table in dependency order with loops, with no recursion.",
+  "n": "algorithms.md#Dynamic programming basics"
  },
  {
   "t": "algorithms",
@@ -976,7 +1064,8 @@
    "O(n log n)",
    "O(n^3) in the worst case"
   ],
-  "x": "T(n) = T(n-1) + T(n-2) recomputes the same values repeatedly, so the call tree grows roughly like phi^n (about 1.618^n)."
+  "x": "T(n) = T(n-1) + T(n-2) recomputes the same values repeatedly, so the call tree grows roughly like phi^n (about 1.618^n).",
+  "n": "algorithms.md#Dynamic programming basics"
  },
  {
   "t": "algorithms",
@@ -987,7 +1076,8 @@
    "O(log n)",
    "O(n^2)"
   ],
-  "x": "With caching, each of the n subproblems is computed once in O(1), so O(n) time. Without it, the time is exponential."
+  "x": "With caching, each of the n subproblems is computed once in O(1), so O(n) time. Without it, the time is exponential.",
+  "n": "algorithms.md#Dynamic programming basics"
  },
  {
   "t": "algorithms",
@@ -998,7 +1088,8 @@
    "O(2^n)",
    "O(n + W)"
   ],
-  "x": "The table has n * W cells (item index by capacity), each filled in O(1). It's pseudo-polynomial because W is a value, not input size."
+  "x": "The table has n * W cells (item index by capacity), each filled in O(1). It's pseudo-polynomial because W is a value, not input size.",
+  "n": "algorithms.md#Classic DP problems"
  },
  {
   "t": "algorithms",
@@ -1009,7 +1100,8 @@
    "O(2^(m+n))",
    "O(m log n)"
   ],
-  "x": "The DP table is indexed by prefix lengths (i, j), m * n cells, each O(1). A naive recursion without caching would be exponential."
+  "x": "The DP table is indexed by prefix lengths (i, j), m * n cells, each O(1). A naive recursion without caching would be exponential.",
+  "n": "algorithms.md#Classic DP problems"
  },
  {
   "t": "algorithms",
@@ -1020,7 +1112,8 @@
    "O(max(m, n))",
    "O(m^2 n)"
   ],
-  "x": "Edit distance uses the same (i, j) prefix grid, with insert/delete/replace costs from three neighbours, so m * n cells at O(1) each."
+  "x": "Edit distance uses the same (i, j) prefix grid, with insert/delete/replace costs from three neighbours, so m * n cells at O(1) each.",
+  "n": "algorithms.md#Classic DP problems"
  },
  {
   "t": "algorithms",
@@ -1031,7 +1124,8 @@
    "O(A log k)",
    "O(k^A)"
   ],
-  "x": "One cell per amount 1..A, each trying all k coins: A * k. Not k^A, which would be brute-force enumeration."
+  "x": "One cell per amount 1..A, each trying all k coins: A * k. Not k^A, which would be brute-force enumeration.",
+  "n": "algorithms.md#Classic DP problems"
  },
  {
   "t": "algorithms",
@@ -1042,7 +1136,8 @@
    "Sorted input",
    "Non-negative weights only"
   ],
-  "x": "Greedy needs the greedy-choice property (a locally best pick extends to an optimal solution) and optimal substructure. Without it, locally good picks can lock you out of the optimum."
+  "x": "Greedy needs the greedy-choice property (a locally best pick extends to an optimal solution) and optimal substructure. Without it, locally good picks can lock you out of the optimum.",
+  "n": "algorithms.md#Greedy algorithms"
  },
  {
   "t": "algorithms",
@@ -1053,7 +1148,8 @@
    "No solution exists",
    "Greedy gives 4+2"
   ],
-  "x": "Greedy takes 4 first (leaving 2, which needs 1+1), using 3 coins. 3+3 uses 2 coins. The trap is that largest-first only works for some coin systems like standard currency."
+  "x": "Greedy takes 4 first (leaving 2, which needs 1+1), using 3 coins. 3+3 uses 2 coins. The trap is that largest-first only works for some coin systems like standard currency.",
+  "n": "algorithms.md#Greedy algorithms"
  },
  {
   "t": "algorithms",
@@ -1064,7 +1160,8 @@
    "Pick shortest duration",
    "Pick the fewest conflicting activities"
   ],
-  "x": "Picking the interval that finishes first leaves the most room for the rest, and an exchange argument proves it optimal. Earliest start or shortest duration have counterexamples."
+  "x": "Picking the interval that finishes first leaves the most room for the rest, and an exchange argument proves it optimal. Earliest start or shortest duration have counterexamples.",
+  "n": "algorithms.md#Greedy algorithms"
  },
  {
   "t": "algorithms",
@@ -1075,7 +1172,8 @@
    "Sorted array kept in place and re-sorted",
    "Trie of letters"
   ],
-  "x": "Huffman repeatedly takes the two lowest-frequency nodes and merges them, so a min-heap gives each in O(log n). Total is O(n log n)."
+  "x": "Huffman repeatedly takes the two lowest-frequency nodes and merges them, so a min-heap gives each in O(log n). Total is O(n log n).",
+  "n": "algorithms.md#Greedy algorithms"
  },
  {
   "t": "algorithms",
@@ -1086,7 +1184,8 @@
    "O(n^2)",
    "O(log n)"
   ],
-  "x": "With l at the start and r at the end, a sum that is too small moves l up and too large moves r down. Each pointer moves at most n times. Sorting is already done."
+  "x": "With l at the start and r at the end, a sum that is too small moves l up and too large moves r down. Each pointer moves at most n times. Sorting is already done.",
+  "n": "algorithms.md#Two pointers and sliding window"
  },
  {
   "t": "algorithms",
@@ -1097,7 +1196,8 @@
    "O(n log k)",
    "O(k)"
   ],
-  "x": "Slide by adding the new element and subtracting the one leaving, O(1) per move, so O(n) total. Recomputing each window would be O(nk)."
+  "x": "Slide by adding the new element and subtracting the one leaving, O(1) per move, so O(n) total. Recomputing each window would be O(nk).",
+  "n": "algorithms.md#Two pointers and sliding window"
  },
  {
   "t": "algorithms",
@@ -1108,7 +1208,8 @@
    "Binary search on the answer length only",
    "Two stacks"
   ],
-  "x": "Grow the window right and shrink from the left when a repeat appears, tracking seen characters. Each char enters and leaves once, so it is O(n)."
+  "x": "Grow the window right and shrink from the left when a repeat appears, tracking seen characters. Each char enters and leaves once, so it is O(n).",
+  "n": "algorithms.md#Two pointers and sliding window"
  },
  {
   "t": "algorithms",
@@ -1119,7 +1220,8 @@
    "Sorting candidates first",
    "Always taking the locally best option greedily"
   ],
-  "x": "Backtracking builds a candidate step by step, recurses, then removes the last choice to try the next one. It prunes when a partial solution fails."
+  "x": "Backtracking builds a candidate step by step, recurses, then removes the last choice to try the next one. It prunes when a partial solution fails.",
+  "n": "algorithms.md#Backtracking and counting"
  },
  {
   "t": "algorithms",
@@ -1130,7 +1232,8 @@
    "n^2",
    "n log n"
   ],
-  "x": "Each of the n positions has n, n-1, ..., 1 choices left, so n * (n-1) * ... * 1 = n!. 2^n counts subsets, not orderings."
+  "x": "Each of the n positions has n, n-1, ..., 1 choices left, so n * (n-1) * ... * 1 = n!. 2^n counts subsets, not orderings.",
+  "n": "algorithms.md#Backtracking and counting"
  },
  {
   "t": "algorithms",
@@ -1141,7 +1244,8 @@
    "n^2",
    "n log n"
   ],
-  "x": "Each element is either in or out, so 2 * 2 * ... * 2 = 2^n choices (including the empty set and the whole set)."
+  "x": "Each element is either in or out, so 2 * 2 * ... * 2 = 2^n choices (including the empty set and the whole set).",
+  "n": "algorithms.md#Backtracking and counting"
  },
  {
   "t": "algorithms",
@@ -1152,7 +1256,8 @@
    "Topological order",
    "A trie"
   ],
-  "x": "Kruskal sorts edges by weight and adds an edge only if its endpoints are in different components, and union-find answers that quickly."
+  "x": "Kruskal sorts edges by weight and adds an edge only if its endpoints are in different components, and union-find answers that quickly.",
+  "n": "algorithms.md#Minimum spanning trees"
  },
  {
   "t": "algorithms",
@@ -1163,7 +1268,8 @@
    "A stack",
    "DFS finishing times"
   ],
-  "x": "Prim grows one tree from a start vertex and always adds the cheapest edge leaving it. A min-heap gives that edge in O(log E)."
+  "x": "Prim grows one tree from a start vertex and always adds the cheapest edge leaving it. A min-heap gives that edge in O(log E).",
+  "n": "algorithms.md#Minimum spanning trees"
  },
  {
   "t": "algorithms",
@@ -1174,7 +1280,8 @@
    "Best case of one op",
    "Cost of the single slowest op"
   ],
-  "x": "Amortised analysis averages over a sequence of operations, guaranteeing the cost even in the worst case. It is not probabilistic (that would be expected cost over random inputs)."
+  "x": "Amortised analysis averages over a sequence of operations, guaranteeing the cost even in the worst case. It is not probabilistic (that would be expected cost over random inputs).",
+  "n": "algorithms.md#Big-O, recurrences and amortising"
  },
  {
   "t": "algorithms",
@@ -1185,7 +1292,8 @@
    "O(n^2)",
    "O(log n)"
   ],
-  "x": "Master theorem case 2: there are log2 n levels, each doing O(n) total merge work, so O(n log n). This is the merge sort recurrence."
+  "x": "Master theorem case 2: there are log2 n levels, each doing O(n) total merge work, so O(n log n). This is the merge sort recurrence.",
+  "n": "algorithms.md#Big-O, recurrences and amortising"
  },
  {
   "t": "algorithms",
@@ -1196,7 +1304,8 @@
    "O(1)",
    "O(n log n)"
   ],
-  "x": "Each step halves the problem with constant work, so log2 n steps: O(log n). It's binary search."
+  "x": "Each step halves the problem with constant work, so log2 n steps: O(log n). It's binary search.",
+  "n": "algorithms.md#Big-O, recurrences and amortising"
  },
  {
   "t": "algorithms",
@@ -1207,7 +1316,8 @@
    "Median in O(1)",
    "Longest increasing subsequence in O(n)"
   ],
-  "x": "Kadane keeps the best subarray sum ending here: max(x, running + x), and tracks the global max. One pass, O(1) space."
+  "x": "Kadane keeps the best subarray sum ending here: max(x, running + x), and tracks the global max. One pass, O(1) space.",
+  "n": "algorithms.md#Classic DP problems"
  },
  {
   "t": "algorithms",
@@ -1218,7 +1328,8 @@
    "O(log n)",
    "O(n^2)"
   ],
-  "x": "Each partition shrinks the work to one side. Expected sizes n + n/2 + n/4 + ... = O(n), but a bad pivot sequence is O(n^2) in the worst case."
+  "x": "Each partition shrinks the work to one side. Expected sizes n + n/2 + n/4 + ... = O(n), but a bad pivot sequence is O(n^2) in the worst case.",
+  "n": "algorithms.md#Quickselect and median of medians"
  },
  {
   "t": "algorithms",
@@ -1229,7 +1340,8 @@
    "O(n^2) worst case",
    "O(log n) average"
   ],
-  "x": "Median-of-medians picks a pivot guaranteed to be in the middle 30-70%, so partitions shrink by a constant fraction every time. Worst case is O(n) (with a big constant)."
+  "x": "Median-of-medians picks a pivot guaranteed to be in the middle 30-70%, so partitions shrink by a constant fraction every time. Worst case is O(n) (with a big constant).",
+  "n": "algorithms.md#Quickselect and median of medians"
  },
  {
   "t": "algorithms",
@@ -1240,7 +1352,8 @@
    "O(VE)",
    "O(V log V)"
   ],
-  "x": "It triple-loops k, i, j over all vertex pairs, so V^3 relaxations. It also handles negative edges (but no negative cycles)."
+  "x": "It triple-loops k, i, j over all vertex pairs, so V^3 relaxations. It also handles negative edges (but no negative cycles).",
+  "n": "algorithms.md#Shortest paths"
  },
  {
   "t": "algorithms",
@@ -1251,7 +1364,8 @@
    "Larger than the real cost",
    "Randomised"
   ],
-  "x": "A* orders by g + h. If h never overestimates the true remaining cost (admissible), the first time the goal is popped its path is optimal."
+  "x": "A* orders by g + h. If h never overestimates the true remaining cost (admissible), the first time the goal is popped its path is optimal.",
+  "n": "algorithms.md#Shortest paths"
  },
  {
   "t": "algorithms",
@@ -1262,7 +1376,8 @@
    "Two nodes with equal degree",
    "A node with in-degree 0"
   ],
-  "x": "A back edge in DFS (to a node still on the current recursion stack) closes a cycle. A cross or forward edge to a finished node does not, so 'already visited' is too broad."
+  "x": "A back edge in DFS (to a node still on the current recursion stack) closes a cycle. A cross or forward edge to a finished node does not, so 'already visited' is too broad.",
+  "n": "algorithms.md#Topological sort and cycles"
  },
  {
   "t": "algorithms",
@@ -1273,7 +1388,8 @@
    "NullPointerException",
    "ArithmeticException"
   ],
-  "x": "Each recursive call adds a stack frame, and the default thread stack (about 512KB-1MB) is fixed, so very deep recursion exhausts it long before heap memory."
+  "x": "Each recursive call adds a stack frame, and the default thread stack (about 512KB-1MB) is fixed, so very deep recursion exhausts it long before heap memory.",
+  "n": "algorithms.md#Recursion depth on the JVM"
  },
  {
   "t": "algorithms",
@@ -1284,7 +1400,8 @@
    "Only for final methods",
    "Only since Java 17"
   ],
-  "x": "HotSpot does not eliminate tail calls, so a tail-recursive method still uses one frame per call. Scala and Kotlin (tailrec) do this at compile time."
+  "x": "HotSpot does not eliminate tail calls, so a tail-recursive method still uses one frame per call. Scala and Kotlin (tailrec) do this at compile time.",
+  "n": "algorithms.md#Recursion depth on the JVM"
  },
  {
   "t": "algorithms",
@@ -1295,7 +1412,8 @@
    "Always the largest element",
    "Always the array length"
   ],
-  "x": "A random pivot (or median of three) makes consistently bad splits unlikely. A fixed first element fails on sorted input."
+  "x": "A random pivot (or median of three) makes consistently bad splits unlikely. A fixed first element fails on sorted input.",
+  "n": "algorithms.md#Quicksort"
  },
  {
   "t": "algorithms",
@@ -1306,7 +1424,8 @@
    "Recursive",
    "Constant time"
   ],
-  "x": "The predicate must flip once (false...false true...true), like a sorted array, so discarding half is safe. The input needn't be sorted, only the check's result."
+  "x": "The predicate must flip once (false...false true...true), like a sorted array, so discarding half is safe. The input needn't be sorted, only the check's result.",
+  "n": "algorithms.md#Binary search"
  },
  {
   "t": "algorithms",
@@ -1317,7 +1436,8 @@
    "Heap-based sort",
    "Radix-sort variant for fixed-width strings"
   ],
-  "x": "TimSort finds natural sorted runs, extends short ones with insertion sort and merges them. It is stable and O(n log n) worst case, used by Python sorted() and Java Object[] sorts."
+  "x": "TimSort finds natural sorted runs, extends short ones with insertion sort and merges them. It is stable and O(n log n) worst case, used by Python sorted() and Java Object[] sorts.",
+  "n": "algorithms.md#Heap sort, stability and TimSort"
  },
  {
   "t": "java",
@@ -1328,7 +1448,8 @@
    "O(log n)",
    "O(i)"
   ],
-  "x": "ArrayList is an array, so indexing is a direct offset. LinkedList must walk nodes, which is O(n)."
+  "x": "ArrayList is an array, so indexing is a direct offset. LinkedList must walk nodes, which is O(n).",
+  "n": "java.md#ArrayList and LinkedList"
  },
  {
   "t": "java",
@@ -1339,7 +1460,8 @@
    "O(log n)",
    "O(1) at the tail only"
   ],
-  "x": "LinkedList has no random access, so it follows next pointers from the nearer end (about n/4 steps on average, still O(n))."
+  "x": "LinkedList has no random access, so it follows next pointers from the nearer end (about n/4 steps on average, still O(n)).",
+  "n": "java.md#ArrayList and LinkedList"
  },
  {
   "t": "java",
@@ -1350,7 +1472,8 @@
    "A hash table",
    "A red-black tree"
   ],
-  "x": "ArrayList wraps an Object[] and copies to a larger array when full. It's the reason get(i) is constant time."
+  "x": "ArrayList wraps an Object[] and copies to a larger array when full. It's the reason get(i) is constant time.",
+  "n": "java.md#ArrayList and LinkedList"
  },
  {
   "t": "java",
@@ -1361,7 +1484,8 @@
    "Plus 10 elements",
    "Plus 1 element"
   ],
-  "x": "OpenJDK grows to oldCapacity + (oldCapacity >> 1), i.e. 1.5x. (Python's list and C++ std::vector in many libraries use different factors.)"
+  "x": "OpenJDK grows to oldCapacity + (oldCapacity >> 1), i.e. 1.5x. (Python's list and C++ std::vector in many libraries use different factors.)",
+  "n": "java.md#ArrayList and LinkedList"
  },
  {
   "t": "java",
@@ -1372,7 +1496,8 @@
    "0, then grows by one each add",
    "8"
   ],
-  "x": "A no-arg ArrayList starts with a shared empty array and allocates a capacity-10 array on the first add. 16 is the HashMap default."
+  "x": "A no-arg ArrayList starts with a shared empty array and allocates a capacity-10 array on the first add. 16 is the HashMap default.",
+  "n": "java.md#ArrayList and LinkedList"
  },
  {
   "t": "java",
@@ -1383,7 +1508,8 @@
    "8",
    "32"
   ],
-  "x": "HashMap starts with 16 buckets (always a power of two so indexing can use a bit mask). 10 is the ArrayList default."
+  "x": "HashMap starts with 16 buckets (always a power of two so indexing can use a bit mask). 10 is the ArrayList default.",
+  "n": "java.md#Inside HashMap"
  },
  {
   "t": "java",
@@ -1394,7 +1520,8 @@
    "16",
    "2"
   ],
-  "x": "A bucket is only treeified at 8 nodes if the table has at least 64 slots; with a smaller table, HashMap resizes instead. Tree bins give O(log n) worst-case lookups."
+  "x": "A bucket is only treeified at 8 nodes if the table has at least 64 slots; with a smaller table, HashMap resizes instead. Tree bins give O(log n) worst-case lookups.",
+  "n": "java.md#Inside HashMap"
  },
  {
   "t": "java",
@@ -1405,7 +1532,8 @@
    "2 nodes",
    "4 nodes"
   ],
-  "x": "Untreeify uses a lower threshold (6) than treeify (8) so a bin doesn't flip back and forth on repeated add/remove."
+  "x": "Untreeify uses a lower threshold (6) than treeify (8) so a bin doesn't flip back and forth on repeated add/remove.",
+  "n": "java.md#Inside HashMap"
  },
  {
   "t": "java",
@@ -1416,7 +1544,8 @@
    "Unequal objects must always have unequal hashes",
    "hashCode must change per call"
   ],
-  "x": "If a.equals(b) then a.hashCode() == b.hashCode() must hold. The reverse can fail: unequal objects can collide."
+  "x": "If a.equals(b) then a.hashCode() == b.hashCode() must hold. The reverse can fail: unequal objects can collide.",
+  "n": "java.md#The hashCode contract"
  },
  {
   "t": "java",
@@ -1427,7 +1556,8 @@
    "String interning",
    "Serialization of the object fails only"
   ],
-  "x": "Equal objects with different hashes land in different buckets, so get() looks in the wrong bucket and misses entries that equals() says match."
+  "x": "Equal objects with different hashes land in different buckets, so get() looks in the wrong bucket and misses entries that equals() says match.",
+  "n": "java.md#The hashCode contract"
  },
  {
   "t": "java",
@@ -1438,7 +1568,8 @@
    "Allows many null keys",
    "Throws on null values"
   ],
-  "x": "HashMap handles null specially (hash 0), so one null key is fine (and null values are fine). Hashtable and ConcurrentHashMap reject nulls."
+  "x": "HashMap handles null specially (hash 0), so one null key is fine (and null values are fine). Hashtable and ConcurrentHashMap reject nulls.",
+  "n": "java.md#Inside HashMap"
  },
  {
   "t": "java",
@@ -1449,7 +1580,8 @@
    "Yes, for reads only",
    "Yes, since Java 8 added treeified bins"
   ],
-  "x": "HashMap has no synchronisation, so concurrent writes can lose updates or corrupt the table. Use ConcurrentHashMap or wrap with Collections.synchronizedMap."
+  "x": "HashMap has no synchronisation, so concurrent writes can lose updates or corrupt the table. Use ConcurrentHashMap or wrap with Collections.synchronizedMap.",
+  "n": "java.md#Inside HashMap"
  },
  {
   "t": "java",
@@ -1460,7 +1592,8 @@
    "An ArrayList",
    "A LinkedList"
   ],
-  "x": "HashSet stores each element as a key in an internal HashMap with a dummy value, so it inherits the same hashing behaviour."
+  "x": "HashSet stores each element as a key in an internal HashMap with a dummy value, so it inherits the same hashing behaviour.",
+  "n": "java.md#Sets and ordered maps"
  },
  {
   "t": "java",
@@ -1471,7 +1604,8 @@
    "Skip list, expected O(1) ops everywhere",
    "AVL tree, O(1) peek"
   ],
-  "x": "TreeMap is a red-black tree: lookups, inserts and deletes take O(log n) and keys stay sorted. O(1) is hash-table behaviour."
+  "x": "TreeMap is a red-black tree: lookups, inserts and deletes take O(log n) and keys stay sorted. O(1) is hash-table behaviour.",
+  "n": "java.md#Sets and ordered maps"
  },
  {
   "t": "java",
@@ -1482,7 +1616,8 @@
    "Hash order",
    "Random but stable"
   ],
-  "x": "TreeMap orders by key (natural ordering or a Comparator). HashMap order is arbitrary, and LinkedHashMap uses insertion order."
+  "x": "TreeMap orders by key (natural ordering or a Comparator). HashMap order is arbitrary, and LinkedHashMap uses insertion order.",
+  "n": "java.md#Sets and ordered maps"
  },
  {
   "t": "java",
@@ -1493,7 +1628,8 @@
    "Reverse order",
    "Nothing extra"
   ],
-  "x": "LinkedHashMap adds a linked list through the entries, so iteration follows insertion order (or access order if configured, handy for LRU)."
+  "x": "LinkedHashMap adds a linked list through the entries, so iteration follows insertion order (or access order if configured, handy for LRU).",
+  "n": "java.md#Sets and ordered maps"
  },
  {
   "t": "java",
@@ -1504,7 +1640,8 @@
    "A red-black tree",
    "A linked list"
   ],
-  "x": "PriorityQueue keeps an array-based binary heap, giving O(log n) offer/poll and O(1) peek."
+  "x": "PriorityQueue keeps an array-based binary heap, giving O(log n) offer/poll and O(1) peek.",
+  "n": "java.md#PriorityQueue"
  },
  {
   "t": "java",
@@ -1515,7 +1652,8 @@
    "FIFO",
    "Insertion order, like a FIFO queue"
   ],
-  "x": "With no comparator it uses natural ordering and the head is the smallest element. For a max-heap pass Collections.reverseOrder()."
+  "x": "With no comparator it uses natural ordering and the head is the smallest element. For a max-heap pass Collections.reverseOrder().",
+  "n": "java.md#PriorityQueue"
  },
  {
   "t": "java",
@@ -1526,7 +1664,8 @@
    "Reverse sorted",
    "Insertion order"
   ],
-  "x": "Iteration walks the underlying heap array, which only guarantees parent <= children. Only poll() gives sorted order."
+  "x": "Iteration walks the underlying heap array, which only guarantees parent <= children. Only poll() gives sorted order.",
+  "n": "java.md#PriorityQueue"
  },
  {
   "t": "java",
@@ -1537,7 +1676,8 @@
    "O(log n)",
    "O(n log n)"
   ],
-  "x": "It must find the element first (linear scan with equals), then remove and re-heapify. The search dominates: O(n)."
+  "x": "It must find the element first (linear scan with equals), then remove and re-heapify. The search dominates: O(n).",
+  "n": "java.md#PriorityQueue"
  },
  {
   "t": "java",
@@ -1548,7 +1688,8 @@
    "To save stack space",
    "Because char[] is final"
   ],
-  "x": "Immutability makes strings safe to share between threads and as map keys, lets hashCode be cached, and allows the string pool to reuse literals. It's not a speed trick."
+  "x": "Immutability makes strings safe to share between threads and as map keys, lets hashCode be cached, and allows the string pool to reuse literals. It's not a speed trick.",
+  "n": "java.md#Strings and the pool"
  },
  {
   "t": "java",
@@ -1559,7 +1700,8 @@
    "O(n log n) overall",
    "O(1)"
   ],
-  "x": "Each += creates a new String and copies all earlier characters, so costs 1 + 2 + ... + n = O(n^2). StringBuilder avoids this."
+  "x": "Each += creates a new String and copies all earlier characters, so costs 1 + 2 + ... + n = O(n^2). StringBuilder avoids this.",
+  "n": "java.md#Strings and the pool"
  },
  {
   "t": "java",
@@ -1570,7 +1712,8 @@
    "StringBuilder is immutable",
    "StringBuffer is faster"
   ],
-  "x": "StringBuffer's methods are synchronized (older, slower). StringBuilder is the unsynchronised version, preferred for single-threaded use."
+  "x": "StringBuffer's methods are synchronized (older, slower). StringBuilder is the unsynchronised version, preferred for single-threaded use.",
+  "n": "java.md#Strings and the pool"
  },
  {
   "t": "java",
@@ -1581,7 +1724,8 @@
    "Hash codes",
    "Class type"
   ],
-  "x": "== compares references (same object?). Use equals() for logical equality of strings and other objects."
+  "x": "== compares references (same object?). Use equals() for logical equality of strings and other objects.",
+  "n": "java.md#Equality and boxing"
  },
  {
   "t": "java",
@@ -1592,7 +1736,8 @@
    "Compile error",
    "Depends on hashCode"
   ],
-  "x": "The new keyword forces a fresh heap object, which is a different reference from the pooled literal \"a\". equals() would give true, == gives false."
+  "x": "The new keyword forces a fresh heap object, which is a different reference from the pooled literal \"a\". equals() would give true, == gives false.",
+  "n": "java.md#Equality and boxing"
  },
  {
   "t": "java",
@@ -1603,7 +1748,8 @@
    "-256 to 255",
    "-127 to 128"
   ],
-  "x": "Integer.valueOf caches boxed values from -128 to 127 (the upper bound is configurable with a JVM flag). Outside that range, each autobox usually creates a new object."
+  "x": "Integer.valueOf caches boxed values from -128 to 127 (the upper bound is configurable with a JVM flag). Outside that range, each autobox usually creates a new object.",
+  "n": "java.md#Equality and boxing"
  },
  {
   "t": "java",
@@ -1614,7 +1760,8 @@
    "Compile error",
    "Unspecified"
   ],
-  "x": "127 is within the cache range, so both autoboxings return the same cached object and == is true. With 128 it would be false."
+  "x": "127 is within the cache range, so both autoboxings return the same cached object and == is true. With 128 it would be false.",
+  "n": "java.md#Equality and boxing"
  },
  {
   "t": "java",
@@ -1625,7 +1772,8 @@
    "NumberFormatException",
    "Nothing, gives 0"
   ],
-  "x": "Auto-unboxing calls intValue() on null, so you get a NullPointerException (typically from a Map.get that returns null)."
+  "x": "Auto-unboxing calls intValue() on null, so you get a NullPointerException (typically from a Map.get that returns null).",
+  "n": "java.md#Equality and boxing"
  },
  {
   "t": "java",
@@ -1636,7 +1784,8 @@
    "IllegalArgumentException",
    "ArithmeticException"
   ],
-  "x": "IOException is checked: the compiler forces you to catch or declare it. NullPointerException, IllegalArgumentException and ArithmeticException extend RuntimeException."
+  "x": "IOException is checked: the compiler forces you to catch or declare it. NullPointerException, IllegalArgumentException and ArithmeticException extend RuntimeException.",
+  "n": "java.md#Exceptions"
  },
  {
   "t": "java",
@@ -1647,7 +1796,8 @@
    "SQLException",
    "InterruptedException"
   ],
-  "x": "IllegalStateException extends RuntimeException so it's unchecked. FileNotFoundException, SQLException and InterruptedException are all checked."
+  "x": "IllegalStateException extends RuntimeException so it's unchecked. FileNotFoundException, SQLException and InterruptedException are all checked.",
+  "n": "java.md#Exceptions"
  },
  {
   "t": "java",
@@ -1658,7 +1808,8 @@
    "Exception only",
    "Throwable only, not Error"
   ],
-  "x": "OutOfMemoryError is a subclass of Error (a VirtualMachineError), not of Exception, and is generally not meant to be caught."
+  "x": "OutOfMemoryError is a subclass of Error (a VirtualMachineError), not of Exception, and is generally not meant to be caught.",
+  "n": "java.md#Exceptions"
  },
  {
   "t": "java",
@@ -1669,7 +1820,8 @@
    "Only when a checked exception was thrown",
    "Only if catch ran"
   ],
-  "x": "finally runs on normal return, exception, or break. It only skips if the JVM exits (System.exit), crashes, or the thread dies. A return in finally would even override the try's."
+  "x": "finally runs on normal return, exception, or break. It only skips if the JVM exits (System.exit), crashes, or the thread dies. A return in finally would even override the try's.",
+  "n": "java.md#Exceptions"
  },
  {
   "t": "java",
@@ -1680,7 +1832,8 @@
    "Runnable",
    "Comparable"
   ],
-  "x": "Resources must implement AutoCloseable (Closeable extends it) so close() can be called automatically, in reverse order of declaration."
+  "x": "Resources must implement AutoCloseable (Closeable extends it) so close() can be called automatically, in reverse order of declaration.",
+  "n": "java.md#Exceptions"
  },
  {
   "t": "java",
@@ -1691,7 +1844,8 @@
    "Everything on stack",
    "Objects on stack, locals on heap"
   ],
-  "x": "Locals and call frames sit on the thread's stack, while objects live on the heap, and local variables just hold references to them."
+  "x": "Locals and call frames sit on the thread's stack, while objects live on the heap, and local variables just hold references to them.",
+  "n": "java.md#Stack, heap and references"
  },
  {
   "t": "java",
@@ -1702,7 +1856,8 @@
    "Older than a threshold",
    "Larger than some configured size"
   ],
-  "x": "GC finds everything reachable from roots (stack variables, statics, etc.) and frees the rest. Age or recency isn't the criterion."
+  "x": "GC finds everything reachable from roots (stack variables, statics, etc.) and frees the rest. Age or recency isn't the criterion.",
+  "n": "java.md#Garbage collection"
  },
  {
   "t": "java",
@@ -1713,7 +1868,8 @@
    "CMS",
    "Parallel"
   ],
-  "x": "G1 became the default collector in Java 9 (replacing Parallel). CMS was deprecated in 9 and removed in 14."
+  "x": "G1 became the default collector in Java 9 (replacing Parallel). CMS was deprecated in 9 and removed in 14.",
+  "n": "java.md#Garbage collection"
  },
  {
   "t": "java",
@@ -1724,7 +1880,8 @@
    "All objects live equally long",
    "Large objects die young"
   ],
-  "x": "Weak generational hypothesis: most objects die young, so collecting the young generation often is cheap and effective."
+  "x": "Weak generational hypothesis: most objects die young, so collecting the young generation often is cheap and effective.",
+  "n": "java.md#Garbage collection"
  },
  {
   "t": "java",
@@ -1735,7 +1892,8 @@
    "The object is on the stack",
    "The class cannot be extended"
   ],
-  "x": "final on a variable stops reassignment but a final reference to a mutable object can still change its contents. final on a class stops extension."
+  "x": "final on a variable stops reassignment but a final reference to a mutable object can still change its contents. final on a class stops extension.",
+  "n": "java.md#final and inheritance"
  },
  {
   "t": "java",
@@ -1746,7 +1904,8 @@
    "Called statically",
    "Inherited"
   ],
-  "x": "A final method can't be overridden by subclasses. It can still be overloaded and inherited."
+  "x": "A final method can't be overridden by subclasses. It can still be overloaded and inherited.",
+  "n": "java.md#final and inheritance"
  },
  {
   "t": "java",
@@ -1757,7 +1916,8 @@
    "Extend many classes",
    "Implement only one interface"
   ],
-  "x": "Java has single class inheritance (avoiding the diamond problem for state) but a class can implement any number of interfaces."
+  "x": "Java has single class inheritance (avoiding the diamond problem for state) but a class can implement any number of interfaces.",
+  "n": "java.md#final and inheritance"
  },
  {
   "t": "java",
@@ -1768,7 +1928,8 @@
    "Java 7",
    "Java 11"
   ],
-  "x": "Interfaces got default and static methods in Java 8, mainly so existing interfaces like Collection could add methods without breaking implementers."
+  "x": "Interfaces got default and static methods in Java 8, mainly so existing interfaces like Collection could add methods without breaking implementers.",
+  "n": "java.md#final and inheritance"
  },
  {
   "t": "java",
@@ -1779,7 +1940,8 @@
    "Can be instantiated",
    "Has no abstract methods"
   ],
-  "x": "Abstract classes can have fields and constructors, while interfaces can't hold instance state (only constants). Neither can be instantiated directly."
+  "x": "Abstract classes can have fields and constructors, while interfaces can't hold instance state (only constants). Neither can be instantiated directly.",
+  "n": "java.md#final and inheritance"
  },
  {
   "t": "java",
@@ -1790,7 +1952,8 @@
    "Generics are slower at runtime due to casts",
    "Only primitives are erased"
   ],
-  "x": "The compiler checks generic types and then erases them (to Object or the bound), inserting casts. So List<String> and List<Integer> are the same class at runtime."
+  "x": "The compiler checks generic types and then erases them (to Object or the bound), inserting casts. So List<String> and List<Integer> are the same class at runtime.",
+  "n": "java.md#Generics and erasure"
  },
  {
   "t": "java",
@@ -1801,7 +1964,8 @@
    "Map<String, List<Integer>>",
    "Comparator<? super Integer> param"
   ],
-  "x": "Generic arrays are illegal because erased arrays need to know their element type at runtime to check stores. List<String> and the other options are all fine."
+  "x": "Generic arrays are illegal because erased arrays need to know their element type at runtime to check stores. List<String> and the other options are all fine.",
+  "n": "java.md#Generics and erasure"
  },
  {
   "t": "java",
@@ -1812,7 +1976,8 @@
    "Yes, if read-only",
    "Only before Java 8"
   ],
-  "x": "Generics are invariant. If it were allowed, you could add an Integer through the List<Object> view into a List<String>. Use List<? extends Object> for read-only views."
+  "x": "Generics are invariant. If it were allowed, you could add an Integer through the List<Object> view into a List<String>. Use List<? extends Object> for read-only views.",
+  "n": "java.md#Generics and erasure"
  },
  {
   "t": "java",
@@ -1823,7 +1988,8 @@
    "Merge sort with a temp buffer",
    "Heap sort"
   ],
-  "x": "For primitive arrays, Java uses dual-pivot quicksort (not stable, which doesn't matter for primitives). Object[] uses TimSort because stability matters there."
+  "x": "For primitive arrays, Java uses dual-pivot quicksort (not stable, which doesn't matter for primitives). Object[] uses TimSort because stability matters there.",
+  "n": "java.md#Sorting and iteration"
  },
  {
   "t": "java",
@@ -1834,7 +2000,8 @@
    "NoSuchElementException",
    "IndexOutOfBoundsException at the end"
   ],
-  "x": "The for-each loop uses an iterator that detects the structural modification (modCount changed) and fails fast. Use iterator.remove() or removeIf instead."
+  "x": "The for-each loop uses an iterator that detects the structural modification (modCount changed) and fails fast. Use iterator.remove() or removeIf instead.",
+  "n": "java.md#Sorting and iteration"
  },
  {
   "t": "java",
@@ -1845,7 +2012,8 @@
    "Mutual exclusion",
    "Ordering of all variables"
   ],
-  "x": "volatile makes writes visible to other threads (and prevents reordering around it) but count++ is still read-modify-write. Use AtomicInteger or synchronized for that."
+  "x": "volatile makes writes visible to other threads (and prevents reordering around it) but count++ is still read-modify-write. Use AtomicInteger or synchronized for that.",
+  "n": "java.md#Threads and volatile"
  },
  {
   "t": "java",
@@ -1856,7 +2024,8 @@
    "Reference for objects, value for primitives",
    "Name"
   ],
-  "x": "A method receives a copy of the reference, so reassigning the parameter doesn't affect the caller, but mutating the object does. That's why 'pass by reference' is wrong."
+  "x": "A method receives a copy of the reference, so reassigning the parameter doesn't affect the caller, but mutating the object does. That's why 'pass by reference' is wrong.",
+  "n": "java.md#Stack, heap and references"
  },
  {
   "t": "java",
@@ -1867,7 +2036,8 @@
    "Java 11",
    "Java 21"
   ],
-  "x": "Records were previewed in Java 14 and 15 and finalised in Java 16 (JEP 395)."
+  "x": "Records were previewed in Java 14 and 15 and finalised in Java 16 (JEP 395).",
+  "n": "java.md#Records and versions"
  },
  {
   "t": "python",
@@ -1878,7 +2048,8 @@
    "O(log n)",
    "O(n log n)"
   ],
-  "x": "Amortised O(1) because the array over-allocates, so most appends just write into spare space. Occasional resizes are rare enough to average out."
+  "x": "Amortised O(1) because the array over-allocates, so most appends just write into spare space. Occasional resizes are rare enough to average out.",
+  "n": "python.md#Lists and what they cost"
  },
  {
   "t": "python",
@@ -1889,7 +2060,8 @@
    "O(log n)",
    "O(1) amortised"
   ],
-  "x": "Inserting at the front shifts every existing element right by one: O(n). Use collections.deque for O(1) at either end."
+  "x": "Inserting at the front shifts every existing element right by one: O(n). Use collections.deque for O(1) at either end.",
+  "n": "python.md#Lists and what they cost"
  },
  {
   "t": "python",
@@ -1900,7 +2072,8 @@
    "O(log n)",
    "O(log n) if sorted, automatically"
   ],
-  "x": "`in` on a list compares to each element in turn, so O(n). It doesn't assume order, so it never binary-searches automatically."
+  "x": "`in` on a list compares to each element in turn, so O(n). It doesn't assume order, so it never binary-searches automatically.",
+  "n": "python.md#Lists and what they cost"
  },
  {
   "t": "python",
@@ -1911,7 +2084,8 @@
    "O(log n)",
    "O(n log n)"
   ],
-  "x": "Sets are hash tables, so membership checking is a hash and a probe: average O(1). Worst case O(n) with many collisions."
+  "x": "Sets are hash tables, so membership checking is a hash and a probe: average O(1). Worst case O(n) with many collisions.",
+  "n": "python.md#Hash tables: dicts and sets"
  },
  {
   "t": "python",
@@ -1922,7 +2096,8 @@
    "A set",
    "A dict"
   ],
-  "x": "Keys must be hashable, which in practice means immutable. A tuple of ints works, but lists, sets and dicts are mutable and raise TypeError."
+  "x": "Keys must be hashable, which in practice means immutable. A tuple of ints works, but lists, sets and dicts are mutable and raise TypeError.",
+  "n": "python.md#Hash tables: dicts and sets"
  },
  {
   "t": "python",
@@ -1933,7 +2108,8 @@
    "The list is copied per call",
    "x is read-only"
   ],
-  "x": "Defaults are evaluated once when the function is defined, so the same list object is reused and mutated across calls. Use `None` and create the list inside."
+  "x": "Defaults are evaluated once when the function is defined, so the same list object is reused and mutated across calls. Use `None` and create the list inside.",
+  "n": "python.md#Mutable default arguments"
  },
  {
   "t": "python",
@@ -1944,7 +2120,8 @@
    "[2]",
    "Error: b is a copy"
   ],
-  "x": "`b = a` copies the reference, not the list, so both names point to one object and the append is visible via a. Use `a.copy()` or `a[:]` for a copy."
+  "x": "`b = a` copies the reference, not the list, so both names point to one object and the append is visible via a. Use `a.copy()` or `a[:]` for a copy.",
+  "n": "python.md#Names, objects and references"
  },
  {
   "t": "python",
@@ -1955,7 +2132,8 @@
    "Both O(1)",
    "Both O(n)"
   ],
-  "x": "deque is a doubly linked list of blocks, so popleft is O(1). A list stores a contiguous array, so removing the first item shifts everything: O(n)."
+  "x": "deque is a doubly linked list of blocks, so popleft is O(1). A list stores a contiguous array, so removing the first item shifts everything: O(n).",
+  "n": "python.md#The collections module"
  },
  {
   "t": "python",
@@ -1966,7 +2144,8 @@
    "Sorted list",
    "Balanced BST"
   ],
-  "x": "heapq's core functions (heappush, heappop, heapify) keep a min-heap, so heappop returns the smallest. Python 3.14 added `heapify_max` and friends; before that you negated values."
+  "x": "heapq's core functions (heappush, heappop, heapify) keep a min-heap, so heappop returns the smallest. Python 3.14 added `heapify_max` and friends; before that you negated values.",
+  "n": "python.md#Heaps with heapq"
  },
  {
   "t": "python",
@@ -1977,7 +2156,8 @@
    "Reverse the list after",
    "Use reverse=True in heappush"
   ],
-  "x": "Pushing -x turns the smallest negative into the largest original, so heappop gives the max (negate again when reading). It works for numbers only."
+  "x": "Pushing -x turns the smallest negative into the largest original, so heappop gives the max (negate again when reading). It works for numbers only.",
+  "n": "python.md#Heaps with heapq"
  },
  {
   "t": "python",
@@ -1988,7 +2168,8 @@
    "O(log n)",
    "O(1)"
   ],
-  "x": "heapify does a bottom-up sift-down in place, which sums to O(n), the same argument as building a binary heap. n pushes would cost O(n log n)."
+  "x": "heapify does a bottom-up sift-down in place, which sums to O(n), the same argument as building a binary heap. n pushes would cost O(n log n).",
+  "n": "python.md#Heaps with heapq"
  },
  {
   "t": "python",
@@ -1999,7 +2180,8 @@
    "emit",
    "lazy"
   ],
-  "x": "`yield` makes a function a generator: it pauses and resumes, returning a value each time. `return` ends the function."
+  "x": "`yield` makes a function a generator: it pauses and resumes, returning a value each time. `return` ends the function.",
+  "n": "python.md#Comprehensions and generators"
  },
  {
   "t": "python",
@@ -2010,7 +2192,8 @@
    "It is automatically sortable too",
    "It is thread-safe"
   ],
-  "x": "A generator produces values one at a time on demand, so it never needs the whole sequence in memory. It does not give random access or sorting, and it is not thread-safe by default."
+  "x": "A generator produces values one at a time on demand, so it never needs the whole sequence in memory. It does not give random access or sorting, and it is not thread-safe by default.",
+  "n": "python.md#Comprehensions and generators"
  },
  {
   "t": "python",
@@ -2021,7 +2204,8 @@
    "Threads cannot be created at all",
    "Lists are immutable"
   ],
-  "x": "The Global Interpreter Lock lets only one thread execute Python bytecode at a time in standard CPython, so threads don't speed up CPU-bound code (they do help with I/O waits)."
+  "x": "The Global Interpreter Lock lets only one thread execute Python bytecode at a time in standard CPython, so threads don't speed up CPU-bound code (they do help with I/O waits).",
+  "n": "python.md#Threads, the GIL and processes"
  },
  {
   "t": "python",
@@ -2032,7 +2216,8 @@
    "asyncio",
    "A bigger thread pool"
   ],
-  "x": "Separate processes each get their own interpreter and GIL, so they run in parallel. Threads share one GIL and asyncio is single-threaded. Free-threaded builds (supported since 3.14, not the default) also lift this."
+  "x": "Separate processes each get their own interpreter and GIL, so they run in parallel. Threads share one GIL and asyncio is single-threaded. Free-threaded builds (supported since 3.14, not the default) also lift this.",
+  "n": "python.md#Threads, the GIL and processes"
  },
  {
   "t": "python",
@@ -2043,7 +2228,8 @@
    "They are identical",
    "Type vs value"
   ],
-  "x": "`is` asks whether two names refer to the same object, `==` calls __eq__. Small ints and interned strings can make `is` look like it works, but it's unreliable."
+  "x": "`is` asks whether two names refer to the same object, `==` calls __eq__. Small ints and interned strings can make `is` look like it works, but it's unreliable.",
+  "n": "python.md#Identity versus equality"
  },
  {
   "t": "python",
@@ -2054,7 +2240,8 @@
    "Random",
    "Hash order"
   ],
-  "x": "Since Python 3.7 dict preserves insertion order as a language guarantee (it was a CPython implementation detail in 3.6). It's not sorted by key."
+  "x": "Since Python 3.7 dict preserves insertion order as a language guarantee (it was a CPython implementation detail in 3.6). It's not sorted by key.",
+  "n": "python.md#Hash tables: dicts and sets"
  },
  {
   "t": "python",
@@ -2065,7 +2252,8 @@
    "Reverses in O(1)",
    "Raises an error"
   ],
-  "x": "A slice with step -1 builds a new list by copying every element: O(n) time and space. `list.reverse()` is the in-place version."
+  "x": "A slice with step -1 builds a new list by copying every element: O(n) time and space. `list.reverse()` is the in-place version.",
+  "n": "python.md#Slicing and copying"
  },
  {
   "t": "python",
@@ -2076,7 +2264,8 @@
    "Only for ints and strings",
    "Only with key="
   ],
-  "x": "sorted() and list.sort() use Timsort, which is stable, so equal elements keep their original order. This is guaranteed by the language."
+  "x": "sorted() and list.sort() use Timsort, which is stable, so equal elements keep their original order. This is guaranteed by the language.",
+  "n": "python.md#Sorting"
  },
  {
   "t": "python",
@@ -2087,7 +2276,8 @@
    "Wraps at 2^63",
    "Raises OverflowError at 2^63"
   ],
-  "x": "Python ints grow as needed, limited only by memory, so there's no wraparound. That's different from Java's int and long, which silently overflow."
+  "x": "Python ints grow as needed, limited only by memory, so there's no wraparound. That's different from Java's int and long, which silently overflow.",
+  "n": "python.md#Integers and numbers"
  },
  {
   "t": "c++",
@@ -2098,7 +2288,8 @@
    "Can be null",
    "Needs delete"
   ],
-  "x": "A reference must be bound at initialisation and always refers to that object, so it can't be null or rebound. Pointers can be both."
+  "x": "A reference must be bound at initialisation and always refers to that object, so it can't be null or rebound. Pointers can be both.",
+  "n": "cpp.md#Pointers and references"
  },
  {
   "t": "c++",
@@ -2109,7 +2300,8 @@
    "Run-time array initialisation",
    "Read-after-invalidation"
   ],
-  "x": "RAII ties a resource (memory, file, lock) to an object's constructor and destructor, so cleanup happens automatically when it goes out of scope, even on exceptions."
+  "x": "RAII ties a resource (memory, file, lock) to an object's constructor and destructor, so cleanup happens automatically when it goes out of scope, even on exceptions.",
+  "n": "cpp.md#RAII"
  },
  {
   "t": "c++",
@@ -2120,7 +2312,8 @@
    "Non-owning",
    "Copyable and shared"
   ],
-  "x": "unique_ptr has exclusive ownership and deletes the object when it is destroyed. Copying is deleted, but you can transfer ownership with std::move."
+  "x": "unique_ptr has exclusive ownership and deletes the object when it is destroyed. Copying is deleted, but you can transfer ownership with std::move.",
+  "n": "cpp.md#Smart pointers"
  },
  {
   "t": "c++",
@@ -2131,7 +2324,8 @@
    "Single owner",
    "Arena allocation"
   ],
-  "x": "shared_ptr keeps a control block with a count of owners and deletes the object when the count reaches zero. It's not tracing garbage collection."
+  "x": "shared_ptr keeps a control block with a count of owners and deletes the object when the count reaches zero. It's not tracing garbage collection.",
+  "n": "cpp.md#Smart pointers"
  },
  {
   "t": "c++",
@@ -2142,7 +2336,8 @@
    "Sole ownership",
    "Thread locking"
   ],
-  "x": "Two shared_ptrs pointing at each other never reach count zero, so they leak. weak_ptr observes without owning, which breaks the cycle."
+  "x": "Two shared_ptrs pointing at each other never reach count zero, so they leak. weak_ptr observes without owning, which breaks the cycle.",
+  "n": "cpp.md#Smart pointers"
  },
  {
   "t": "c++",
@@ -2153,7 +2348,8 @@
    "O(log n)",
    "O(n log n)"
   ],
-  "x": "Like other dynamic arrays, vector over-allocates capacity, so occasional reallocations average out to O(1) per push_back."
+  "x": "Like other dynamic arrays, vector over-allocates capacity, so occasional reallocations average out to O(1) per push_back.",
+  "n": "cpp.md#vector and reallocation"
  },
  {
   "t": "c++",
@@ -2164,7 +2360,8 @@
    "Setting size to n and zero-filling",
    "Making it sorted"
   ],
-  "x": "reserve allocates capacity up front so later push_backs don't reallocate and copy. It doesn't change size() (resize does that)."
+  "x": "reserve allocates capacity up front so later push_backs don't reallocate and copy. It doesn't change size() (resize does that).",
+  "n": "cpp.md#vector and reallocation"
  },
  {
   "t": "c++",
@@ -2175,7 +2372,8 @@
    "Moves them to the new buffer",
    "Resets them to begin()"
   ],
-  "x": "Reallocation moves the elements to a new buffer, so iterators, pointers and references into the old one dangle. Keep indices, or reserve first."
+  "x": "Reallocation moves the elements to a new buffer, so iterators, pointers and references into the old one dangle. Keep indices, or reserve first.",
+  "n": "cpp.md#vector and reallocation"
  },
  {
   "t": "c++",
@@ -2186,7 +2384,8 @@
    "Move frees the source",
    "Copy is always cheaper"
   ],
-  "x": "Moving transfers the internals (like stealing a buffer) and leaves the source valid but unspecified, so you may only destroy or reassign it. A move is not a copy."
+  "x": "Moving transfers the internals (like stealing a buffer) and leaves the source valid but unspecified, so you may only destroy or reassign it. A move is not a copy.",
+  "n": "cpp.md#Copy and move"
  },
  {
   "t": "c++",
@@ -2197,7 +2396,8 @@
    "Copies the object",
    "Deletes the source"
   ],
-  "x": "std::move doesn't move anything itself: it's just a static_cast to T&&, which lets overload resolution pick the move constructor or assignment."
+  "x": "std::move doesn't move anything itself: it's just a static_cast to T&&, which lets overload resolution pick the move constructor or assignment.",
+  "n": "cpp.md#Copy and move"
  },
  {
   "t": "c++",
@@ -2208,7 +2408,8 @@
    "At link time",
    "At load time via name lookup"
   ],
-  "x": "A virtual call looks up the function in the object's vtable via its vptr at run time, which is how dynamic dispatch picks the derived override."
+  "x": "A virtual call looks up the function in the object's vtable via its vptr at run time, which is how dynamic dispatch picks the derived override.",
+  "n": "cpp.md#Virtual functions"
  },
  {
   "t": "c++",
@@ -2219,7 +2420,8 @@
    "To forbid inheritance",
    "To allow overloading"
   ],
-  "x": "Without a virtual destructor, `delete base_ptr` on a derived object is undefined behaviour (derived part not destroyed properly, typically leaking). Virtual dispatch fixes this."
+  "x": "Without a virtual destructor, `delete base_ptr` on a derived object is undefined behaviour (derived part not destroyed properly, typically leaking). Virtual dispatch fixes this.",
+  "n": "cpp.md#Virtual functions"
  },
  {
   "t": "c++",
@@ -2230,7 +2432,8 @@
    "= default",
    "virtual final"
   ],
-  "x": "`virtual void f() = 0;` makes the function pure virtual, so the class is abstract. `= delete` removes a function and `= default` asks for the compiler's version."
+  "x": "`virtual void f() = 0;` makes the function pure virtual, so the class is abstract. `= delete` removes a function and `= default` asks for the compiler's version.",
+  "n": "cpp.md#Virtual functions"
  },
  {
   "t": "c++",
@@ -2241,7 +2444,8 @@
    "Run at compile time",
    "Be inline"
   ],
-  "x": "const methods can't change non-mutable members, and they are the only methods callable on const objects. They aren't compile-time (that's constexpr)."
+  "x": "const methods can't change non-mutable members, and they are the only methods callable on const objects. They aren't compile-time (that's constexpr).",
+  "n": "cpp.md#const correctness"
  },
  {
   "t": "c++",
@@ -2252,7 +2456,8 @@
    "Identical",
    "Both pointee const"
   ],
-  "x": "Read it right to left: `const int* p` is a pointer to const int (can't change *p), while `int* const p` is a const pointer (can't point elsewhere). The options in the wrong order swap them."
+  "x": "Read it right to left: `const int* p` is a pointer to const int (can't change *p), while `int* const p` is a const pointer (can't point elsewhere). The options in the wrong order swap them.",
+  "n": "cpp.md#const correctness"
  },
  {
   "t": "c++",
@@ -2263,7 +2468,8 @@
    "Five virtual functions",
    "Five template args"
   ],
-  "x": "If you define any of destructor, copy constructor, copy assignment, move constructor, move assignment, you probably need to define all five to handle resource ownership correctly."
+  "x": "If you define any of destructor, copy constructor, copy assignment, move constructor, move assignment, you probably need to define all five to handle resource ownership correctly.",
+  "n": "cpp.md#Rule of five"
  },
  {
   "t": "c++",
@@ -2274,7 +2480,8 @@
    "new returns void*",
    "They are identical"
   ],
-  "x": "`new` allocates and runs the constructor, returning a typed pointer. malloc just returns raw void* bytes and runs no constructor (and pairs with free, not delete)."
+  "x": "`new` allocates and runs the constructor, returning a typed pointer. malloc just returns raw void* bytes and runs no constructor (and pairs with free, not delete).",
+  "n": "cpp.md#Stack, heap and new"
  },
  {
   "t": "c++",
@@ -2285,7 +2492,8 @@
    "Is const",
    "Points to heap memory that is still live"
   ],
-  "x": "A dangling pointer still holds an address but the object is gone, so using it is undefined behaviour. A null pointer is a safe, checkable state."
+  "x": "A dangling pointer still holds an address but the object is gone, so using it is undefined behaviour. A null pointer is a safe, checkable state.",
+  "n": "cpp.md#Dangling pointers"
  },
  {
   "t": "c++",
@@ -2296,7 +2504,8 @@
    "Both are hash tables",
    "Both are tree-based with O(1) worst case"
   ],
-  "x": "std::map is a red-black tree (ordered, O(log n)). unordered_map is a hash table (average O(1), O(n) worst case, unordered)."
+  "x": "std::map is a red-black tree (ordered, O(log n)). unordered_map is a hash table (average O(1), O(n) worst case, unordered).",
+  "n": "cpp.md#map and unordered_map"
  },
  {
   "t": "c++",
@@ -2307,7 +2516,8 @@
    "A string is sliced with substr in the middle",
    "A pointer is cast to a base class type"
   ],
-  "x": "Copying a Derived into a Base by value keeps only the Base subobject, discarding derived members and the vtable override. Use pointers or references to keep polymorphism."
+  "x": "Copying a Derived into a Base by value keeps only the Base subobject, discarding derived members and the vtable override. Use pointers or references to keep polymorphism.",
+  "n": "cpp.md#Object slicing"
  },
  {
   "t": "systems",
@@ -2318,7 +2528,8 @@
    "Threads have separate heaps",
    "Processes are lighter than threads"
   ],
-  "x": "Threads in a process share its address space (heap, globals), while processes have separate ones. That's why threads are cheaper but need synchronisation."
+  "x": "Threads in a process share its address space (heap, globals), while processes have separate ones. That's why threads are cheaper but need synchronisation.",
+  "n": "systems.md#Processes and threads"
  },
  {
   "t": "systems",
@@ -2329,7 +2540,8 @@
    "Hold and wait",
    "Circular wait"
   ],
-  "x": "The four conditions are mutual exclusion, hold and wait, no preemption and circular wait. Allowing preemption is the opposite of 'no preemption', so it breaks deadlock rather than causing it."
+  "x": "The four conditions are mutual exclusion, hold and wait, no preemption and circular wait. Allowing preemption is the opposite of 'no preemption', so it breaks deadlock rather than causing it.",
+  "n": "systems.md#Deadlock"
  },
  {
   "t": "systems",
@@ -2340,7 +2552,8 @@
    "Hold and wait",
    "No preemption"
   ],
-  "x": "If every thread acquires locks in a fixed global order, no cycle of waiting threads can form. The other three conditions still hold."
+  "x": "If every thread acquires locks in a fixed global order, no cycle of waiting threads can form. The other three conditions still hold.",
+  "n": "systems.md#Deadlock"
  },
  {
   "t": "systems",
@@ -2351,7 +2564,8 @@
    "Inodes",
    "Stack frames"
   ],
-  "x": "Each process has a page table mapping virtual pages to physical frames (managed by the OS and MMU). Inodes belong to file systems."
+  "x": "Each process has a page table mapping virtual pages to physical frames (managed by the OS and MMU). Inodes belong to file systems.",
+  "n": "systems.md#Virtual memory and paging"
  },
  {
   "t": "systems",
@@ -2362,7 +2576,8 @@
    "A stack overflows",
    "A syscall is denied"
   ],
-  "x": "The mapped page isn't in RAM (swapped out or not loaded yet), so the OS has to bring it in. Page faults aren't errors by themselves."
+  "x": "The mapped page isn't in RAM (swapped out or not loaded yet), so the OS has to bring it in. Page faults aren't errors by themselves.",
+  "n": "systems.md#Virtual memory and paging"
  },
  {
   "t": "systems",
@@ -2373,7 +2588,8 @@
    "Thread-local buffer of stack frames",
    "Network buffer"
   ],
-  "x": "The translation lookaside buffer caches recent virtual-to-physical translations, avoiding a page-table walk on every memory access."
+  "x": "The translation lookaside buffer caches recent virtual-to-physical translations, avoiding a page-table walk on every memory access.",
+  "n": "systems.md#Virtual memory and paging"
  },
  {
   "t": "systems",
@@ -2384,7 +2600,8 @@
    "Copying all heap memory to disk",
    "Recompiling code"
   ],
-  "x": "Switching saves and restores registers and the program counter, and also the TLB and cache contents are often cold afterwards. No memory is written to disk."
+  "x": "Switching saves and restores registers and the program counter, and also the TLB and cache contents are often cold afterwards. No memory is written to disk.",
+  "n": "systems.md#Scheduling and context switches"
  },
  {
   "t": "systems",
@@ -2395,7 +2612,8 @@
    "CPU idle at zero load",
    "Threads exiting"
   ],
-  "x": "When the working sets exceed physical memory, the OS spends most of its time swapping pages in and out, so little useful work happens."
+  "x": "When the working sets exceed physical memory, the OS spends most of its time swapping pages in and out, so little useful work happens.",
+  "n": "systems.md#Virtual memory and paging"
  },
  {
   "t": "systems",
@@ -2406,7 +2624,8 @@
    "They are identical",
    "Mutex counts permits"
   ],
-  "x": "A mutex is locked and unlocked by the same thread, while a semaphore holds a count of permits and any thread can signal it. Binary semaphores aren't the same as mutexes."
+  "x": "A mutex is locked and unlocked by the same thread, while a semaphore holds a count of permits and any thread can signal it. Binary semaphores aren't the same as mutexes.",
+  "n": "systems.md#Race conditions and locks"
  },
  {
   "t": "systems",
@@ -2417,7 +2636,8 @@
    "A deadlock",
    "A scheduling policy"
   ],
-  "x": "A race condition happens when threads touch shared data without proper synchronisation and the result depends on interleaving. It's different from a deadlock, where they all wait forever."
+  "x": "A race condition happens when threads touch shared data without proper synchronisation and the result depends on interleaving. It's different from a deadlock, where they all wait forever.",
+  "n": "systems.md#Race conditions and locks"
  },
  {
   "t": "systems",
@@ -2428,7 +2648,8 @@
    "Global variables",
    "Code segment"
   ],
-  "x": "Threads share the heap, globals and code, but each needs its own stack for local variables and call frames (and its own registers)."
+  "x": "Threads share the heap, globals and code, but each needs its own stack for local variables and call frames (and its own registers).",
+  "n": "systems.md#Processes and threads"
  },
  {
   "t": "systems",
@@ -2439,7 +2660,8 @@
    "Kills a process",
    "Loads a new binary"
   ],
-  "x": "fork() duplicates the calling process, returning twice: 0 in the child, the child's pid in the parent. exec() is what loads a new program."
+  "x": "fork() duplicates the calling process, returning twice: 0 in the child, the child's pid in the parent. exec() is what loads a new program.",
+  "n": "systems.md#Processes and threads"
  },
  {
   "t": "systems",
@@ -2450,7 +2672,8 @@
    "The CPU is overloaded with processes",
    "Memory is full"
   ],
-  "x": "A starved process is ready but is always passed over, for example by priority scheduling. Unlike deadlock, others still make progress."
+  "x": "A starved process is ready but is always passed over, for example by priority scheduling. Unlike deadlock, others still make progress.",
+  "n": "systems.md#Scheduling and context switches"
  },
  {
   "t": "systems",
@@ -2461,7 +2684,8 @@
    "The largest page",
    "A random page"
   ],
-  "x": "LRU assumes locality: recently used pages are likely used again, so evict the one untouched longest. Evicting the oldest loaded page is FIFO."
+  "x": "LRU assumes locality: recently used pages are likely used again, so evict the one untouched longest. Evicting the oldest loaded page is FIFO.",
+  "n": "systems.md#Virtual memory and paging"
  },
  {
   "t": "systems",
@@ -2472,7 +2696,8 @@
    "TCP is connectionless",
    "UDP guarantees order"
   ],
-  "x": "TCP gives reliable, ordered, connection-oriented streams with retransmission. UDP just sends datagrams with no delivery or ordering guarantee."
+  "x": "TCP gives reliable, ordered, connection-oriented streams with retransmission. UDP just sends datagrams with no delivery or ordering guarantee.",
+  "n": "systems.md#TCP and UDP"
  },
  {
   "t": "systems",
@@ -2483,7 +2708,8 @@
    "ACK, SYN, ACK",
    "HELLO, KEY, FINISH, DONE"
   ],
-  "x": "The client sends SYN, the server replies SYN-ACK, and the client confirms with ACK. FIN is used to close, not to open."
+  "x": "The client sends SYN, the server replies SYN-ACK, and the client confirms with ACK. FIN is used to close, not to open.",
+  "n": "systems.md#TCP and UDP"
  },
  {
   "t": "systems",
@@ -2494,7 +2720,8 @@
    "Routes packets",
    "Assigns MAC addresses to hosts"
   ],
-  "x": "DNS resolves human-readable hostnames to IP addresses (and other record types). It doesn't encrypt or route traffic."
+  "x": "DNS resolves human-readable hostnames to IP addresses (and other record types). It doesn't encrypt or route traffic.",
+  "n": "systems.md#DNS"
  },
  {
   "t": "systems",
@@ -2505,7 +2732,8 @@
    "Points to a mail server host",
    "Holds a TXT policy"
   ],
-  "x": "A CNAME makes one name an alias for another canonical name, so lookups follow it. A and AAAA records map names to IPs, MX points to mail servers, TXT holds text."
+  "x": "A CNAME makes one name an alias for another canonical name, so lookups follow it. A and AAAA records map names to IPs, MX points to mail servers, TXT holds text.",
+  "n": "systems.md#DNS"
  },
  {
   "t": "systems",
@@ -2516,7 +2744,8 @@
    "Server error",
    "Moved permanently"
   ],
-  "x": "404 means the server is reachable but can't find that resource. 403 is forbidden, 5xx is server error, 301 is a permanent redirect."
+  "x": "404 means the server is reachable but can't find that resource. 403 is forbidden, 5xx is server error, 301 is a permanent redirect.",
+  "n": "systems.md#HTTP status codes"
  },
  {
   "t": "systems",
@@ -2527,7 +2756,8 @@
    "Both server errors",
    "Redirect vs gone"
   ],
-  "x": "401 means the client isn't authenticated (no or bad credentials). 403 means the server knows who you are but you aren't allowed. The names are misleading."
+  "x": "401 means the client isn't authenticated (no or bad credentials). 403 means the server knows who you are but you aren't allowed. The names are misleading.",
+  "n": "systems.md#HTTP status codes"
  },
  {
   "t": "systems",
@@ -2538,7 +2768,8 @@
    "Bad request",
    "Temporary redirect"
   ],
-  "x": "301 is a permanent redirect, so clients and search engines may cache it. 302/307 are temporary, and 201 is Created."
+  "x": "301 is a permanent redirect, so clients and search engines may cache it. 302/307 are temporary, and 201 is Created.",
+  "n": "systems.md#HTTP status codes"
  },
  {
   "t": "systems",
@@ -2549,7 +2780,8 @@
    "Teapot",
    "Conflict"
   ],
-  "x": "429 means the client is rate-limited, often with a Retry-After header. 504 is the gateway timeout, and 418 is the teapot joke."
+  "x": "429 means the client is rate-limited, often with a Retry-After header. 504 is the gateway timeout, and 418 is the teapot joke.",
+  "n": "systems.md#HTTP status codes"
  },
  {
   "t": "systems",
@@ -2560,7 +2792,8 @@
    "Not implemented",
    "Internal server error"
   ],
-  "x": "503 means the server is temporarily unable to handle the request (overload or maintenance). 500 is a generic error and 502 comes from a bad upstream reply."
+  "x": "503 means the server is temporarily unable to handle the request (overload or maintenance). 500 is a generic error and 502 comes from a bad upstream reply.",
+  "n": "systems.md#HTTP status codes"
  },
  {
   "t": "systems",
@@ -2571,7 +2804,8 @@
    "No content",
    "OK"
   ],
-  "x": "201 means a resource was created, usually from a POST or PUT. 200 is a plain OK, 204 is success with no body, 202 is accepted for later processing."
+  "x": "201 means a resource was created, usually from a POST or PUT. 200 is a plain OK, 204 is success with no body, 202 is accepted for later processing.",
+  "n": "systems.md#HTTP status codes"
  },
  {
   "t": "systems",
@@ -2582,7 +2816,8 @@
    "Load balancing",
    "Name resolution"
   ],
-  "x": "TLS encrypts data, protects integrity and authenticates the server (via certificates). It doesn't compress, balance load or resolve names."
+  "x": "TLS encrypts data, protects integrity and authenticates the server (via certificates). It doesn't compress, balance load or resolve names.",
+  "n": "systems.md#TLS and HTTPS"
  },
  {
   "t": "systems",
@@ -2593,7 +2828,8 @@
    "Compress headers",
    "Sign every packet"
   ],
-  "x": "Asymmetric crypto is slow, so TLS uses it (key exchange, e.g. ECDHE) only to establish a shared secret. Fast symmetric encryption (like AES) then protects the bulk data."
+  "x": "Asymmetric crypto is slow, so TLS uses it (key exchange, e.g. ECDHE) only to establish a shared secret. Fast symmetric encryption (like AES) then protects the bulk data.",
+  "n": "systems.md#TLS and HTTPS"
  },
  {
   "t": "systems",
@@ -2604,7 +2840,8 @@
    "SCTP over IP",
    "ICMP"
   ],
-  "x": "HTTP/3 uses QUIC, built on UDP, which avoids TCP head-of-line blocking and integrates TLS 1.3. HTTP/1.1 and HTTP/2 use TCP."
+  "x": "HTTP/3 uses QUIC, built on UDP, which avoids TCP head-of-line blocking and integrates TLS 1.3. HTTP/1.1 and HTTP/2 use TCP.",
+  "n": "systems.md#TCP and UDP"
  },
  {
   "t": "systems",
@@ -2615,7 +2852,8 @@
    "8080",
    "22"
   ],
-  "x": "HTTPS uses TCP port 443. Port 80 is HTTP, 22 is SSH, and 8080 is a common alternative HTTP port."
+  "x": "HTTPS uses TCP port 443. Port 80 is HTTP, 22 is SSH, and 8080 is a common alternative HTTP port.",
+  "n": "systems.md#TCP and UDP"
  },
  {
   "t": "systems",
@@ -2626,7 +2864,8 @@
    "PATCH always",
    "CONNECT"
   ],
-  "x": "Idempotent means repeating the request leaves the same server state. PUT replaces a resource, so repeats don't change it (GET, DELETE also qualify). POST typically creates a new thing each time."
+  "x": "Idempotent means repeating the request leaves the same server state. PUT replaces a resource, so repeats don't change it (GET, DELETE also qualify). POST typically creates a new thing each time.",
+  "n": "systems.md#HTTP methods and idempotence"
  },
  {
   "t": "systems",
@@ -2637,7 +2876,8 @@
    "Both reads and writes equally",
    "Backups"
   ],
-  "x": "An index (usually a B-tree) lets queries skip the table scan, but every insert, update and delete has to maintain it too. So writes get slower and storage grows."
+  "x": "An index (usually a B-tree) lets queries skip the table scan, but every insert, update and delete has to maintain it too. So writes get slower and storage grows.",
+  "n": "systems.md#Database indexes and schema"
  },
  {
   "t": "systems",
@@ -2648,7 +2888,8 @@
    "Atomicity, Concurrency, Integrity, Durability",
    "Access, Control, Integrity, Data"
   ],
-  "x": "Atomicity (all or nothing), Consistency (constraints hold), Isolation (concurrent transactions don't interfere), Durability (committed data survives crashes)."
+  "x": "Atomicity (all or nothing), Consistency (constraints hold), Isolation (concurrent transactions don't interfere), Durability (committed data survives crashes).",
+  "n": "systems.md#Transactions and ACID"
  },
  {
   "t": "systems",
@@ -2659,7 +2900,8 @@
    "Stale data returned from a cache",
    "A row deleted by a committed transaction"
   ],
-  "x": "A dirty read sees changes another transaction hasn't committed, which may be rolled back. Read committed and stronger levels prevent it."
+  "x": "A dirty read sees changes another transaction hasn't committed, which may be rolled back. Read committed and stronger levels prevent it.",
+  "n": "systems.md#Transactions and ACID"
  },
  {
   "t": "systems",
@@ -2670,7 +2912,8 @@
    "Reading uncommitted data from another transaction",
    "A torn page read"
   ],
-  "x": "A phantom is a row matching the query predicate that appears (or disappears) between two reads in one transaction. Repeatable read in the SQL standard still allows them, Serializable doesn't."
+  "x": "A phantom is a row matching the query predicate that appears (or disappears) between two reads in one transaction. Repeatable read in the SQL standard still allows them, Serializable doesn't.",
+  "n": "systems.md#Transactions and ACID"
  },
  {
   "t": "systems",
@@ -2681,7 +2924,8 @@
    "Repeatable read",
    "Read uncommitted"
   ],
-  "x": "Serializable makes concurrent transactions behave as if they ran one after another, preventing dirty reads, non-repeatable reads and phantoms. It costs the most concurrency."
+  "x": "Serializable makes concurrent transactions behave as if they ran one after another, preventing dirty reads, non-repeatable reads and phantoms. It costs the most concurrency.",
+  "n": "systems.md#Transactions and ACID"
  },
  {
   "t": "systems",
@@ -2692,7 +2936,8 @@
    "Remove all foreign keys",
    "Merge all tables"
   ],
-  "x": "Third normal form: non-key attributes depend only on the key, not on other non-key attributes. That removes redundancy. Denormalising does the opposite (to speed up reads)."
+  "x": "Third normal form: non-key attributes depend only on the key, not on other non-key attributes. That removes redundancy. Denormalising does the opposite (to speed up reads).",
+  "n": "systems.md#Database indexes and schema"
  },
  {
   "t": "systems",
@@ -2703,7 +2948,8 @@
    "Encrypts data",
    "Orders rows"
   ],
-  "x": "A foreign key column refers to the primary key of another table and enforces referential integrity. It identifies a row elsewhere, not its own."
+  "x": "A foreign key column refers to the primary key of another table and enforces referential integrity. It identifies a row elsewhere, not its own.",
+  "n": "systems.md#Database indexes and schema"
  },
  {
   "t": "systems",
@@ -2714,7 +2960,8 @@
    "Multi-table joins are always faster",
    "SQL is not supported by anything"
   ],
-  "x": "NoSQL stores often relax the schema and scale out across nodes, usually trading away joins and some consistency guarantees. They don't give stronger ACID."
+  "x": "NoSQL stores often relax the schema and scale out across nodes, usually trading away joins and some consistency guarantees. They don't give stronger ACID.",
+  "n": "systems.md#Database indexes and schema"
  },
  {
   "t": "systems",
@@ -2725,7 +2972,8 @@
    "Schema evolution",
    "Query planning and join ordering"
   ],
-  "x": "The log record is written to disk before the data pages are changed, so after a crash the database can replay or undo from the log. That gives durability and atomicity."
+  "x": "The log record is written to disk before the data pages are changed, so after a crash the database can replay or undo from the log. That gives durability and atomicity.",
+  "n": "systems.md#Transactions and ACID"
  },
  {
   "t": "systems",
@@ -2736,7 +2984,8 @@
    "Writes bypass the cache",
    "Writes only to cache"
   ],
-  "x": "Write-through updates the cache and the backing store on each write: simple and consistent, but each write pays the store's latency."
+  "x": "Write-through updates the cache and the backing store on each write: simple and consistent, but each write pays the store's latency.",
+  "n": "systems.md#Caching"
  },
  {
   "t": "systems",
@@ -2747,7 +2996,8 @@
    "Always stale reads from the replica",
    "No eviction"
   ],
-  "x": "Write-back keeps writes in cache and flushes later, which is fast, but anything not yet flushed is lost if the cache node fails."
+  "x": "Write-back keeps writes in cache and flushes later, which is fast, but anything not yet flushed is lost if the cache node fails.",
+  "n": "systems.md#Caching"
  },
  {
   "t": "systems",
@@ -2758,7 +3008,8 @@
    "Smallest entry",
    "Random entry"
   ],
-  "x": "LRU removes the entry that was accessed longest ago, betting that recent use predicts future use. MRU would remove the newest."
+  "x": "LRU removes the entry that was accessed longest ago, betting that recent use predicts future use. MRU would remove the newest.",
+  "n": "systems.md#Caching"
  },
  {
   "t": "systems",
@@ -2769,7 +3020,8 @@
    "Picks the least loaded server each time",
    "Hashes the client IP"
   ],
-  "x": "Round-robin sends request 1 to server A, 2 to B, and so on, without looking at load or latency. 'Least connections' is the load-aware one."
+  "x": "Round-robin sends request 1 to server A, 2 to B, and so on, without looking at load or latency. 'Least connections' is the load-aware one.",
+  "n": "systems.md#Load balancing and sharding"
  },
  {
   "t": "systems",
@@ -2780,7 +3032,8 @@
    "Speed and security",
    "Durability and isolation"
   ],
-  "x": "During a network partition a system can't be both consistent (every read sees the latest write) and available (every request gets a response). Partitions can't be ruled out, so it's C vs A."
+  "x": "During a network partition a system can't be both consistent (every read sees the latest write) and available (every request gets a response). Partitions can't be ruled out, so it's C vs A.",
+  "n": "systems.md#Distributed trade-offs"
  },
  {
   "t": "systems",
@@ -2791,7 +3044,8 @@
    "Compressing tables",
    "Caching in memory"
   ],
-  "x": "Sharding partitions rows across machines by a key (like user id) to scale writes and storage. Replication, by contrast, copies the same data."
+  "x": "Sharding partitions rows across machines by a key (like user id) to scale writes and storage. Replication, by contrast, copies the same data.",
+  "n": "systems.md#Load balancing and sharding"
  },
  {
   "t": "systems",
@@ -2802,7 +3056,8 @@
    "Encrypting keys",
    "Removing all hash collisions entirely"
   ],
-  "x": "On a hash ring, adding or removing a node moves only about 1/N of the keys, whereas hash(key) mod N would remap almost everything."
+  "x": "On a hash ring, adding or removing a node moves only about 1/N of the keys, whereas hash(key) mod N would remap almost everything.",
+  "n": "systems.md#Load balancing and sharding"
  },
  {
   "t": "systems",
@@ -2813,7 +3068,8 @@
    "Runs only once",
    "Runs in constant time"
   ],
-  "x": "An idempotent operation can be retried safely, because the end state is the same. It doesn't mean it can't fail, and it can still run many times."
+  "x": "An idempotent operation can be retried safely, because the end state is the same. It doesn't mean it can't fail, and it can still run many times.",
+  "n": "systems.md#HTTP methods and idempotence"
  },
  {
   "t": "systems",
@@ -2824,7 +3080,8 @@
    "Adding replicas of the primary DB",
    "Using UDP"
   ],
-  "x": "A CDN caches content on servers near users, cutting round-trip distance. It doesn't speed up the origin database or change the transport protocol."
+  "x": "A CDN caches content on servers near users, cutting round-trip distance. It doesn't speed up the origin database or change the transport protocol.",
+  "n": "systems.md#Caching"
  },
  {
   "t": "systems",
@@ -2835,7 +3092,8 @@
    "Sharding",
    "Leader election"
   ],
-  "x": "A bucket refills at a steady rate, and each request takes a token, which allows short bursts but caps the long-run rate. It's a common API rate limiter."
+  "x": "A bucket refills at a steady rate, and each request takes a token, which allows short bursts but caps the long-run rate. It's a common API rate limiter.",
+  "n": "systems.md#Rate limiting and reliability"
  },
  {
   "t": "systems",
@@ -2846,7 +3104,8 @@
    "Both identical",
    "Latency of reads vs throughput of writes"
   ],
-  "x": "An SLO is the target a team aims for (say 99.9% availability). An SLA is the contract with customers, often with penalties if the SLO-like threshold is missed."
+  "x": "An SLO is the target a team aims for (say 99.9% availability). An SLA is the contract with customers, often with penalties if the SLO-like threshold is missed.",
+  "n": "systems.md#Rate limiting and reliability"
  },
  {
   "t": "systems",
@@ -2857,7 +3116,8 @@
    "99% of requests are slower",
    "Maximum latency"
   ],
-  "x": "p99 is the 99th percentile: 99% of requests were faster than or equal to it, so 1% were slower. It reveals tail latency that averages hide."
+  "x": "p99 is the 99th percentile: 99% of requests were faster than or equal to it, so 1% were slower. It reveals tail latency that averages hide.",
+  "n": "systems.md#Rate limiting and reliability"
  },
  {
   "t": "complexity",
@@ -2868,7 +3128,8 @@
    "O(log n)",
    "O(n^2)"
   ],
-  "x": "One pass over n items with constant work each. The loop's start value doesn't matter, just how many times the body runs."
+  "x": "One pass over n items with constant work each. The loop's start value doesn't matter, just how many times the body runs.",
+  "n": "complexity.md#Single and Sequential Loops"
  },
  {
   "t": "complexity",
@@ -2879,7 +3140,8 @@
    "O(2n)",
    "O(n log n)"
   ],
-  "x": "The inner loop runs n times for each of the n outer iterations: n * n = n^2."
+  "x": "The inner loop runs n times for each of the n outer iterations: n * n = n^2.",
+  "n": "complexity.md#Nested Loops and Triangles"
  },
  {
   "t": "complexity",
@@ -2890,7 +3152,8 @@
    "O(sqrt n)",
    "O(n log n)"
   ],
-  "x": "i doubles each time, so it takes log2 n steps to reach n. Doubling or halving loops are logarithmic."
+  "x": "i doubles each time, so it takes log2 n steps to reach n. Doubling or halving loops are logarithmic.",
+  "n": "complexity.md#Halving Loops and Logarithms"
  },
  {
   "t": "complexity",
@@ -2901,7 +3164,8 @@
    "O(n log n)",
    "O(n^3)"
   ],
-  "x": "The inner loop runs 0 + 1 + ... + (n-1) = n(n-1)/2 times, which is O(n^2). The triangle is still quadratic, not n log n."
+  "x": "The inner loop runs 0 + 1 + ... + (n-1) = n(n-1)/2 times, which is O(n^2). The triangle is still quadratic, not n log n.",
+  "n": "complexity.md#Nested Loops and Triangles"
  },
  {
   "t": "complexity",
@@ -2912,7 +3176,8 @@
    "O(n log n)",
    "O(2^n)"
   ],
-  "x": "Sequential loops add: n + n = 2n, which drops to O(n). Only nesting multiplies."
+  "x": "Sequential loops add: n + n = 2n, which drops to O(n). Only nesting multiplies.",
+  "n": "complexity.md#Single and Sequential Loops"
  },
  {
   "t": "complexity",
@@ -2923,7 +3188,8 @@
    "O(3n)",
    "O(n log n)"
   ],
-  "x": "Three nested n-iteration loops multiply: n * n * n. Constants like 3 never appear in the exponent."
+  "x": "Three nested n-iteration loops multiply: n * n * n. Constants like 3 never appear in the exponent.",
+  "n": "complexity.md#Nested Loops and Triangles"
  },
  {
   "t": "complexity",
@@ -2934,7 +3200,8 @@
    "O(n)",
    "O(log n)"
   ],
-  "x": "The outer loop is n and the doubling inner loop is log n, so the loops multiply: n log n."
+  "x": "The outer loop is n and the doubling inner loop is log n, so the loops multiply: n log n.",
+  "n": "complexity.md#Halving Loops and Logarithms"
  },
  {
   "t": "complexity",
@@ -2945,7 +3212,8 @@
    "O(1)",
    "O(sqrt n)"
   ],
-  "x": "n is halved each iteration, so after log2 n iterations it hits 0. It's the same shape as binary search."
+  "x": "n is halved each iteration, so after log2 n iterations it hits 0. It's the same shape as binary search.",
+  "n": "complexity.md#Halving Loops and Logarithms"
  },
  {
   "t": "complexity",
@@ -2956,7 +3224,8 @@
    "O(2^n)",
    "O(n^2)"
   ],
-  "x": "Linear recursion: one call per level, depth n, constant work each. O(n) time (and O(n) stack space)."
+  "x": "Linear recursion: one call per level, depth n, constant work each. O(n) time (and O(n) stack space).",
+  "n": "complexity.md#Recursion Trees"
  },
  {
   "t": "complexity",
@@ -2967,7 +3236,8 @@
    "O(n^2)",
    "O(n log n)"
   ],
-  "x": "Each call spawns two calls on a problem one smaller, so the call tree doubles per level: 2^n nodes."
+  "x": "Each call spawns two calls on a problem one smaller, so the call tree doubles per level: 2^n nodes.",
+  "n": "complexity.md#Recursion Trees"
  },
  {
   "t": "complexity",
@@ -2978,7 +3248,8 @@
    "O(1)",
    "O(n log n)"
   ],
-  "x": "Each call halves the range with O(1) work, so about log2 n calls. Recursion only adds O(log n) stack space."
+  "x": "Each call halves the range with O(1) work, so about log2 n calls. Recursion only adds O(log n) stack space.",
+  "n": "complexity.md#Recursion Trees"
  },
  {
   "t": "complexity",
@@ -2989,7 +3260,8 @@
    "O(n^2)",
    "O(log n)"
   ],
-  "x": "Sorting (n log n) dominates the linear scan (n), and sums keep the biggest term: O(n log n)."
+  "x": "Sorting (n log n) dominates the linear scan (n), and sums keep the biggest term: O(n log n).",
+  "n": "complexity.md#Costs of Common Operations"
  },
  {
   "t": "complexity",
@@ -3000,7 +3272,8 @@
    "O(5^n)",
    "O(n log n)"
   ],
-  "x": "The inner loop is a constant (5), so it adds a constant factor. Constant factors are dropped, giving O(n)."
+  "x": "The inner loop is a constant (5), so it adds a constant factor. Constant factors are dropped, giving O(n).",
+  "n": "complexity.md#Single and Sequential Loops"
  },
  {
   "t": "complexity",
@@ -3011,7 +3284,8 @@
    "O(log n)",
    "O(n / log n) iterations"
   ],
-  "x": "The loop stops when i^2 > n, i.e. i > sqrt n, so it runs about sqrt n times. That's less than n, and more than log n."
+  "x": "The loop stops when i^2 > n, i.e. i > sqrt n, so it runs about sqrt n times. That's less than n, and more than log n.",
+  "n": "complexity.md#Square Roots and Harmonic Sums"
  },
  {
   "t": "complexity",
@@ -3022,7 +3296,8 @@
    "O(n^2)",
    "O(log n)"
   ],
-  "x": "Each insert is O(1) on average, so n inserts cost O(n) total. A HashMap does not sort or compare keys."
+  "x": "Each insert is O(1) on average, so n inserts cost O(n) total. A HashMap does not sort or compare keys.",
+  "n": "complexity.md#Costs of Common Operations"
  },
  {
   "t": "complexity",
@@ -3033,7 +3308,8 @@
    "O(n log^2 n)",
    "O(log n)"
   ],
-  "x": "Each insert is O(log n) in the red-black tree, so n inserts cost n log n. That's why TreeMap is slower than HashMap, but keeps order."
+  "x": "Each insert is O(log n) in the red-black tree, so n inserts cost n log n. That's why TreeMap is slower than HashMap, but keeps order.",
+  "n": "complexity.md#Costs of Common Operations"
  },
  {
   "t": "complexity",
@@ -3044,7 +3320,8 @@
    "O(n log n)",
    "O(1)"
   ],
-  "x": "Each += copies the whole string so far: 1 + 2 + ... + n = O(n^2). Use StringBuilder to get O(n)."
+  "x": "Each += copies the whole string so far: 1 + 2 + ... + n = O(n^2). Use StringBuilder to get O(n).",
+  "n": "complexity.md#Nested Loops and Triangles"
  },
  {
   "t": "complexity",
@@ -3055,7 +3332,8 @@
    "O(2^n * n^2)",
    "O(n!)"
   ],
-  "x": "There are 2^n subsets, and writing each takes up to n elements, so O(n * 2^n). If you only count subsets, it's 2^n."
+  "x": "There are 2^n subsets, and writing each takes up to n elements, so O(n * 2^n). If you only count subsets, it's 2^n.",
+  "n": "complexity.md#Subsets and Permutations"
  },
  {
   "t": "complexity",
@@ -3066,7 +3344,8 @@
    "O(n^2)",
    "O(n log n)"
   ],
-  "x": "There are n! orderings and each has n elements to output or copy, so O(n * n!). n! is already much larger than 2^n."
+  "x": "There are n! orderings and each has n elements to output or copy, so O(n * n!). n! is already much larger than 2^n.",
+  "n": "complexity.md#Subsets and Permutations"
  },
  {
   "t": "complexity",
@@ -3077,7 +3356,8 @@
    "O(log(m + n))",
    "O(max(m, n) log n)"
   ],
-  "x": "Two-pointer merge looks at each element once, advancing one pointer each step: m + n steps in total."
+  "x": "Two-pointer merge looks at each element once, advancing one pointer each step: m + n steps in total.",
+  "n": "complexity.md#Single and Sequential Loops"
  },
  {
   "t": "complexity",
@@ -3088,7 +3368,8 @@
    "O(n)",
    "O(n sqrt n)"
   ],
-  "x": "Inner loop runs n/i times for each i, so the total is n(1 + 1/2 + 1/3 + ...), the harmonic series, about n ln n. This is the sieve of Eratosthenes pattern."
+  "x": "Inner loop runs n/i times for each i, so the total is n(1 + 1/2 + 1/3 + ...), the harmonic series, about n ln n. This is the sieve of Eratosthenes pattern.",
+  "n": "complexity.md#Square Roots and Harmonic Sums"
  },
  {
   "t": "complexity",
@@ -3099,7 +3380,8 @@
    "O(n log n)",
    "O(1)"
   ],
-  "x": "Each insert at index 0 shifts all current elements, costing 0 + 1 + ... + (n-1) = O(n^2) overall."
+  "x": "Each insert at index 0 shifts all current elements, costing 0 + 1 + ... + (n-1) = O(n^2) overall.",
+  "n": "complexity.md#Nested Loops and Triangles"
  },
  {
   "t": "complexity",
@@ -3110,7 +3392,8 @@
    "O(log n)",
    "O(n^2)"
   ],
-  "x": "Bottom-up heapify is O(n) because most nodes are near the bottom and sift down a short distance. Don't confuse it with n separate inserts."
+  "x": "Bottom-up heapify is O(n) because most nodes are near the bottom and sift down a short distance. Don't confuse it with n separate inserts.",
+  "n": "complexity.md#Costs of Common Operations"
  },
  {
   "t": "complexity",
@@ -3121,7 +3404,8 @@
    "O(log n)",
    "O(n^2 log n)"
   ],
-  "x": "Each push costs O(log n) in the worst case, so n pushes cost O(n log n). Heapify gets O(n) only because it has all the data at once."
+  "x": "Each push costs O(log n) in the worst case, so n pushes cost O(n log n). Heapify gets O(n) only because it has all the data at once.",
+  "n": "complexity.md#Costs of Common Operations"
  },
  {
   "t": "complexity",
@@ -3132,7 +3416,8 @@
    "O((r * c)^2)",
    "O(r * c * log(r * c))"
   ],
-  "x": "Each cell is visited at most once, with a constant number of neighbours checked, so it's linear in the number of cells r * c."
+  "x": "Each cell is visited at most once, with a constant number of neighbours checked, so it's linear in the number of cells r * c.",
+  "n": "complexity.md#Costs of Common Operations"
  },
  {
   "t": "complexity",
@@ -3143,7 +3428,8 @@
    "O(1)",
    "O(n^2)"
   ],
-  "x": "A path-shaped (degenerate) tree has depth n, so recursive DFS keeps n frames on the stack. This is the worst case for recursion depth."
+  "x": "A path-shaped (degenerate) tree has depth n, so recursive DFS keeps n frames on the stack. This is the worst case for recursion depth.",
+  "n": "complexity.md#Space and the Call Stack"
  },
  {
   "t": "complexity",
@@ -3154,7 +3440,8 @@
    "O(1)",
    "O(n log n)"
   ],
-  "x": "The recursion depth equals the tree's height, which is log2 n for a balanced tree, so the stack space is O(log n). It is not the total node count."
+  "x": "The recursion depth equals the tree's height, which is log2 n for a balanced tree, so the stack space is O(log n). It is not the total node count.",
+  "n": "complexity.md#Space and the Call Stack"
  },
  {
   "t": "complexity",
@@ -3165,7 +3452,8 @@
    "O(2n)",
    "O(log n)"
   ],
-  "x": "An n x n matrix stores n * n values. Note it's quadratic in n, even though the input size might be called n^2 elements."
+  "x": "An n x n matrix stores n * n values. Note it's quadratic in n, even though the input size might be called n^2 elements.",
+  "n": "complexity.md#Space and the Call Stack"
  },
  {
   "t": "complexity",
@@ -3176,7 +3464,8 @@
    "O(log n)",
    "O(n^2)"
   ],
-  "x": "Only the previous two values are kept, so space stays constant however large n is. The memoised or recursive versions use O(n)."
+  "x": "Only the previous two values are kept, so space stays constant however large n is. The memoised or recursive versions use O(n).",
+  "n": "complexity.md#Space and the Call Stack"
  },
  {
   "t": "complexity",
@@ -3187,7 +3476,8 @@
    "n^3",
    "n log n"
   ],
-  "x": "Factorial beats exponential: n! = n * (n-1) * ... grows faster than 2^n, which beats polynomials like n^3 and n log n."
+  "x": "Factorial beats exponential: n! = n * (n-1) * ... grows faster than 2^n, which beats polynomials like n^3 and n log n.",
+  "n": "complexity.md#Growth Rates Compared"
  },
  {
   "t": "complexity",
@@ -3198,7 +3488,8 @@
    "n",
    "sqrt n * n"
   ],
-  "x": "n^2 outgrows n^1.5 (sqrt n * n), n log n and n. Compare exponents: 2 > 1.5 > 1 (n log n is just above 1)."
+  "x": "n^2 outgrows n^1.5 (sqrt n * n), n log n and n. Compare exponents: 2 > 1.5 > 1 (n log n is just above 1).",
+  "n": "complexity.md#Growth Rates Compared"
  },
  {
   "t": "complexity",
@@ -3209,7 +3500,8 @@
    "Only for n > 2",
    "Only in the average case"
   ],
-  "x": "Big-O ignores constant factors, so 2n and n are both linear. They differ in actual runtime, but not in growth rate."
+  "x": "Big-O ignores constant factors, so 2n and n are both linear. They differ in actual runtime, but not in growth rate.",
+  "n": "complexity.md#Dropping Constants and Small Terms"
  },
  {
   "t": "complexity",
@@ -3220,7 +3512,8 @@
    "O(n^3)",
    "O(2n)"
   ],
-  "x": "In a sum you keep the dominant term: n^2 grows faster than n, so n is absorbed. O(n^2) is also the tight bound."
+  "x": "In a sum you keep the dominant term: n^2 grows faster than n, so n is absorbed. O(n^2) is also the tight bound.",
+  "n": "complexity.md#Dropping Constants and Small Terms"
  },
  {
   "t": "complexity",
@@ -3231,7 +3524,8 @@
    "O(n log n)",
    "O(n!)"
   ],
-  "x": "Comparing every pair is n(n-1)/2 comparisons, O(n^2). Sorting first or a hash set both do better."
+  "x": "Comparing every pair is n(n-1)/2 comparisons, O(n^2). Sorting first or a hash set both do better.",
+  "n": "complexity.md#Nested Loops and Triangles"
  },
  {
   "t": "complexity",
@@ -3242,7 +3536,8 @@
    "O(n^2) time",
    "O(1) time"
   ],
-  "x": "One pass with O(1) average set lookups gives O(n) time, and the set may hold n items, so O(n) space. Sorting first instead costs O(n log n) time but only O(1) extra space with an in-place sort."
+  "x": "One pass with O(1) average set lookups gives O(n) time, and the set may hold n items, so O(n) space. Sorting first instead costs O(n log n) time but only O(1) extra space with an in-place sort.",
+  "n": "complexity.md#Costs of Common Operations"
  },
  {
   "t": "complexity",
@@ -3253,7 +3548,8 @@
    "O(n^2 * L * log n)",
    "O(n + L)"
   ],
-  "x": "Sorting does n log n comparisons, and each string comparison can cost up to L character checks, so O(L * n log n). Plain n log n ignores the string length."
+  "x": "Sorting does n log n comparisons, and each string comparison can cost up to L character checks, so O(L * n log n). Plain n log n ignores the string length.",
+  "n": "complexity.md#Costs of Common Operations"
  },
  {
   "t": "complexity",
@@ -3264,7 +3560,8 @@
    "O(log n)",
    "O(n^2 log n)"
   ],
-  "x": "Each binary search is O(log n) and you do n of them, so O(n log n). A single search would be O(log n)."
+  "x": "Each binary search is O(log n) and you do n of them, so O(n log n). A single search would be O(log n).",
+  "n": "complexity.md#Costs of Common Operations"
  },
  {
   "t": "complexity",
@@ -3275,7 +3572,8 @@
    "O(n log n)",
    "O(n^4)"
   ],
-  "x": "The schoolbook method computes n^2 output cells, each a dot product of n multiply-adds: n^3 total. Strassen is faster, around n^2.81."
+  "x": "The schoolbook method computes n^2 output cells, each a dot product of n multiply-adds: n^3 total. Strassen is faster, around n^2.81.",
+  "n": "complexity.md#Nested Loops and Triangles"
  },
  {
   "t": "complexity",
@@ -3286,7 +3584,8 @@
    "O(n log n)",
    "O(n^2)"
   ],
-  "x": "Master theorem case 1: the leaves dominate, since there are n leaves doing O(1) each, summing to O(n). The tree has 2^(log n) = n nodes at the bottom level."
+  "x": "Master theorem case 1: the leaves dominate, since there are n leaves doing O(1) each, summing to O(n). The tree has 2^(log n) = n nodes at the bottom level.",
+  "n": "complexity.md#The Master Theorem"
  },
  {
   "t": "complexity",
@@ -3297,6 +3596,7 @@
    "O(log n) always",
    "O(log^2 n)"
   ],
-  "x": "Each iteration clears the lowest set bit, so the loop runs once per set bit, not once per bit position. In the worst case, that's still log n."
+  "x": "Each iteration clears the lowest set bit, so the loop runs once per set bit, not once per bit position. In the worst case, that's still log n.",
+  "n": "complexity.md#Halving Loops and Logarithms"
  }
 ]

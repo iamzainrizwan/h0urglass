@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="350" viewBox="0 0 640 350" font-family="IBM Plex Mono, monospace" font-size="20" fill="#e0e0e0"><defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#5a9fd4"/></marker></defs><rect width="640" height="350" fill="#000000"/>
+<g fill="none" stroke="#5a9fd4" stroke-width="2">
+<rect x="235" y="14" width="170" height="40"/>
+<rect x="20" y="90" width="160" height="40"/><rect x="240" y="90" width="160" height="40"/><rect x="460" y="90" width="160" height="40"/>
+<rect x="20" y="270" width="160" height="40"/></g>
+<g stroke="#777777" stroke-width="2" fill="none">
+<path d="M320 54 V72 M100 72 H540 M100 72 V90 M320 72 V90 M540 72 V90"/>
+<path d="M100 130 V150 M320 130 V150 M540 130 V150"/></g>
+<text x="250" y="42">Collection</text>
+<text x="70" y="118">List</text><text x="296" y="118">Set</text><text x="506" y="118">Queue</text>
+<text x="30" y="178">ArrayList</text><text x="30" y="204">LinkedList</text>
+<text x="250" y="178">HashSet</text><text x="250" y="204">LinkedHashSet</text><text x="250" y="230">TreeSet</text>
+<text x="470" y="178">PriorityQueue</text><text x="470" y="204">ArrayDeque</text>
+<text x="76" y="298">Map</text>
+<text x="210" y="282">HashMap</text><text x="210" y="308">LinkedHashMap</text><text x="210" y="334">TreeMap</text>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="250" viewBox="0 0 640 250">
+<rect width="640" height="250" fill="#000000"/>
+<g font-family="IBM Plex Mono, monospace" font-size="20" fill="#e0e0e0">
+<text x="20" y="34">list of 4, capacity 4: full</text>
+<rect x="20" y="50" width="70" height="44" fill="none" stroke="#e0e0e0" stroke-width="2"/><text x="55" y="79" text-anchor="middle">1</text>
+<rect x="90" y="50" width="70" height="44" fill="none" stroke="#e0e0e0" stroke-width="2"/><text x="125" y="79" text-anchor="middle">2</text>
+<rect x="160" y="50" width="70" height="44" fill="none" stroke="#e0e0e0" stroke-width="2"/><text x="195" y="79" text-anchor="middle">3</text>
+<rect x="230" y="50" width="70" height="44" fill="none" stroke="#e0e0e0" stroke-width="2"/><text x="265" y="79" text-anchor="middle">4</text>
+<text x="20" y="140" fill="#ff4444">append(5): resize + copy, O(n)</text>
+<rect x="20" y="156" width="70" height="44" fill="none" stroke="#e0e0e0" stroke-width="2"/><text x="55" y="185" text-anchor="middle">1</text>
+<rect x="90" y="156" width="70" height="44" fill="none" stroke="#e0e0e0" stroke-width="2"/><text x="125" y="185" text-anchor="middle">2</text>
+<rect x="160" y="156" width="70" height="44" fill="none" stroke="#e0e0e0" stroke-width="2"/><text x="195" y="185" text-anchor="middle">3</text>
+<rect x="230" y="156" width="70" height="44" fill="none" stroke="#e0e0e0" stroke-width="2"/><text x="265" y="185" text-anchor="middle">4</text>
+<rect x="300" y="156" width="70" height="44" fill="none" stroke="#5a9fd4" stroke-width="2"/><text x="335" y="185" text-anchor="middle" fill="#5a9fd4">5</text>
+<rect x="370" y="156" width="70" height="44" fill="none" stroke="#777777" stroke-width="2" stroke-dasharray="6 4"/>
+<rect x="440" y="156" width="70" height="44" fill="none" stroke="#777777" stroke-width="2" stroke-dasharray="6 4"/>
+<rect x="510" y="156" width="70" height="44" fill="none" stroke="#777777" stroke-width="2" stroke-dasharray="6 4"/>
+<text x="405" y="230" fill="#777777" text-anchor="middle">spare: next appends O(1)</text>
+</g></svg>

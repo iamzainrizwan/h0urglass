@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" font-family="IBM Plex Mono, monospace" font-size="20" fill="#e0e0e0"><rect width="640" height="300" fill="#000000"/>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5a9fd4"/></marker><marker id="d" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ff4444"/></marker></defs>
+<text x="20" y="30" fill="#5a9fd4">POINTER</text>
+<rect x="20" y="44" width="130" height="50" fill="none" stroke="#e0e0e0" stroke-width="2"/><text x="36" y="76">p</text>
+<rect x="300" y="44" width="110" height="50" fill="none" stroke="#e0e0e0" stroke-width="2"/><text x="316" y="76">a = 1</text>
+<rect x="500" y="44" width="110" height="50" fill="none" stroke="#e0e0e0" stroke-width="2"/><text x="516" y="76">b = 2</text>
+<line x1="150" y1="69" x2="296" y2="69" stroke="#5a9fd4" stroke-width="2" marker-end="url(#a)"/>
+<path d="M130,44 L130,20 L555,20 L555,40" fill="none" stroke="#ff4444" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#d)"/>
+<text x="20" y="126" fill="#777777">can be null, can be reseated</text>
+<text x="20" y="176" fill="#a67cff">REFERENCE</text>
+<rect x="300" y="190" width="200" height="50" fill="none" stroke="#e0e0e0" stroke-width="2"/><text x="316" y="222">a = 1</text>
+<text x="20" y="222">r, an alias</text>
+<line x1="170" y1="215" x2="296" y2="215" stroke="#a67cff" stroke-width="2"/>
+<text x="20" y="282" fill="#777777">no null, bound once for life</text>
+</svg>

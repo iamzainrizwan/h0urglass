@@ -39,6 +39,10 @@ public class ReaderActivity extends Activity {
     private TextView timerLabel, timerCount, check;
     private final View[] fills = new View[SEGMENTS];
     private final List<TextView> headings = new ArrayList<>();
+    /** ## sections that have come on screen (reading checks on linked cards ask about these). */
+    private final java.util.Set<String> seen = new java.util.HashSet<>();
+    /** A section to open at (from a card's "read" link) instead of where you left off. */
+    private String at;
     private final Handler tick = new Handler(Looper.getMainLooper());
     private final Runnable ticker = new Runnable() {
         @Override
@@ -53,6 +57,7 @@ public class ReaderActivity extends Activity {
         super.onCreate(b);
         ui = new Ui(this);
         path = getIntent().getStringExtra("path");
+        at = getIntent().getStringExtra("at");
         pkg = getIntent().getStringExtra("pkg");
         if (pkg != null && !Config.refreshDue(this, pkg)) pkg = null;
         base = pkg == null ? 0 : Config.readThisWindow(this, pkg);
@@ -83,9 +88,14 @@ public class ReaderActivity extends Activity {
                 this.md = doc.text();
                 draw();
                 Ui.stagger(col, ui.dp(8), 12);
-                // reopen where you left off
-                float at = Config.readerPos(this, path);
-                if (at > 0) scroll.post(() -> scroll.scrollTo(0, (int) (at * col.getHeight())));
+                TextView target = heading(at);
+                if (target != null) {
+                    scroll.post(() -> scroll.scrollTo(0, Math.max(0, target.getTop() - ui.dp(8))));
+                } else {
+                    // reopen where you left off
+                    float pos = Config.readerPos(this, path);
+                    if (pos > 0) scroll.post(() -> scroll.scrollTo(0, (int) (pos * col.getHeight())));
+                }
             });
         });
     }
@@ -167,7 +177,20 @@ public class ReaderActivity extends Activity {
         ui.menu("contents", items, -1, i -> scroll.smoothScrollTo(0, Math.max(0, headings.get(i).getTop() - ui.dp(8))));
     }
 
+    private TextView heading(String text) {
+        if (text == null) return null;
+        for (TextView h : headings) if (h.getText().toString().equalsIgnoreCase(text)) return h;
+        return null;
+    }
+
+    /** Notes every ## heading that has reached the screen. */
+    private void markSeen() {
+        int bottom = scroll.getScrollY() + scroll.getHeight();
+        for (TextView h : headings) if ((Integer) h.getTag() == 2 && h.getTop() < bottom && h.getHeight() > 0) seen.add(h.getText().toString());
+    }
+
     private void updateTimer() {
+        markSeen();
         long now = System.currentTimeMillis();
         long here = readMs + (now - resumedAt);
         long total = base + here;
@@ -186,6 +209,7 @@ public class ReaderActivity extends Activity {
             boolean done = total >= Config.READ_TO_EARN_MS;
             if (done && check.getVisibility() != View.VISIBLE) {
                 bank(now);
+                Config.addReadSections(this, path, seen);
                 check.setText("check · " + Config.PAGE_QUESTIONS + " questions on this page  ›");
                 check.setVisibility(View.VISIBLE);
                 check.setAlpha(0);
@@ -222,6 +246,8 @@ public class ReaderActivity extends Activity {
     protected void onPause() {
         if (col.getHeight() > 0) Config.setReaderPos(this, path, (float) scroll.getScrollY() / col.getHeight());
         tick.removeCallbacks(ticker);
+        markSeen();
+        Config.addReadSections(this, path, seen);
         bank(System.currentTimeMillis());
         super.onPause();
     }
@@ -332,7 +358,11 @@ public class ReaderActivity extends Activity {
         StringBuilder para = new StringBuilder();
         for (int i = 0; i < lines.length; i++) {
             String l = lines[i];
-            if (l.startsWith("```")) {
+            java.util.regex.Matcher img = IMAGE.matcher(l.trim());
+            if (img.matches()) {
+                flush(para);
+                image(img.group(2), img.group(1));
+            } else if (l.startsWith("```")) {
                 flush(para);
                 String lang = l.substring(3).trim();
                 StringBuilder code = new StringBuilder();
@@ -381,6 +411,85 @@ public class ReaderActivity extends Activity {
             }
         }
         flush(para);
+    }
+
+    /** ![caption](src) on its own line. Brackets escaped: android's icu regex is strict. */
+    private static final java.util.regex.Pattern IMAGE = java.util.regex.Pattern.compile("!\\[([^\\]]*)\\]\\(([^\\)\\s]+)\\)");
+
+    /** A picture the width of the text, its caption under it; tap for a full-screen view to zoom. */
+    private void image(String src, String caption) {
+        android.graphics.Bitmap bmp = Notes.image(this, path, src);
+        if (bmp == null) {
+            if (!caption.isEmpty()) col.addView(ui.text("[picture: " + caption + "]", sz(12), Ui.FG_DIM, false));
+            return;
+        }
+        android.widget.ImageView iv = new android.widget.ImageView(this);
+        iv.setImageBitmap(bmp);
+        iv.setAdjustViewBounds(true);
+        iv.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        iv.setOnClickListener(v -> zoom(bmp));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = ui.dp(10);
+        col.addView(iv, p);
+        TextView cap = ui.text(caption, sz(11), Ui.FG_DIM, false);
+        cap.setPadding(0, ui.dp(6), 0, ui.dp(14));
+        cap.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        if (!caption.isEmpty()) col.addView(cap, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    /** Full screen, pinch to zoom and drag to pan; tap or back closes it (a tap still goes through performClick). */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private void zoom(android.graphics.Bitmap bmp) {
+        android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        android.widget.ImageView iv = new android.widget.ImageView(this);
+        iv.setImageBitmap(bmp);
+        iv.setBackgroundColor(Ui.BG);
+        iv.setScaleType(android.widget.ImageView.ScaleType.MATRIX);
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        float[] last = new float[2];
+        boolean[] moved = {false};
+        android.view.ScaleGestureDetector pinch = new android.view.ScaleGestureDetector(this, new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override public boolean onScale(android.view.ScaleGestureDetector g) {
+                m.postScale(g.getScaleFactor(), g.getScaleFactor(), g.getFocusX(), g.getFocusY());
+                iv.setImageMatrix(m);
+                moved[0] = true;
+                return true;
+            }
+        });
+        iv.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l == or - ol && b - t == ob - ot) return;
+            float s = Math.min((float) (r - l) / bmp.getWidth(), (float) (b - t) / bmp.getHeight());
+            m.setScale(s, s);
+            m.postTranslate((r - l - bmp.getWidth() * s) / 2, (b - t - bmp.getHeight() * s) / 2);
+            iv.setImageMatrix(m);
+        });
+        iv.setOnClickListener(v -> d.dismiss());
+        iv.setOnTouchListener((v, e) -> {
+            pinch.onTouchEvent(e);
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN -> { last[0] = e.getX(); last[1] = e.getY(); moved[0] = false; }
+                case android.view.MotionEvent.ACTION_MOVE -> {
+                    if (e.getPointerCount() == 1 && !pinch.isInProgress()) {
+                        float dx = e.getX() - last[0], dy = e.getY() - last[1];
+                        if (Math.abs(dx) + Math.abs(dy) > ui.dp(2)) moved[0] = true;
+                        m.postTranslate(dx, dy);
+                        iv.setImageMatrix(m);
+                    }
+                    last[0] = e.getX();
+                    last[1] = e.getY();
+                }
+                case android.view.MotionEvent.ACTION_POINTER_UP -> { // carry on panning from the finger that's left
+                    int keep = e.getActionIndex() == 0 ? 1 : 0;
+                    last[0] = e.getX(keep);
+                    last[1] = e.getY(keep);
+                }
+                case android.view.MotionEvent.ACTION_UP -> { if (!moved[0]) v.performClick(); }
+                default -> {}
+            }
+            return true;
+        });
+        d.setContentView(iv);
+        d.show();
     }
 
     private void flush(StringBuilder para) {

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="312" viewBox="0 0 640 312" font-family="IBM Plex Mono, monospace" font-size="20" fill="#e0e0e0"><rect width="640" height="300" fill="#000000"/>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#a67cff"/></marker></defs>
+<text x="20" y="30" fill="#777777">Shape* s = new Sq;  s-&gt;area()</text>
+<rect x="20" y="50" width="200" height="110" fill="none" stroke="#e0e0e0" stroke-width="2"/>
+<text x="36" y="80" fill="#777777">Sq object</text>
+<rect x="36" y="94" width="168" height="26" fill="none" stroke="#a67cff" stroke-width="2"/><text x="46" y="114" font-size="18" fill="#a67cff">vptr</text>
+<text x="46" y="148" font-size="18">double s</text>
+<rect x="340" y="50" width="280" height="110" fill="none" stroke="#e0e0e0" stroke-width="2"/>
+<text x="356" y="80" fill="#777777">Sq vtable</text>
+<text x="356" y="114" font-size="18">area -&gt; Sq::area</text>
+<text x="356" y="144" font-size="18">dtor -&gt; Sq::~Sq</text>
+<line x1="204" y1="107" x2="336" y2="107" stroke="#a67cff" stroke-width="2" marker-end="url(#a)"/>
+<text x="20" y="206">1. follow vptr</text>
+<text x="20" y="236">2. index the table</text>
+<text x="20" y="266">3. jump to the override</text>
+<text x="20" y="292" fill="#777777" font-size="18">decided at runtime, not compile time</text>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300">
+<rect width="640" height="300" fill="#000000"/>
+<g font-family="IBM Plex Mono, monospace" font-size="20" fill="#e0e0e0">
+<text x="20" y="34" fill="#777777">b = a</text>
+<rect x="20" y="60" width="90" height="44" fill="none" stroke="#5a9fd4" stroke-width="2"/><text x="65" y="89" text-anchor="middle" fill="#5a9fd4">a</text>
+<rect x="20" y="130" width="90" height="44" fill="none" stroke="#a67cff" stroke-width="2"/><text x="65" y="159" text-anchor="middle" fill="#a67cff">b</text>
+<path d="M110 82 L330 112 M110 152 L330 122" stroke="#e0e0e0" stroke-width="2" fill="none"/>
+<rect x="330" y="86" width="290" height="62" fill="none" stroke="#e0e0e0" stroke-width="2"/>
+<text x="475" y="124" text-anchor="middle">list [1, 2]</text>
+<text x="20" y="230" fill="#ff4444">one object, two names</text>
+<text x="20" y="266" fill="#777777">b.append(2) shows via a</text>
+</g></svg>

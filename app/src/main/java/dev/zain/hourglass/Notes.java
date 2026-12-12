@@ -85,7 +85,55 @@ final class Notes {
     }
 
     static boolean any(Context c) {
-        return !sources(c).isEmpty();
+        return builtInOn(c) || !sources(c).isEmpty();
+    }
+
+    // ── built-in notes: one per topic of the built-in deck (assets/notes), there while the deck is on
+
+    static final String BUILTIN = "builtin";
+    /** File, title: in reading order. Deck cards link to a section of these ("n": "file#Heading"). */
+    private static final String[][] BUILT_IN = {
+            {"data-structures.md", "data structures"}, {"algorithms.md", "algorithms"}, {"complexity.md", "complexity"},
+            {"python.md", "python"}, {"java.md", "java"}, {"cpp.md", "c++"}, {"systems.md", "systems"}};
+
+    static boolean builtInOn(Context c) {
+        return Decks.enabled(c).contains("cs-interview");
+    }
+
+    private static List<Note> builtIn(Context c) {
+        List<Note> out = new ArrayList<>();
+        if (!builtInOn(c)) return out;
+        java.util.Set<String> have = new java.util.HashSet<>();
+        try {
+            String[] files = c.getAssets().list("notes");
+            if (files != null) Collections.addAll(have, files);
+        } catch (Exception ignored) {
+        }
+        for (String[] b : BUILT_IN) if (have.contains(b[0])) out.add(new Note(BUILTIN + ":" + b[0], "cs · " + b[1]));
+        return out;
+    }
+
+    /** The built-in note for a deck topic ("data structures" -> builtin:data-structures.md), or null. */
+    static String forTopic(String topic) {
+        for (String[] b : BUILT_IN) if (b[1].equals(topic)) return BUILTIN + ":" + b[0];
+        return null;
+    }
+
+    static boolean isBuiltIn(String id) {
+        return id != null && id.startsWith(BUILTIN + ":");
+    }
+
+    /**
+     * A picture a note points at ({@code ![caption](img/x.png)}), relative to the note, or null
+     * when it can't be had (only built-in notes carry pictures for now).
+     */
+    static android.graphics.Bitmap image(Context c, String id, String rel) {
+        if (!isBuiltIn(id) || rel.contains("..")) return null;
+        try (InputStream in = c.getAssets().open("notes/" + rel)) {
+            return android.graphics.BitmapFactory.decodeStream(in);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     // ── listing
@@ -93,7 +141,7 @@ final class Notes {
     /** Every note in every source. Blocking (network for repos and helm); falls back to each source's cached listing. */
     static List<Note> list(Context c) {
         List<Source> srcs = sources(c);
-        List<Note> out = new ArrayList<>();
+        List<Note> out = builtIn(c);
         for (Source s : srcs) {
             List<String> paths;
             File idx = new File(dir(c, s.id()), "index.txt");
@@ -307,6 +355,13 @@ final class Notes {
      * null: an offline, never-fetched note says so.
      */
     static Doc read(Context c, String id) {
+        if (isBuiltIn(id)) {
+            try (InputStream in = c.getAssets().open("notes/" + id.substring(BUILTIN.length() + 1))) {
+                return new Doc("md", new String(bytes(in), StandardCharsets.UTF_8), null);
+            } catch (Exception e) {
+                return new Doc("md", "# missing\n\nthis built-in note isn't in this version of h0urglass.", null);
+            }
+        }
         int colon = id.indexOf(':');
         Source s = null;
         for (Source x : sources(c)) if (colon > 0 && x.id().equals(id.substring(0, colon))) s = x;
@@ -359,6 +414,10 @@ final class Notes {
 
     /** A note's title from its id alone (for history and the reader header). */
     static String title(String id) {
+        if (isBuiltIn(id)) {
+            String file = id.substring(BUILTIN.length() + 1);
+            for (String[] b : BUILT_IN) if (b[0].equals(file)) return b[1];
+        }
         int colon = id.indexOf(':');
         String rest = colon > 0 ? id.substring(colon + 1) : id;
         String path = rest.contains("\t") ? rest.substring(0, rest.indexOf('\t')) : rest;

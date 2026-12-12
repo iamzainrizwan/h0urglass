@@ -26,8 +26,10 @@ flashcards:
 - cards without wrong answers get them from other cards in the deck; everything uses spaced repetition
 
 notes:
+- built in with the computer science deck: data structures, algorithms, complexity, python, java, c++ and systems, with diagrams. every card links to the section that teaches it ("read: … ›" under its explanation), and reading checks on these notes ask the deck's cards from the sections you've read
 - a folder on the phone: an obsidian vault, a google drive or dropbox folder, exports. `.md`, `.txt`, `.docx` and `.pdf`
 - a github repo
+- a folder on a helm server (only that folder is read)
 - pasted text
 - reading checks are generated from your notes: bold terms first, then dates, numbers and names, so plain notes work too
 

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="380" viewBox="0 0 640 380" font-family="IBM Plex Mono, monospace" font-size="20" fill="#e0e0e0"><defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#5a9fd4"/></marker></defs><rect width="640" height="380" fill="#000000"/>
+<g fill="none" stroke-width="2">
+<rect x="185" y="14" width="170" height="40" stroke="#e0e0e0"/>
+<rect x="40" y="100" width="140" height="40" stroke="#ff4444"/>
+<rect x="352" y="100" width="160" height="40" stroke="#e0e0e0"/>
+<rect x="10" y="190" width="210" height="40" stroke="#ff4444"/>
+<rect x="240" y="190" width="160" height="40" stroke="#5a9fd4"/>
+<rect x="410" y="190" width="220" height="40" stroke="#ff4444"/>
+<path d="M270 54 V77 M110 77 H432 M110 77 V100 M432 77 V100" stroke="#777777"/>
+<path d="M110 140 V190 M432 140 V165 M320 165 H520 M320 165 V190 M520 165 V190" stroke="#777777"/>
+<path d="M520 230 V248" stroke="#777777"/></g>
+<text x="205" y="42">Throwable</text><text x="75" y="128">Error</text><text x="378" y="128">Exception</text>
+<text x="18" y="218">OutOfMemoryError</text><text x="262" y="218">IOException</text>
+<text x="426" y="218">RuntimeException</text>
+<text x="372" y="276">NullPointerException</text>
+<text x="372" y="304">IllegalStateException</text>
+<text x="372" y="332">ArithmeticException</text>
+<text x="20" y="276" fill="#5a9fd4">blue: checked</text>
+<text x="20" y="304" fill="#ff4444">red: unchecked</text>
+<text x="20" y="332" fill="#777777" font-size="18">checked = catch or declare</text>
+</svg>

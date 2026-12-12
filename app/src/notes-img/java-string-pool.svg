@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="350" viewBox="0 0 640 350" font-family="IBM Plex Mono, monospace" font-size="20" fill="#e0e0e0"><defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" fill="#5a9fd4"/></marker></defs><rect width="640" height="350" fill="#000000"/>
+<text x="20" y="30" fill="#777777">stack</text>
+<text x="310" y="30" fill="#777777">heap</text>
+<rect x="300" y="44" width="320" height="236" fill="none" stroke="#e0e0e0" stroke-width="2"/>
+<rect x="320" y="60" width="280" height="100" fill="none" stroke="#777777" stroke-width="2"/>
+<text x="332" y="86" fill="#777777">string pool</text>
+<rect x="440" y="102" width="130" height="44" fill="none" stroke="#a67cff" stroke-width="2"/>
+<text x="470" y="132" fill="#a67cff">"hi"</text>
+<rect x="440" y="210" width="130" height="44" fill="none" stroke="#a67cff" stroke-width="2"/>
+<text x="470" y="240" fill="#a67cff">"hi"</text>
+<text x="440" y="198" fill="#777777" font-size="18">new String</text>
+<rect x="20" y="60" width="90" height="44" fill="none" stroke="#5a9fd4" stroke-width="2"/>
+<text x="55" y="90">a</text>
+<rect x="20" y="130" width="90" height="44" fill="none" stroke="#5a9fd4" stroke-width="2"/>
+<text x="55" y="160">b</text>
+<rect x="20" y="200" width="90" height="44" fill="none" stroke="#5a9fd4" stroke-width="2"/>
+<text x="55" y="230">c</text>
+<line x1="110" y1="82" x2="436" y2="118" stroke="#5a9fd4" stroke-width="2" marker-end="url(#a)"/>
+<line x1="110" y1="152" x2="436" y2="130" stroke="#5a9fd4" stroke-width="2" marker-end="url(#a)"/>
+<line x1="110" y1="222" x2="436" y2="232" stroke="#5a9fd4" stroke-width="2" marker-end="url(#a)"/>
+<text x="20" y="312" fill="#ff4444">a == c  is false</text>
+<text x="20" y="338" fill="#e0e0e0">a == b  is true</text>
+</svg>

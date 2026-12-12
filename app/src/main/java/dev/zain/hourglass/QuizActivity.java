@@ -42,6 +42,8 @@ public class QuizActivity extends Activity {
     private String topic;
     private TextView nextBar, idkView;
     private PageQuiz pageQuiz;
+    /** Page mode on a note the deck links cards to: the check asks those cards (from sections read). */
+    private boolean pageCards;
     private int misses;
     /** Where this earning quiz's progress is saved (null for practice), and when that save lapses. */
     private String saveKey;
@@ -90,6 +92,7 @@ public class QuizActivity extends Activity {
         topic = getIntent().getStringExtra("topic");
         restore();
         if (page == null) { next(); return; }
+        if (Cards.nextIn(this, page, null, Config.PAGE_QUESTIONS) != null) { pageCards = true; next(); return; }
         java.util.concurrent.Executors.newSingleThreadExecutor().execute(() -> {
             Notes.Doc d = Notes.read(this, page);
             PageQuiz q = new PageQuiz(d.text() == null ? "" : d.text()); // a pdf has no text to ask about: trivia instead
@@ -98,7 +101,8 @@ public class QuizActivity extends Activity {
     }
 
     private void next() {
-        Cards.Card fromPage = pageQuiz != null ? pageQuiz.next() : null;
+        Cards.Card fromPage = pageCards ? Cards.nextIn(this, page, Config.readSections(this, page), Config.PAGE_QUESTIONS)
+                : pageQuiz != null ? pageQuiz.next() : null;
         Cards.Card card = fromPage != null ? fromPage : Cards.next(this, topic); // trivia if the page has too little to ask about
         nextBar.setVisibility(View.GONE);
         if (card == null) { empty(); return; }
@@ -420,6 +424,15 @@ public class QuizActivity extends Activity {
             TextView when = ui.text("back in " + Ui.span(back), 11, Ui.FG_DIM, false);
             when.setPadding(0, ui.dp(10), 0, 0);
             text.addView(when);
+        }
+        String link = page == null ? Cards.link(this, card) : null; // mid-check you've just read it
+        if (link != null) {
+            String note = link.substring(0, link.indexOf('#')), section = link.substring(link.indexOf('#') + 1);
+            TextView read = ui.text("read: " + Notes.title(note) + " › " + section.toLowerCase(java.util.Locale.UK) + "  ›", 12, Ui.PURPLE_BRIGHT, false);
+            read.setTextColor(Ui.pressText(Ui.PURPLE_BRIGHT));
+            read.setPadding(0, ui.dp(12), 0, ui.dp(2));
+            read.setOnClickListener(v -> startActivity(new Intent(this, ReaderActivity.class).putExtra("path", note).putExtra("at", section)));
+            text.addView(read);
         }
         box.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, -2);

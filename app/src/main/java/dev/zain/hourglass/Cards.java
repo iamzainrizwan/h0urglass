@@ -73,6 +73,54 @@ final class Cards {
 
     /** The next card by spaced repetition, options shuffled; never the same card twice in a row. */
     static synchronized Card next(Context c, String topic) {
+        Card k = pick(c, topic == null ? null : o -> topic.equals(o.optString("t")));
+        return k == null && topic != null ? pick(c, null) : k; // topic had nothing left
+    }
+
+    /**
+     * The next card linked to a note (a reading check), from the given sections only when
+     * there are at least min of them there; null if the note has fewer than min linked cards.
+     */
+    static synchronized Card nextIn(Context c, String note, java.util.Set<String> sections, int min) {
+        load(c);
+        java.util.function.Predicate<JSONObject> inNote = o -> note.equals(noteOf(o));
+        java.util.function.Predicate<JSONObject> inRead = o -> inNote.test(o) && sections != null && sections.contains(sectionOf(o));
+        int all = 0, read = 0;
+        for (JSONObject o : deck) {
+            if (inNote.test(o)) all++;
+            if (inRead.test(o)) read++;
+        }
+        if (all < min) return null;
+        return pick(c, read >= min ? inRead : inNote);
+    }
+
+    /** Where a card is taught: "builtin:data-structures.md#Heaps", or null. */
+    static synchronized String link(Context c, Card card) {
+        load(c);
+        for (JSONObject o : deck) {
+            if (!card.question().equals(o.optString("q"))) continue;
+            String n = noteOf(o);
+            return n == null ? null : n + "#" + sectionOf(o);
+        }
+        return null;
+    }
+
+    /** "n" is "file#Heading" for a built-in note, or "sourceId:path#Heading". */
+    private static String noteOf(JSONObject o) {
+        String n = o.optString("n");
+        if (n.isEmpty()) return null;
+        int hash = n.indexOf('#');
+        String note = hash < 0 ? n : n.substring(0, hash);
+        return note.contains(":") ? note : Notes.BUILTIN + ":" + note;
+    }
+
+    private static String sectionOf(JSONObject o) {
+        String n = o.optString("n");
+        int hash = n.indexOf('#');
+        return hash < 0 ? "" : n.substring(hash + 1);
+    }
+
+    private static Card pick(Context c, java.util.function.Predicate<JSONObject> only) {
         load(c);
         if (deck.isEmpty()) return null;
         SharedPreferences s = srs(c);
@@ -82,7 +130,7 @@ final class Cards {
         JSONObject soonest = null;
         long soonestAt = Long.MAX_VALUE;
         for (JSONObject o : deck) {
-            if (topic != null && !topic.equals(o.optString("t"))) continue;
+            if (only != null && !only.test(o)) continue;
             String q = o.optString("q");
             if (q.equals(lastQuestion) && deck.size() > 1) continue;
             String st = s.getString(q, null);
@@ -101,7 +149,7 @@ final class Cards {
         JSONObject o = !due.isEmpty() ? due.get(RNG.nextInt(due.size()))
                 : !fresh.isEmpty() ? fresh.get(RNG.nextInt(fresh.size()))
                 : soonest != null ? soonest : deck.get(RNG.nextInt(deck.size()));
-        if (topic != null && !topic.equals(o.optString("t"))) return next(c, null); // topic had nothing left
+        if (only != null && !only.test(o)) return null;
         try {
             lastQuestion = o.getString("q");
             List<String> opts = new ArrayList<>();
