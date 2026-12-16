@@ -457,27 +457,36 @@ final class Config {
         return cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE);
     }
 
-    // ── reading towards a refresh
-    static long readThisWindow(Context c, String id) {
-        return p(c).getLong("read_" + id + "_" + windowKey(), 0);
+    // ── reading towards a refresh: one pot per window, whatever was open and wherever it was
+    // opened from; a passed check spends READ_TO_EARN_MS of it on one app's refresh
+    static long readThisWindow(Context c) {
+        return p(c).getLong("read_any_" + windowKey(), 0);
     }
 
-    static void addRead(Context c, String id, long ms) {
-        if (id == null || ms <= 0) return;
-        p(c).edit().putLong("read_" + id + "_" + windowKey(), readThisWindow(c, id) + ms).apply();
+    static void addRead(Context c, long ms) {
+        if (ms > 0) p(c).edit().putLong("read_any_" + windowKey(), readThisWindow(c) + ms).apply();
     }
 
-    static boolean readEnough(Context c, String id) {
-        return readThisWindow(c, id) >= READ_TO_EARN_MS;
+    static void spendRead(Context c) {
+        p(c).edit().putLong("read_any_" + windowKey(), Math.max(0, readThisWindow(c) - READ_TO_EARN_MS)).apply();
     }
 
-    /** The note last read for id this window, so its check can be taken later from learn. */
-    static void setReadPath(Context c, String id, String path) {
-        p(c).edit().putString("readpath_" + id + "_" + windowKey(), path).apply();
+    static boolean readEnough(Context c) {
+        return readThisWindow(c) >= READ_TO_EARN_MS;
     }
 
-    static String readPath(Context c, String id) {
-        return p(c).getString("readpath_" + id + "_" + windowKey(), null);
+    /** Reading can earn this budget's refresh now: there's one to earn, and it isn't steep. */
+    static boolean readEarns(Context c, String id) {
+        return refreshDue(c, id) && !steep(c, id);
+    }
+
+    /** The note last read this window, so its check can be taken later from the block screen. */
+    static void setReadPath(Context c, String path) {
+        p(c).edit().putString("readpath_any_" + windowKey(), path).apply();
+    }
+
+    static String readPath(Context c) {
+        return p(c).getString("readpath_any_" + windowKey(), null);
     }
 
     // ── time that doesn't come out of an app's own bank, per app per window
@@ -532,6 +541,15 @@ final class Config {
 
     static void setPracticeTopic(Context c, String t) {
         p(c).edit().putString("practice_topic", t).apply();
+    }
+
+    /** The cards quizzes ask (see Picks); empty for every card. */
+    static Set<String> picks(Context c) {
+        return new HashSet<>(p(c).getStringSet("card_picks", Set.of()));
+    }
+
+    static void setPicks(Context c, Set<String> picks) {
+        p(c).edit().putStringSet("card_picks", new HashSet<>(picks)).apply();
     }
 
     // ── reader: text size, and where each note was left

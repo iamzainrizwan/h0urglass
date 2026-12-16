@@ -58,6 +58,7 @@ final class LearnContent {
     void build(LinearLayout col, String readFor, List<Bank> dueBanks, Runnable redraw) {
         due(col);
         chips(col, redraw);
+        picks(col);
         if (dueBanks != null && !dueBanks.isEmpty()) earnBack(col, dueBanks);
         reading(col, readFor);
         week(col);
@@ -144,6 +145,23 @@ final class LearnContent {
         col.addView(hs, hp);
     }
 
+    /** Which cards refreshes ask, opening the picker. */
+    private void picks(LinearLayout col) {
+        List<String> all = PickActivity.leaves(a);
+        if (all.isEmpty()) return;
+        int n = PickActivity.count(Config.picks(a), all);
+        LinearLayout r = ui.row();
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, ui.dp(14), 0, ui.dp(6));
+        r.addView(ui.text("cards for refreshes", 12, Ui.FG_MID, false), new LinearLayout.LayoutParams(0, -2, 1));
+        r.addView(ui.text(n == 0 ? "everything  ›" : n + " picked  ›", 12, Ui.PURPLE_BRIGHT, false));
+        android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
+        bg.addState(new int[]{android.R.attr.state_pressed}, new android.graphics.drawable.ColorDrawable(Ui.SURFACE));
+        r.setBackground(bg);
+        r.setOnClickListener(v -> a.startActivity(new Intent(a, PickActivity.class)));
+        col.addView(r);
+    }
+
     private void earnBack(LinearLayout col, List<Bank> due) {
         TextView right = ui.section(col, "earn back");
         right.setText(Config.windowLabel() + " window");
@@ -175,8 +193,9 @@ final class LearnContent {
     private void reading(LinearLayout col, String readFor) {
         if (!Notes.any(a) && RemCards.modules(a).isEmpty()) return;
         TextView right = ui.section(col, "read");
-        if (readFor != null) {
-            right.setText(Ui.mins(Config.readThisWindow(a, readFor)) + " / " + Ui.mins(Config.READ_TO_EARN_MS) + " to earn");
+        if (readFor != null || Config.readThisWindow(a) > 0) {
+            right.setText(Config.readEnough(a) ? "open a note for its check"
+                    : ReaderActivity.clock(Config.readThisWindow(a)) + " / " + ReaderActivity.clock(Config.READ_TO_EARN_MS) + " to earn");
             right.setTextColor(Ui.BLUE_BRIGHT);
         } else {
             right.setText(Ui.mins(Config.READ_TO_EARN_MS) + " earns a refresh");

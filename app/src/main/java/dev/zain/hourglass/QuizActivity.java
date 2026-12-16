@@ -40,6 +40,8 @@ public class QuizActivity extends Activity {
     private String page;
     /** Practice only: limit cards to one topic (null = all). */
     private String topic;
+    /** The weeks and topics quizzes ask (empty: every card); a practice topic or a page check overrides it. */
+    private java.util.Set<String> picks;
     private TextView nextBar, idkView;
     private PageQuiz pageQuiz;
     /** Page mode on a note the deck links cards to: the check asks those cards (from sections read). */
@@ -95,6 +97,7 @@ public class QuizActivity extends Activity {
         });
         setContentView(root);
         topic = getIntent().getStringExtra("topic");
+        picks = page == null && topic == null ? Config.picks(this) : java.util.Set.of();
         restore();
         if (page == null) { next(); return; }
         if (Cards.nextIn(this, page, null, Config.PAGE_QUESTIONS) != null) { pageCards = true; next(); return; }
@@ -108,9 +111,18 @@ public class QuizActivity extends Activity {
     private void next() {
         Cards.Card fromPage = pageCards ? Cards.nextIn(this, page, Config.readSections(this, page), Config.PAGE_QUESTIONS)
                 : pageQuiz != null ? pageQuiz.next() : null;
-        RemCards.Card rc = page == null ? pickRem() : null;
-        Cards.Card card = rc != null ? null : fromPage != null ? fromPage : Cards.next(this, topic); // trivia if the page has too little to ask about
-        if (card == null && rc == null && page == null) rc = RemCards.next(this, null, true); // no decks on: RemNote alone
+        RemCards.Card rc = null;
+        Cards.Card dc = fromPage;
+        if (!picks.isEmpty()) {
+            if (RNG.nextBoolean()) rc = RemCards.nextPicked(this, picks, false);
+            if (rc == null) dc = Cards.nextPicked(this, picks);
+            if (rc == null && dc == null) rc = RemCards.nextPicked(this, picks, true);
+        }
+        // nothing picked, or the pick has no other card to give: any card
+        if (rc == null && dc == null && page == null) rc = pickRem();
+        if (rc == null && dc == null) dc = Cards.next(this, topic); // on a page check: trivia, the page has too little to ask about
+        if (rc == null && dc == null && page == null) rc = RemCards.next(this, null, true); // no decks on: RemNote alone
+        Cards.Card card = dc;
         nextBar.setVisibility(View.GONE);
         if (card == null && rc == null) { empty(); return; }
         rem = rc;
@@ -466,7 +478,8 @@ public class QuizActivity extends Activity {
         if (pkg != null && right >= target()) {
             clearSave();
             if (page != null) {
-                Config.refresh(this, pkg, "read " + Ui.mins(Config.readThisWindow(this, pkg)) + " + " + right + "/" + asked + " on " + Notes.title(page));
+                Config.refresh(this, pkg, "read " + Ui.mins(Config.readThisWindow(this)) + " + " + right + "/" + asked + " on " + Notes.title(page));
+                Config.spendRead(this);
             } else if ("boost".equals(mode)) {
                 Config.boost(this, pkg, right + "/" + asked + " cards");
             } else {

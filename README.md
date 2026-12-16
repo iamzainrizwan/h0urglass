@@ -14,7 +14,7 @@ all black, dot-matrix type, red accents. plain java on platform apis: no android
 
 ## what's in it
 
-- **every limited app has a bank** of minutes that empties at midnight. each 6-hour window (00, 06, 12, 18) gives one refresh that adds the app's allowance: 5 flashcards right, or 5 minutes of reading plus 3 questions on what you read. the midnight refresh is free.
+- **every limited app has a bank** of minutes that empties at midnight. each 6-hour window (00, 06, 12, 18) gives one refresh that adds the app's allowance: 5 flashcards right, or 5 minutes of reading plus 3 questions on what you read. reading adds up across notes for the whole window, wherever you open them from, and each refresh spends 5 minutes of it. the midnight refresh is free.
 - **boosts** add a bigger chunk (10 cards for +30m) a couple of times a day, per app.
 - **steep apps** (the ones that eat your mornings) take 10 cards, every wrong guess adds 2, and their bank empties at the end of each window. "idk" is always free.
 - **short form is one budget:** tiktok, instagram reels and youtube shorts share it, so reels aren't a way round a tiktok limit. dms and the feed stay on the app's own bank.
@@ -38,6 +38,7 @@ flashcards:
 - pasted text, one card per line: `question :: answer`
 - photos of paper flashcards, marked yourself
 - remnote, through a helm server: the cards of the modules you've set to "currently studying", put there by [m3m0](https://github.com/iamzainrizwan/m3m0)'s `sync`. maths, pictures, cloze gaps and lists show as they do in remnote; you mark them yourself (again, hard, good, easy), and a list shows one line at a time with a tick or a cross each. a card is due when remnote and the phone both say so, and answers stay on the phone
+- pick what gets asked: "cards for refreshes" on the learn tab ticks whole remnote modules, weeks or single topics, and deck topics, for refreshes, boosts and practice
 - cards without wrong answers get them from other cards in the deck; everything uses spaced repetition
 
 notes:

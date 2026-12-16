@@ -32,6 +32,9 @@ final class RemCards {
     /** A card: kind is basic, cloze or list; q and a are lines of parts (see m3m0's sync.rs). */
     record Card(String id, String rem, String dir, String module, String path, String kind, boolean ordered, long remDue, JSONArray q, JSONArray a) {
         boolean list() { return "list".equals(kind); }
+
+        /** Its place in the picker. */
+        String key() { return Picks.remKey(module, path); }
     }
 
     static final String[] GRADES = {"again", "hard", "good", "easy"};
@@ -209,6 +212,20 @@ final class RemCards {
         return new ArrayList<>(byRem.values());
     }
 
+    /** Every card's place in the picker, in outline order. */
+    static synchronized List<String> keys(Context c) {
+        load(c);
+        List<String> out = new ArrayList<>();
+        for (Card k : deck) out.add(k.key());
+        return out;
+    }
+
+    /** When the phone last graded it, 0 if never. */
+    private static long phoneAt(SharedPreferences s, String id) {
+        String[] st = s.getString(id, "").split(",");
+        return st.length < 3 ? 0 : Long.parseLong(st[2]);
+    }
+
     /** Phone due time, 0 if never answered here. */
     private static long phoneDue(SharedPreferences s, String id) {
         String st = s.getString(id, null);
@@ -235,18 +252,28 @@ final class RemCards {
 
     /**
      * A due card (lowest phone box first, then at random), from one module or any; never the same
-     * card twice in a row. With anyway, the card due soonest when none is due; otherwise null.
+     * card twice in a row. When none is due: null, or with anyway the card answered here longest ago
+     * (never, first), soonest due between equals, so a short list goes round instead of repeating two.
      */
-    static synchronized Card next(Context c, String module, boolean anyway) {
+    static Card next(Context c, String module, boolean anyway) {
+        return next(c, k -> module == null || module.equals(k.module()), anyway);
+    }
+
+    /** The same, from the picked weeks and topics. */
+    static Card nextPicked(Context c, Set<String> picks, boolean anyway) {
+        return next(c, k -> Picks.has(picks, k.key()), anyway);
+    }
+
+    private static synchronized Card next(Context c, java.util.function.Predicate<Card> only, boolean anyway) {
         load(c);
         SharedPreferences s = srs(c);
         long now = System.currentTimeMillis();
         List<Card> due = new ArrayList<>();
         int dueBox = Integer.MAX_VALUE;
         Card soonest = null;
-        long soonestAt = Long.MAX_VALUE;
+        long soonestAt = Long.MAX_VALUE, soonestLast = Long.MAX_VALUE;
         for (Card k : deck) {
-            if (module != null && !module.equals(k.module())) continue;
+            if (!only.test(k)) continue;
             if (k.id().equals(lastId) && deck.size() > 1) continue;
             if (due(s, k, now)) {
                 int b = box(s, k.id());
@@ -254,7 +281,8 @@ final class RemCards {
                 if (b == dueBox) due.add(k);
             } else {
                 long at = Math.max(k.remDue(), phoneDue(s, k.id()));
-                if (at < soonestAt) { soonestAt = at; soonest = k; }
+                long last = phoneAt(s, k.id());
+                if (last < soonestLast || last == soonestLast && at < soonestAt) { soonestLast = last; soonestAt = at; soonest = k; }
             }
         }
         Card k = !due.isEmpty() ? due.get(RNG.nextInt(due.size())) : anyway ? soonest : null;

@@ -77,6 +77,19 @@ final class Cards {
         return k == null && topic != null ? pick(c, null) : k; // topic had nothing left
     }
 
+    /** Every card's place in the picker. */
+    static synchronized List<String> keys(Context c) {
+        load(c);
+        List<String> out = new ArrayList<>();
+        for (JSONObject o : deck) out.add(Picks.deckKey(o.optString("t")));
+        return out;
+    }
+
+    /** The next card from the picked topics, or null if they have none (or only the one just asked). */
+    static synchronized Card nextPicked(Context c, java.util.Set<String> picks) {
+        return pick(c, o -> Picks.has(picks, Picks.deckKey(o.optString("t"))));
+    }
+
     /**
      * The next card linked to a note (a reading check), from the given sections only when
      * there are at least min of them there; null if the note has fewer than min linked cards.

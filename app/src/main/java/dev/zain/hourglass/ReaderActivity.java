@@ -23,8 +23,10 @@ import java.util.concurrent.Executors;
 /**
  * A small markdown reader: headings, paragraphs, lists, code blocks (side-scrolling), plus
  * Markup inline. A fixed bar on top holds the reading timer (one purple segment per minute,
- * like the quiz) and a contents jump list. Opened from a blocked app, reaching the goal
- * unlocks a short check on this page; passing that, not the minutes alone, earns the window.
+ * like the quiz) and a contents jump list. Every minute goes into this window's pot, so it
+ * survives rotating, leaving and switching notes; a full pot unlocks a short check on this page,
+ * and passing that, not the minutes alone, earns a refresh (for the app it was opened from, or
+ * one you choose).
  */
 public class ReaderActivity extends Activity {
     private static final int SEGMENTS = (int) (Config.READ_TO_EARN_MS / 60_000);
@@ -33,9 +35,13 @@ public class ReaderActivity extends Activity {
     private LinearLayout col;
     private ScrollView scroll;
     private String path, pkg;
-    /** Reading banked this window before this note opened (only when reading for an app). */
-    private long base;
+    /** Apps whose refresh reading can earn in this window (worked out again when it changes). */
+    private List<String> earns = new ArrayList<>();
+    private String earnsIn;
+    /** When this stretch on screen began, and this note's time before it. */
     private long resumedAt, readMs;
+    /** The note is laid out and scrolled to its place: from here on, where it's scrolled is worth saving. */
+    private boolean placed;
     private TextView timerLabel, timerCount, check;
     private final View[] fills = new View[SEGMENTS];
     private final List<TextView> headings = new ArrayList<>();
@@ -59,9 +65,11 @@ public class ReaderActivity extends Activity {
         path = getIntent().getStringExtra("path");
         at = getIntent().getStringExtra("at");
         pkg = getIntent().getStringExtra("pkg");
-        if (pkg != null && !Config.refreshDue(this, pkg)) pkg = null;
-        base = pkg == null ? 0 : Config.readThisWindow(this, pkg);
-        if (pkg != null) Config.setReadPath(this, pkg, path);
+        if (b != null) { // rotated: same read, and back to your place rather than the linked section
+            readMs = b.getLong("readMs");
+            if (b.getBoolean("placed")) at = null;
+        }
+        Config.setReadPath(this, path);
 
         col = ui.column();
         scroll = ui.page(col);
@@ -90,11 +98,11 @@ public class ReaderActivity extends Activity {
                 Ui.stagger(col, ui.dp(8), 12);
                 TextView target = heading(at);
                 if (target != null) {
-                    scroll.post(() -> scroll.scrollTo(0, Math.max(0, target.getTop() - ui.dp(8))));
+                    scroll.post(() -> { scroll.scrollTo(0, Math.max(0, target.getTop() - ui.dp(8))); placed = true; });
                 } else {
                     // reopen where you left off
                     float pos = Config.readerPos(this, path);
-                    if (pos > 0) scroll.post(() -> scroll.scrollTo(0, (int) (pos * col.getHeight())));
+                    scroll.post(() -> { scroll.scrollTo(0, (int) (pos * col.getHeight())); placed = true; });
                 }
             });
         });
@@ -152,12 +160,22 @@ public class ReaderActivity extends Activity {
 
         check = ui.button("", Ui.PURPLE_BRIGHT);
         check.setVisibility(View.GONE);
-        check.setOnClickListener(v -> startActivity(new Intent(this, QuizActivity.class)
-                .putExtra("pkg", pkg).putExtra("page", path)));
+        check.setOnClickListener(v -> {
+            if (pkg != null) { check(pkg); return; }
+            if (earns.size() == 1) { check(earns.get(0)); return; }
+            List<String> ids = earns;
+            String[] names = new String[ids.size()];
+            for (int i = 0; i < names.length; i++) names[i] = Config.label(this, ids.get(i)) + " · +" + Config.allowance(this, ids.get(i)) + "m";
+            ui.menu("refresh which app?", names, -1, i -> check(ids.get(i)));
+        });
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
         cp.topMargin = ui.dp(10);
         bar.addView(check, cp);
         return bar;
+    }
+
+    private void check(String id) {
+        startActivity(new Intent(this, QuizActivity.class).putExtra("pkg", id).putExtra("page", path));
     }
 
     private void contents() {
@@ -192,59 +210,57 @@ public class ReaderActivity extends Activity {
     private void updateTimer() {
         markSeen();
         long now = System.currentTimeMillis();
-        long here = readMs + (now - resumedAt);
-        long total = base + here;
-        String goal = clock(Config.READ_TO_EARN_MS);
-        boolean paid = pkg != null && !Config.refreshDue(this, pkg);
-        if (pkg == null) {
-            timerLabel.setText("reading");
-            timerCount.setText(clock(here));
-        } else if (paid) {
-            timerLabel.setText(Config.label(this, pkg) + "'s " + Config.windowLabel() + " refresh earned");
-            timerCount.setText(clock(here));
-            check.setVisibility(View.GONE);
-        } else {
-            timerLabel.setText("reading for " + Config.label(this, pkg) + "'s " + Config.windowLabel() + " refresh");
-            timerCount.setText(clock(Math.min(total, Config.READ_TO_EARN_MS)) + " / " + goal);
-            boolean done = total >= Config.READ_TO_EARN_MS;
-            if (done && check.getVisibility() != View.VISIBLE) {
-                bank(now);
-                Config.addReadSections(this, path, seen);
-                check.setText("check · " + Config.PAGE_QUESTIONS + " questions on this page  ›");
-                check.setVisibility(View.VISIBLE);
-                check.setAlpha(0);
-                check.animate().alpha(1).setDuration(250).start();
-            }
+        if (!Config.windowKey().equals(earnsIn)) {
+            earnsIn = Config.windowKey();
+            earns = new ArrayList<>();
+            for (String id : Bank.ids(this)) if (Config.readEarns(this, id)) earns.add(id);
+            if (pkg != null && !earns.contains(pkg)) pkg = null; // earned: the rest of the read goes towards another
         }
-        float minutes = paid ? SEGMENTS : (pkg == null ? here : total) / 60_000f;
+        long total = Config.readThisWindow(this) + (now - resumedAt);
+        boolean toEarn = !earns.isEmpty();
+        timerLabel.setText(pkg != null ? "reading for " + Config.label(this, pkg) + "'s " + Config.windowLabel() + " refresh"
+                : toEarn ? "reading for a " + Config.windowLabel() + " refresh" : "reading this window");
+        timerCount.setText(toEarn ? clock(Math.min(total, Config.READ_TO_EARN_MS)) + " / " + clock(Config.READ_TO_EARN_MS) : clock(total));
+        boolean done = toEarn && total >= Config.READ_TO_EARN_MS;
+        if (!done) {
+            check.setVisibility(View.GONE);
+        } else if (check.getVisibility() != View.VISIBLE) {
+            bank(now);
+            Config.addReadSections(this, path, seen);
+            check.setText("check · " + Config.PAGE_QUESTIONS + " questions on this page  ›");
+            check.setVisibility(View.VISIBLE);
+            check.setAlpha(0);
+            check.animate().alpha(1).setDuration(250).start();
+        }
+        float minutes = total / 60_000f;
         for (int i = 0; i < SEGMENTS; i++) fills[i].setScaleX(Math.max(0, Math.min(1, minutes - i)));
     }
 
-    private static String clock(long ms) {
+    static String clock(long ms) {
         long s = ms / 1000;
         return (s / 60) + ":" + String.format(Locale.UK, "%02d", s % 60);
     }
 
-    /** Moves on-screen time since resume into this note's total and towards pkg's window. */
+    /** Moves on-screen time since resume into this note's total and the window's pot. */
     private void bank(long now) {
         long ms = now - resumedAt;
         resumedAt = now;
         readMs += ms;
-        Config.addRead(this, pkg, ms);
-        base = pkg == null ? 0 : Config.readThisWindow(this, pkg) - readMs;
+        Config.addRead(this, ms);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         resumedAt = System.currentTimeMillis();
+        earnsIn = null; // a check may have just been passed
         tick.post(ticker);
     }
 
     /** Only time with the note on screen counts, towards both the history and the window. */
     @Override
     protected void onPause() {
-        if (col.getHeight() > 0) Config.setReaderPos(this, path, (float) scroll.getScrollY() / col.getHeight());
+        if (placed && col.getHeight() > 0) Config.setReaderPos(this, path, (float) scroll.getScrollY() / col.getHeight());
         tick.removeCallbacks(ticker);
         markSeen();
         Config.addReadSections(this, path, seen);
@@ -253,8 +269,15 @@ public class ReaderActivity extends Activity {
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b);
+        b.putLong("readMs", readMs);
+        b.putBoolean("placed", placed);
+    }
+
+    @Override
     protected void onDestroy() {
-        if (readMs >= 20_000) History.add(this, "read", Notes.title(path) + " · " + Ui.mins(readMs));
+        if (readMs >= 20_000 && !isChangingConfigurations()) History.add(this, "read", Notes.title(path) + " · " + Ui.mins(readMs));
         super.onDestroy();
     }
 
@@ -298,6 +321,7 @@ public class ReaderActivity extends Activity {
             scroll.post(() -> {
                 float at = Config.readerPos(this, path);
                 if (at > 0) scroll.scrollTo(0, (int) (at * col.getHeight()));
+                placed = true;
                 showPages();
             });
         } catch (Exception e) {
