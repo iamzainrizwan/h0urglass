@@ -127,9 +127,9 @@ public class LearnActivity extends Activity {
         content.build(below, canRead() ? pkg : null, due, () -> refreshBelow(Helm.cached()));
     }
 
-    /** Reading earns this window's refresh for a non-steep budget that still has one to earn. */
+    /** Reading earns this window's refresh for a budget that still has one to earn. */
     private boolean canRead() {
-        return pkg != null && "empty".equals(kind) && Config.readEarns(this, pkg) && Notes.any(this);
+        return pkg != null && "empty".equals(kind) && Config.refreshDue(this, pkg) && (Notes.any(this) || !RemCards.modules(this).isEmpty());
     }
 
     private boolean downtime() {
@@ -241,10 +241,10 @@ public class LearnActivity extends Activity {
                 String last = Config.readPath(this);
                 if (Config.readEnough(this) && last != null) {
                     rest.add(tile(ways, Ui.BLUE_BRIGHT, "check", "+" + Config.allowance(this, pkg) + "m",
-                            Config.PAGE_QUESTIONS + " questions on " + Notes.title(last), 0, 0, () -> quiz("refresh", last)));
+                            Config.readQuestions(this, pkg) + " questions on " + (Config.steep(this, pkg) ? "what you read" : Notes.title(last)), 0, 0, () -> quiz("refresh", last)));
                 } else {
                     View t = tile(ways, Ui.BLUE_BRIGHT, "read " + Ui.mins(Config.READ_TO_EARN_MS), "+" + Config.allowance(this, pkg) + "m",
-                            "any note below, then " + Config.PAGE_QUESTIONS + " questions on it · " + Ui.mins(Config.readThisWindow(this)) + " so far",
+                            "any note or remnote week below, then " + (Config.steep(this, pkg) ? "up to 5 questions on what you read" : Config.PAGE_QUESTIONS + " questions on it") + " · " + Ui.mins(Config.readThisWindow(this)) + " so far",
                             0, 0, () -> scroll.smoothScrollTo(0, below == null ? 0 : below.getTop()));
                     t.setBackground(ui.invert(Ui.BLUE_BRIGHT, Ui.BLUE_BRIGHT, true));
                     rest.add(t);

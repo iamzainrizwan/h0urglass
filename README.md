@@ -14,9 +14,9 @@ all black, dot-matrix type, red accents. plain java on platform apis: no android
 
 ## what's in it
 
-- **every limited app has a bank** of minutes that empties at midnight. each 6-hour window (00, 06, 12, 18) gives one refresh that adds the app's allowance: 5 flashcards right, or 5 minutes of reading plus 3 questions on what you read. reading adds up across notes for the whole window, wherever you open them from, and each refresh spends 5 minutes of it. the midnight refresh is free.
+- **every limited app has a bank** of minutes that empties at midnight. each 6-hour window (00, 06, 12, 18) gives one refresh that adds the app's allowance: 5 flashcards right, or 5 minutes of reading plus 3 questions on what you read. reading adds up across notes and remnote weeks for the whole window, wherever you open them from, and each refresh spends 5 minutes of it. the midnight refresh is free.
 - **boosts** add a bigger chunk (10 cards for +30m) a couple of times a day, per app.
-- **steep apps** (the ones that eat your mornings) take 10 cards, every wrong guess adds 2, and their bank empties at the end of each window. "idk" is always free.
+- **steep apps** (the ones that eat your mornings) take 10 cards, every wrong guess adds 2, or 5 minutes of reading and 2 questions on each thing you read (5 at most), and their bank empties at the end of each window. "idk" is always free.
 - **short form is one budget:** tiktok, instagram reels and youtube shorts share it, so reels aren't a way round a tiktok limit. dms and the feed stay on the app's own bank.
 - **blocked apps power off** like an old crt and land on a block screen: why, every way back in, a countdown to the next refresh, and your flashcards and notes below. the last minute of a bank counts down in seconds at the top of the app first.
 - **links still work.** mark an app links-only and a link from a friend opens it for 10 minutes, free.

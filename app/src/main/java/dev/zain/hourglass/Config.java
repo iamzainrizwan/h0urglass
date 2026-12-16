@@ -463,21 +463,56 @@ final class Config {
         return p(c).getLong("read_any_" + windowKey(), 0);
     }
 
-    static void addRead(Context c, long ms) {
-        if (ms > 0) p(c).edit().putLong("read_any_" + windowKey(), readThisWindow(c) + ms).apply();
+    /** Adds time on one page to the pot, and to the list of what's been read for it. */
+    static void addRead(Context c, String path, long ms) {
+        if (ms <= 0) return;
+        org.json.JSONObject log = readLog(c);
+        try {
+            log.put(path, log.optLong(path) + ms);
+        } catch (org.json.JSONException ignored) {}
+        p(c).edit().putLong("read_any_" + windowKey(), readThisWindow(c) + ms).putString("readlog_" + windowKey(), log.toString()).apply();
     }
 
+    /** A check was passed: its minutes are spent, and what was read has been asked about. */
     static void spendRead(Context c) {
-        p(c).edit().putLong("read_any_" + windowKey(), Math.max(0, readThisWindow(c) - READ_TO_EARN_MS)).apply();
+        p(c).edit().putLong("read_any_" + windowKey(), Math.max(0, readThisWindow(c) - READ_TO_EARN_MS)).remove("readlog_" + windowKey()).apply();
+    }
+
+    private static org.json.JSONObject readLog(Context c) {
+        try {
+            return new org.json.JSONObject(p(c).getString("readlog_" + windowKey(), "{}"));
+        } catch (org.json.JSONException e) {
+            return new org.json.JSONObject();
+        }
+    }
+
+    /** On screen for less than this, a page was only opened, not read. */
+    private static final long READ_THING_MS = 30_000;
+
+    /** Pages read this window since the last passed check, the longest read first. */
+    static java.util.List<String> readThings(Context c) {
+        org.json.JSONObject log = readLog(c);
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (var it = log.keys(); it.hasNext(); ) {
+            String k = it.next();
+            if (log.optLong(k) >= READ_THING_MS) out.add(k);
+        }
+        out.sort((x, y) -> Long.compare(log.optLong(y), log.optLong(x)));
+        return out;
+    }
+
+    /** A steep app's reading check: two questions for each thing read, five at most. */
+    static int steepReadQuestions(int things) {
+        return Math.min(5, 2 * Math.max(1, things));
+    }
+
+    /** Right answers a reading check takes: on everything read for a steep budget, on the one page otherwise. */
+    static int readQuestions(Context c, String id) {
+        return steep(c, id) ? steepReadQuestions(readThings(c).size()) : PAGE_QUESTIONS;
     }
 
     static boolean readEnough(Context c) {
         return readThisWindow(c) >= READ_TO_EARN_MS;
-    }
-
-    /** Reading can earn this budget's refresh now: there's one to earn, and it isn't steep. */
-    static boolean readEarns(Context c, String id) {
-        return refreshDue(c, id) && !steep(c, id);
     }
 
     /** The note last read this window, so its check can be taken later from the block screen. */

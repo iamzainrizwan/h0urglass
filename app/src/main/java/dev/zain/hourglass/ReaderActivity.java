@@ -1,13 +1,9 @@
 package dev.zain.hourglass;
 
 import android.app.Activity;
-import android.content.Intent;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.view.View;
 import android.view.WindowInsets;
-import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -22,54 +18,30 @@ import java.util.concurrent.Executors;
 
 /**
  * A small markdown reader: headings, paragraphs, lists, code blocks (side-scrolling), plus
- * Markup inline. A fixed bar on top holds the reading timer (one purple segment per minute,
- * like the quiz) and a contents jump list. Every minute goes into this window's pot, so it
- * survives rotating, leaving and switching notes; a full pot unlocks a short check on this page,
- * and passing that, not the minutes alone, earns a refresh (for the app it was opened from, or
- * one you choose).
+ * Markup inline. A fixed bar on top holds the reading clock and its check (see {@link ReadTimer})
+ * and a contents jump list.
  */
 public class ReaderActivity extends Activity {
-    private static final int SEGMENTS = (int) (Config.READ_TO_EARN_MS / 60_000);
-
     private Ui ui;
     private LinearLayout col;
     private ScrollView scroll;
-    private String path, pkg;
-    /** Apps whose refresh reading can earn in this window (worked out again when it changes). */
-    private List<String> earns = new ArrayList<>();
-    private String earnsIn;
-    /** When this stretch on screen began, and this note's time before it. */
-    private long resumedAt, readMs;
+    private String path;
+    private ReadTimer timer;
     /** The note is laid out and scrolled to its place: from here on, where it's scrolled is worth saving. */
     private boolean placed;
-    private TextView timerLabel, timerCount, check;
-    private final View[] fills = new View[SEGMENTS];
     private final List<TextView> headings = new ArrayList<>();
     /** ## sections that have come on screen (reading checks on linked cards ask about these). */
     private final java.util.Set<String> seen = new java.util.HashSet<>();
     /** A section to open at (from a card's "read" link) instead of where you left off. */
     private String at;
-    private final Handler tick = new Handler(Looper.getMainLooper());
-    private final Runnable ticker = new Runnable() {
-        @Override
-        public void run() {
-            updateTimer();
-            tick.postDelayed(this, 1000);
-        }
-    };
-
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         ui = new Ui(this);
         path = getIntent().getStringExtra("path");
         at = getIntent().getStringExtra("at");
-        pkg = getIntent().getStringExtra("pkg");
-        if (b != null) { // rotated: same read, and back to your place rather than the linked section
-            readMs = b.getLong("readMs");
-            if (b.getBoolean("placed")) at = null;
-        }
-        Config.setReadPath(this, path);
+        if (b != null && b.getBoolean("placed")) at = null; // rotated: back to your place, not the linked section
+        timer = new ReadTimer(this, ui, path, getIntent().getStringExtra("pkg"), b, this::markSeen);
 
         col = ui.column();
         scroll = ui.page(col);
@@ -112,32 +84,7 @@ public class ReaderActivity extends Activity {
         LinearLayout bar = ui.column();
         bar.setPadding(ui.dp(20), ui.dp(14), ui.dp(20), ui.dp(12));
         bar.setBackgroundColor(Ui.BG);
-        LinearLayout head = ui.row();
-        timerLabel = ui.text("", 12, Ui.FG_DIM, false);
-        timerLabel.setSingleLine(true);
-        timerLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        head.addView(timerLabel, new LinearLayout.LayoutParams(0, -2, 1));
-        timerCount = ui.text("", 14, Ui.PURPLE_BRIGHT, true);
-        timerCount.setPadding(ui.dp(10), 0, 0, 0);
-        head.addView(timerCount);
-        bar.addView(head);
-
-        LinearLayout segs = ui.row();
-        segs.setPadding(0, ui.dp(12), 0, 0);
-        for (int i = 0; i < SEGMENTS; i++) {
-            FrameLayout track = new FrameLayout(this);
-            track.setBackgroundColor(Ui.SELECTION);
-            View fill = new View(this);
-            fill.setBackgroundColor(Ui.PURPLE_BRIGHT);
-            fill.setPivotX(0);
-            fill.setScaleX(0);
-            track.addView(fill, new FrameLayout.LayoutParams(-1, -1));
-            fills[i] = fill;
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, ui.dp(4), 1);
-            if (i > 0) p.leftMargin = ui.dp(4);
-            segs.addView(track, p);
-        }
-        bar.addView(segs);
+        timer.addClock(bar, 0);
 
         LinearLayout actions = ui.row();
         actions.setPadding(0, ui.dp(10), 0, 0);
@@ -158,24 +105,8 @@ public class ReaderActivity extends Activity {
         actions.addView(top);
         bar.addView(actions);
 
-        check = ui.button("", Ui.PURPLE_BRIGHT);
-        check.setVisibility(View.GONE);
-        check.setOnClickListener(v -> {
-            if (pkg != null) { check(pkg); return; }
-            if (earns.size() == 1) { check(earns.get(0)); return; }
-            List<String> ids = earns;
-            String[] names = new String[ids.size()];
-            for (int i = 0; i < names.length; i++) names[i] = Config.label(this, ids.get(i)) + " · +" + Config.allowance(this, ids.get(i)) + "m";
-            ui.menu("refresh which app?", names, -1, i -> check(ids.get(i)));
-        });
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
-        cp.topMargin = ui.dp(10);
-        bar.addView(check, cp);
+        timer.addCheck(bar);
         return bar;
-    }
-
-    private void check(String id) {
-        startActivity(new Intent(this, QuizActivity.class).putExtra("pkg", id).putExtra("page", path));
     }
 
     private void contents() {
@@ -205,79 +136,32 @@ public class ReaderActivity extends Activity {
     private void markSeen() {
         int bottom = scroll.getScrollY() + scroll.getHeight();
         for (TextView h : headings) if ((Integer) h.getTag() == 2 && h.getTop() < bottom && h.getHeight() > 0) seen.add(h.getText().toString());
-    }
-
-    private void updateTimer() {
-        markSeen();
-        long now = System.currentTimeMillis();
-        if (!Config.windowKey().equals(earnsIn)) {
-            earnsIn = Config.windowKey();
-            earns = new ArrayList<>();
-            for (String id : Bank.ids(this)) if (Config.readEarns(this, id)) earns.add(id);
-            if (pkg != null && !earns.contains(pkg)) pkg = null; // earned: the rest of the read goes towards another
-        }
-        long total = Config.readThisWindow(this) + (now - resumedAt);
-        boolean toEarn = !earns.isEmpty();
-        timerLabel.setText(pkg != null ? "reading for " + Config.label(this, pkg) + "'s " + Config.windowLabel() + " refresh"
-                : toEarn ? "reading for a " + Config.windowLabel() + " refresh" : "reading this window");
-        timerCount.setText(toEarn ? clock(Math.min(total, Config.READ_TO_EARN_MS)) + " / " + clock(Config.READ_TO_EARN_MS) : clock(total));
-        boolean done = toEarn && total >= Config.READ_TO_EARN_MS;
-        if (!done) {
-            check.setVisibility(View.GONE);
-        } else if (check.getVisibility() != View.VISIBLE) {
-            bank(now);
-            Config.addReadSections(this, path, seen);
-            check.setText("check · " + Config.PAGE_QUESTIONS + " questions on this page  ›");
-            check.setVisibility(View.VISIBLE);
-            check.setAlpha(0);
-            check.animate().alpha(1).setDuration(250).start();
-        }
-        float minutes = total / 60_000f;
-        for (int i = 0; i < SEGMENTS; i++) fills[i].setScaleX(Math.max(0, Math.min(1, minutes - i)));
-    }
-
-    static String clock(long ms) {
-        long s = ms / 1000;
-        return (s / 60) + ":" + String.format(Locale.UK, "%02d", s % 60);
-    }
-
-    /** Moves on-screen time since resume into this note's total and the window's pot. */
-    private void bank(long now) {
-        long ms = now - resumedAt;
-        resumedAt = now;
-        readMs += ms;
-        Config.addRead(this, ms);
+        Config.addReadSections(this, path, seen);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        resumedAt = System.currentTimeMillis();
-        earnsIn = null; // a check may have just been passed
-        tick.post(ticker);
+        timer.resume();
     }
 
-    /** Only time with the note on screen counts, towards both the history and the window. */
     @Override
     protected void onPause() {
         if (placed && col.getHeight() > 0) Config.setReaderPos(this, path, (float) scroll.getScrollY() / col.getHeight());
-        tick.removeCallbacks(ticker);
-        markSeen();
-        Config.addReadSections(this, path, seen);
-        bank(System.currentTimeMillis());
+        timer.pause();
         super.onPause();
     }
 
     @Override
     protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);
-        b.putLong("readMs", readMs);
+        timer.save(b);
         b.putBoolean("placed", placed);
     }
 
     @Override
     protected void onDestroy() {
-        if (readMs >= 20_000 && !isChangingConfigurations()) History.add(this, "read", Notes.title(path) + " · " + Ui.mins(readMs));
+        timer.destroy();
         super.onDestroy();
     }
 

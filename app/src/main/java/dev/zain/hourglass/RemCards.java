@@ -212,6 +212,35 @@ final class RemCards {
         return new ArrayList<>(byRem.values());
     }
 
+    // a week read through (RemBrowseActivity) is a page like a note: "remnote:FC2 / Week 1 - Automata"
+    private static final String PAGE = "remnote:";
+
+    static String page(String module, String week) {
+        return PAGE + module + " / " + week;
+    }
+
+    static boolean isPage(String id) {
+        return id != null && id.startsWith(PAGE) && id.contains(" / ");
+    }
+
+    static String pageTitle(String id) {
+        return id.substring(PAGE.length()).replaceFirst(" / ", " · ").toLowerCase(java.util.Locale.UK);
+    }
+
+    /** The week's place in the picker. */
+    static String pageKey(String id) {
+        String[] p = id.substring(PAGE.length()).split(" / ", 2);
+        return Picks.key("rem", p[0], p[1]);
+    }
+
+    /** What a check on a week asks: the topics that were on screen, or the whole week if they have too few cards. */
+    static Set<String> pagePicks(Context c, String id) {
+        Set<String> read = Config.readSections(c, id);
+        int n = 0;
+        for (String k : keys(c)) if (read.contains(k)) n++;
+        return n >= Config.PAGE_QUESTIONS ? read : Set.of(pageKey(id));
+    }
+
     /** Every card's place in the picker, in outline order. */
     static synchronized List<String> keys(Context c) {
         load(c);

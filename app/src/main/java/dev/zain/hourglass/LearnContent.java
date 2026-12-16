@@ -195,12 +195,12 @@ final class LearnContent {
         TextView right = ui.section(col, "read");
         if (readFor != null || Config.readThisWindow(a) > 0) {
             right.setText(Config.readEnough(a) ? "open a note for its check"
-                    : ReaderActivity.clock(Config.readThisWindow(a)) + " / " + ReaderActivity.clock(Config.READ_TO_EARN_MS) + " to earn");
+                    : ReadTimer.clock(Config.readThisWindow(a)) + " / " + ReadTimer.clock(Config.READ_TO_EARN_MS) + " to earn");
             right.setTextColor(Ui.BLUE_BRIGHT);
         } else {
             right.setText(Ui.mins(Config.READ_TO_EARN_MS) + " earns a refresh");
         }
-        remnote(col);
+        remnote(col, readFor);
         if (!Notes.any(a)) return;
         List<Notes.Note> notes = notesCache;
         if (notes == null) {
@@ -256,7 +256,7 @@ final class LearnContent {
     }
 
     /** The RemNote modules being studied, under their own heading, each opening its cards to read through. */
-    private void remnote(LinearLayout col) {
+    private void remnote(LinearLayout col, String readFor) {
         List<String> mods = RemCards.modules(a);
         if (mods.isEmpty()) return;
         LinearLayout list = ui.column();
@@ -273,7 +273,7 @@ final class LearnContent {
             android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
             bg.addState(new int[]{android.R.attr.state_pressed}, new android.graphics.drawable.ColorDrawable(Ui.SURFACE));
             r.setBackground(bg);
-            r.setOnClickListener(v -> a.startActivity(new Intent(a, RemBrowseActivity.class).putExtra("module", m)));
+            r.setOnClickListener(v -> a.startActivity(new Intent(a, RemBrowseActivity.class).putExtra("module", m).putExtra("pkg", readFor)));
             list.addView(r);
         }
     }

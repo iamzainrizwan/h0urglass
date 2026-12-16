@@ -18,24 +18,42 @@ import java.util.Map;
 /**
  * Read a RemNote module's cards like notes: extra "module" lists its weeks (the first part of a
  * card's path); with "week" too, that week's cards in outline order, under their sub-headings,
- * each question with its answer below. Reading only: nothing is graded or earned here.
+ * each question with its answer below. A week counts as reading like a note does (see
+ * {@link ReadTimer}): its check asks cards from the topics that were on screen.
  */
 public class RemBrowseActivity extends Activity {
     private Ui ui;
+    private LinearLayout col;
+    private ScrollView scroll;
+    /** A week only: its page id, reading clock, and the first card of each topic with that topic's key. */
+    private String page;
+    private ReadTimer timer;
+    private final Map<String, View> topics = new LinkedHashMap<>();
+    private final java.util.Set<String> seen = new java.util.HashSet<>();
+    private boolean placed;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         ui = new Ui(this);
         String module = getIntent().getStringExtra("module"), week = getIntent().getStringExtra("week");
-        LinearLayout col = ui.column();
-        ScrollView scroll = ui.page(col);
-        scroll.setOnApplyWindowInsetsListener((v, in) -> {
+        col = ui.column();
+        scroll = ui.page(col);
+        // the bar stays put while the cards scroll, so the root takes the system-bar insets
+        LinearLayout root = ui.column(), bar = ui.column();
+        root.setBackgroundColor(Ui.BG);
+        bar.setPadding(ui.dp(20), ui.dp(24), ui.dp(20), ui.dp(week == null ? 0 : 12));
+        root.addView(bar);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        scroll.setOnApplyWindowInsetsListener(null);
+        scroll.setPadding(ui.dp(20), 0, ui.dp(20), ui.dp(24));
+        root.setOnApplyWindowInsetsListener((v, in) -> {
             int[] bars = Ui.bars(in, false);
-            v.setPadding(ui.dp(20) + bars[0], ui.dp(24) + bars[1], ui.dp(20) + bars[2], ui.dp(24) + bars[3]);
+            v.setPadding(bars[0], bars[1], bars[2], 0);
+            scroll.setPadding(ui.dp(20), 0, ui.dp(20), ui.dp(24) + bars[3]);
             return Ui.consumed(in);
         });
-        setContentView(scroll);
+        setContentView(root);
         LinearLayout head = ui.row();
         TextView close = ui.text("[x]", 12, Ui.FG_MID, false);
         close.setTextColor(Ui.pressText(Ui.FG_MID));
@@ -49,7 +67,7 @@ public class RemBrowseActivity extends Activity {
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.setPadding(ui.dp(10), 0, 0, 0);
         head.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-        col.addView(head);
+        bar.addView(head);
         Map<String, List<RemCards.Card>> weeks = new LinkedHashMap<>();
         for (RemCards.Card k : RemCards.browse(this, module)) {
             String w = top(k.path());
@@ -65,8 +83,48 @@ public class RemBrowseActivity extends Activity {
             ui.section(col, "weeks").setText(RemCards.browse(this, module).size() + " cards");
             for (Map.Entry<String, List<RemCards.Card>> e : weeks.entrySet()) weekRow(col, module, e.getKey(), e.getValue().size());
         } else {
+            page = RemCards.page(module, week);
+            timer = new ReadTimer(this, ui, page, getIntent().getStringExtra("pkg"), b, this::markSeen);
+            timer.addClock(bar, ui.dp(14));
+            timer.addCheck(bar);
             cards(col, weeks.getOrDefault(week, new ArrayList<>()));
+            // reopen where you left off
+            float pos = Config.readerPos(this, page);
+            scroll.post(() -> { scroll.scrollTo(0, (int) (pos * col.getHeight())); placed = true; });
         }
+    }
+
+    /** Notes every topic that has reached the screen. */
+    private void markSeen() {
+        if (!placed) return;
+        int bottom = scroll.getScrollY() + scroll.getHeight();
+        for (Map.Entry<String, View> t : topics.entrySet()) if (t.getValue().getHeight() > 0 && t.getValue().getTop() < bottom) seen.add(t.getKey());
+        Config.addReadSections(this, page, seen);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (timer != null) timer.resume();
+    }
+
+    @Override
+    protected void onPause() {
+        if (placed && col.getHeight() > 0) Config.setReaderPos(this, page, (float) scroll.getScrollY() / col.getHeight());
+        if (timer != null) timer.pause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle b) {
+        super.onSaveInstanceState(b);
+        if (timer != null) timer.save(b);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (timer != null) timer.destroy();
+        super.onDestroy();
     }
 
     private void weekRow(LinearLayout col, String module, String week, int n) {
@@ -83,7 +141,8 @@ public class RemBrowseActivity extends Activity {
         android.graphics.drawable.StateListDrawable bg = new android.graphics.drawable.StateListDrawable();
         bg.addState(new int[]{android.R.attr.state_pressed}, new android.graphics.drawable.ColorDrawable(Ui.SURFACE));
         r.setBackground(bg);
-        r.setOnClickListener(v -> startActivity(new Intent(this, RemBrowseActivity.class).putExtra("module", module).putExtra("week", week)));
+        r.setOnClickListener(v -> startActivity(new Intent(this, RemBrowseActivity.class).putExtra("module", module).putExtra("week", week)
+                .putExtra("pkg", getIntent().getStringExtra("pkg"))));
         col.addView(r);
     }
 
@@ -95,7 +154,7 @@ public class RemBrowseActivity extends Activity {
             if (!sub.equals(at)) {
                 at = sub;
                 if (!sub.isEmpty()) ui.section(col, lower(sub));
-                else if (col.getChildCount() == 1) col.addView(new View(this), new LinearLayout.LayoutParams(1, ui.dp(16)));
+                else if (col.getChildCount() == 0) col.addView(new View(this), new LinearLayout.LayoutParams(1, ui.dp(16)));
             }
             LinearLayout card = ui.column();
             card.setPadding(0, ui.dp(10), 0, ui.dp(14));
@@ -112,6 +171,7 @@ public class RemBrowseActivity extends Activity {
                 card.addView(r);
             }
             col.addView(card);
+            topics.putIfAbsent(k.key(), card);
             View rule = new View(this);
             rule.setBackgroundColor(Ui.SELECTION);
             col.addView(rule, new LinearLayout.LayoutParams(-1, 1));

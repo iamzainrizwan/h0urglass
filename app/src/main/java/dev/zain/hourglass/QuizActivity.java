@@ -43,9 +43,22 @@ public class QuizActivity extends Activity {
     /** The weeks and topics quizzes ask (empty: every card); a practice topic or a page check overrides it. */
     private java.util.Set<String> picks;
     private TextView nextBar, idkView;
-    private PageQuiz pageQuiz;
-    /** Page mode on a note the deck links cards to: the check asks those cards (from sections read). */
-    private boolean pageCards;
+    /** Page mode: what the check asks about. One page, or for a steep budget everything read this window. */
+    private final List<Source> sources = new ArrayList<>();
+
+    /**
+     * Where one page's questions come from: a RemNote week's cards (rem), the deck cards linked to
+     * a note (linked, from sections read), or questions made from its text (quiz; null: too little
+     * to ask about, so trivia).
+     */
+    private static final class Source {
+        final String path;
+        java.util.Set<String> rem;
+        boolean linked;
+        PageQuiz quiz;
+
+        Source(String path) { this.path = path; }
+    }
     private int misses;
     /** Where this earning quiz's progress is saved (null for practice), and when that save lapses. */
     private String saveKey;
@@ -58,7 +71,7 @@ public class QuizActivity extends Activity {
 
     /** Right answers needed: the budget's cards (or the boost's), plus its miss cost per wrong guess. */
     private int target() {
-        if (page != null) return Config.PAGE_QUESTIONS;
+        if (page != null) return Config.steep(this, pkg) ? Config.steepReadQuestions(sources.size()) : Config.PAGE_QUESTIONS;
         int base = "boost".equals(mode) ? Config.boostCards(this) : Config.cards(this, pkg);
         return base + misses * Config.missCost(this, pkg);
     }
@@ -98,21 +111,43 @@ public class QuizActivity extends Activity {
         setContentView(root);
         topic = getIntent().getStringExtra("topic");
         picks = page == null && topic == null ? Config.picks(this) : java.util.Set.of();
+        if (page != null) {
+            List<String> read = Config.steep(this, pkg) ? Config.readThings(this) : List.of();
+            for (String p : read.isEmpty() ? List.of(page) : read) sources.add(new Source(p));
+        }
         restore();
-        if (page == null) { next(); return; }
-        if (Cards.nextIn(this, page, null, Config.PAGE_QUESTIONS) != null) { pageCards = true; next(); return; }
+        boolean text = false;
+        for (Source s : sources) {
+            if (RemCards.isPage(s.path)) s.rem = RemCards.pagePicks(this, s.path);
+            else if (Cards.nextIn(this, s.path, null, Config.PAGE_QUESTIONS) != null) s.linked = true;
+            else text = true;
+        }
+        if (!text) { next(); return; }
         java.util.concurrent.Executors.newSingleThreadExecutor().execute(() -> {
-            Notes.Doc d = Notes.read(this, page);
-            PageQuiz q = new PageQuiz(d.text() == null ? "" : d.text()); // a pdf has no text to ask about: trivia instead
-            runOnUiThread(() -> { pageQuiz = q.usable() ? q : null; next(); });
+            for (Source s : sources) {
+                if (s.rem != null || s.linked) continue;
+                Notes.Doc d = Notes.read(this, s.path);
+                PageQuiz q = new PageQuiz(d.text() == null ? "" : d.text()); // a pdf has no text to ask about: trivia instead
+                s.quiz = q.usable() ? q : null;
+            }
+            runOnUiThread(this::next);
         });
     }
 
+    /** What a reading check is on, for its title and history. */
+    private String checked() {
+        return sources.size() == 1 ? Notes.title(sources.get(0).path) : sources.size() + " things read";
+    }
+
     private void next() {
-        Cards.Card fromPage = pageCards ? Cards.nextIn(this, page, Config.readSections(this, page), Config.PAGE_QUESTIONS)
-                : pageQuiz != null ? pageQuiz.next() : null;
         RemCards.Card rc = null;
-        Cards.Card dc = fromPage;
+        Cards.Card dc = null;
+        if (!sources.isEmpty()) { // each right answer moves on to the next thing read
+            Source s = sources.get(right % sources.size());
+            if (s.rem != null) rc = RemCards.nextPicked(this, s.rem, true);
+            else if (s.linked) dc = Cards.nextIn(this, s.path, Config.readSections(this, s.path), Config.PAGE_QUESTIONS);
+            else if (s.quiz != null) dc = s.quiz.next();
+        }
         if (!picks.isEmpty()) {
             if (RNG.nextBoolean()) rc = RemCards.nextPicked(this, picks, false);
             if (rc == null) dc = Cards.nextPicked(this, picks);
@@ -141,8 +176,8 @@ public class QuizActivity extends Activity {
         LinearLayout.LayoutParams xp = new LinearLayout.LayoutParams(-2, -2);
         xp.leftMargin = -ui.dp(4); // the bracket, not its press padding, lines up with the content
         head.addView(close, xp);
-        int cost = practice ? 0 : Config.missCost(this, pkg);
-        String title = page != null ? "check · " + Notes.title(page)
+        int cost = practice || page != null ? 0 : Config.missCost(this, pkg);
+        String title = page != null ? "check · " + checked()
                 : practice ? "practice · " + Config.practiceToday(this)[0] + " today"
                 : ("boost".equals(mode) ? "boost · " : "refresh · ") + Config.label(this, pkg);
         TextView t = ui.text(title, 12, Ui.FG_DIM, false);
@@ -478,7 +513,7 @@ public class QuizActivity extends Activity {
         if (pkg != null && right >= target()) {
             clearSave();
             if (page != null) {
-                Config.refresh(this, pkg, "read " + Ui.mins(Config.readThisWindow(this)) + " + " + right + "/" + asked + " on " + Notes.title(page));
+                Config.refresh(this, pkg, "read " + Ui.mins(Config.readThisWindow(this)) + " + " + right + "/" + asked + " on " + checked());
                 Config.spendRead(this);
             } else if ("boost".equals(mode)) {
                 Config.boost(this, pkg, right + "/" + asked + " cards");
@@ -513,15 +548,15 @@ public class QuizActivity extends Activity {
 
     private void restore() {
         if (pkg == null) return; // practice has nothing to earn
-        saveKey = pkg + "|" + (page != null ? "page:" + page : mode);
+        saveKey = pkg + "|" + (page == null ? mode : Config.steep(this, pkg) ? "read" : "page:" + page);
         long now = System.currentTimeMillis();
         String[] v = saves().getString(saveKey, "").split(",");
         if (v.length == 4) {
             try {
                 long until = Long.parseLong(v[3]);
                 if (now < until) {
-                    right = Integer.parseInt(v[0]);
                     misses = Integer.parseInt(v[1]);
+                    right = Math.min(Integer.parseInt(v[0]), target() - 1);
                     asked = Integer.parseInt(v[2]);
                     saveUntil = until;
                     return;

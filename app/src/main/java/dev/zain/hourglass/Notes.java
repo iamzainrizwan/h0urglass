@@ -422,6 +422,7 @@ final class Notes {
 
     /** A note's title from its id alone (for history and the reader header). */
     static String title(String id) {
+        if (RemCards.isPage(id)) return RemCards.pageTitle(id);
         if (isBuiltIn(id)) {
             String file = id.substring(BUILTIN.length() + 1);
             for (String[] b : BUILT_IN) if (b[0].equals(file)) return b[1];
